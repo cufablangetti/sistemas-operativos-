@@ -1,0 +1,400 @@
+<body>
+<div class="envoltura">
+  <h1>Guardado del contexto en ensamblador, instrucción por instrucción</h1>
+  <p class="sub">Llega la interrupción del reloj, se agota el quantum de <b>P1</b> y el SO pasa la CPU a <b>P2</b>. Con «Siguiente» se ejecuta <b>una instrucción</b>: mirá qué registro, qué celda de la pila y qué campo del BCP cambian (con borde amarillo). Son los 8 pasos de la fig. 2-5 (Tanenbaum 2.1.6, págs. 92–93). El libro no trae el código: <b>este código es un complemento elaborado</b>, simplificado, con direcciones inventadas para que se lean fácil.</p>
+
+  <div class="pestanas" id="escenarios">
+    <button data-e="e86" class="on">8086: registros y pila</button>
+    <button data-e="e386">x86 de 32 bits: + MMU (CR3) y TLB</button>
+  </div>
+
+  <div class="tarjeta">
+    <div class="leyenda" style="font-size:.85rem">
+      <span><i style="background:var(--p1)"></i>dato de P1</span>
+      <span><i style="background:var(--p2)"></i>dato de P2</span>
+      <span><i style="background:var(--so)"></i>dato del SO</span>
+      <span><i style="background:var(--hl)"></i>cambió en este paso</span>
+      <span>◀ SP = tope de la pila</span>
+    </div>
+    <div class="barra">
+      <button id="ant">◀ Anterior</button>
+      <button class="prim" id="sig">Siguiente instrucción ▶</button>
+      <button id="fin">Ir al final</button>
+      <button id="rei">Reiniciar</button>
+      <span class="est" id="contador"></span>
+    </div>
+    <div class="porque" id="porque"></div>
+  </div>
+
+  <div class="ctx">
+    <div class="tarjeta">
+      <h2>El código (tocá una línea para ir ahí)</h2>
+      <div class="cod" id="codigo"></div>
+    </div>
+    <div>
+      <div class="tarjeta">
+        <h2>CPU</h2>
+        <div class="cpu-en" id="cpuEn"></div>
+        <div class="regs" id="regs"></div>
+      </div>
+      <div class="tarjeta">
+        <h2>Memoria: las pilas (crecen hacia abajo)</h2>
+        <div class="pilas" id="pilas"></div>
+      </div>
+      <div class="tarjeta">
+        <h2>Memoria del SO: la variable actual y los BCP</h2>
+        <div id="actual" class="est" style="display:inline-block;margin-bottom:6px"></div>
+        <div class="bcps" id="bcps"></div>
+      </div>
+      <div class="tarjeta" id="tarjetaMmu">
+        <h2>MMU y TLB</h2>
+        <div class="mmu" id="mmu"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Las instrucciones que aparecen</h2>
+    <table class="tabla">
+      <tr><th>Instrucción</th><th>Qué hace exactamente</th></tr>
+      <tr><td><code>PUSH X</code></td><td>Primero <b>SP baja</b> (2 bytes en 8086, 4 en 32 bits) y después <b>copia X</b> en la dirección SS:SP. La pila crece hacia abajo.</td></tr>
+      <tr><td><code>POP X</code></td><td>Primero <b>lee</b> lo que hay en SS:SP y lo pone en X, después <b>SP sube</b>. Se sacan en el orden inverso al que se metieron.</td></tr>
+      <tr><td><code>MOV A, B</code></td><td><b>Copia B en A</b> (de derecha a izquierda). B no cambia.</td></tr>
+      <tr><td><code>[ X ]</code></td><td>Los corchetes significan «<b>lo que hay en la dirección X</b>». <code>MOV BX, [actual]</code> no copia la palabra «actual»: copia el número guardado ahí.</td></tr>
+      <tr><td><code>CALL f</code> / <code>RET</code></td><td>Llama a una función (acá, código en C del SO) y vuelve a la línea siguiente.</td></tr>
+      <tr><td><code>IRET</code></td><td>Vuelve de una interrupción: saca de la pila <b>IP, CS y FLAGS</b> juntos (en 32 bits, si vuelve a modo usuario, también ESP y SS).</td></tr>
+      <tr><td><code>PUSHAD</code> / <code>POPAD</code></td><td>(32 bits) Guarda / recupera los 8 registros generales de una sola vez.</td></tr>
+      <tr><td><code>FXSAVE</code> / <code>FXRSTOR</code></td><td>(32 bits) Guarda / recupera los registros de números con decimales (FPU/SSE).</td></tr>
+      <tr><td><code>MOV CR3, EAX</code></td><td>(32 bits) Le dice a la MMU dónde está la tabla de páginas del proceso. Como efecto, <b>vacía el TLB</b>.</td></tr>
+    </table>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Ideas clave</h2>
+    <ul class="ideas">
+      <li>🧠 <b>El truco del cambio de proceso</b>: se hace <code>PUSH</code> en la pila de P1 y <code>POP</code> en la de P2. Lo único que cambia en el medio es <b>SS:SP</b> (la línea <code>MOV SP, [BX]</code>).</li>
+      <li>🧠 <b>Lo hace el hardware solo</b>: apilar FLAGS, CS e IP y saltar al manejador (pasos 1 y 2). <b>Lo hace el ensamblador</b>: guardar el resto de los registros y cambiar de pila (pasos 3, 4 y 8), porque en C no se puede.</li>
+      <li>📌 <b>¿Dónde queda el contexto?</b> En el examen: <b>en el BCP</b>. En este código los registros quedan en la pila del proceso y el BCP guarda SS:SP para encontrarlos; es la misma idea.</li>
+      <li>⚠️ <b>El TLB no se guarda: se vacía</b> al cargar CR3, porque tenía traducciones de P1. Y la tabla de páginas no se copia: queda en RAM, el BCP solo guarda su dirección.</li>
+      <li>🔗 La instrucción <code>INT 21h</code> de la cátedra hace el mismo primer paso que el hardware (apila FLAGS, CS e IP) y la rutina vuelve con <code>IRET</code>.</li>
+    </ul>
+  </div>
+</div>
+
+<script id="motor">
+// ===================== MOTOR: un intérprete chico de las instrucciones del ejemplo =====================
+const cl = o => JSON.parse(JSON.stringify(o));
+const V = (v, o) => ({v, o});                       // valor + dueño (P1, P2, K = SO, N = nada)
+
+function base86(){
+  const r = {};
+  const p1 = {AX: 0x1111, BX: 0x1222, CX: 0x1333, DX: 0x1444, SI: 0x1555, DI: 0x1666, BP: 0x1777, DS: 0x1888, ES: 0x1999};
+  for (const k in p1) r[k] = V(p1[k], "P1");
+  Object.assign(r, {SS: V(0x5000, "P1"), SP: V(0x0100, "P1"), CS: V(0x1000, "P1"), IP: V(0x0105, "P1"), FLAGS: V(0x0202, "P1")});
+  const m = {}, K = 0x8000;                         // segmento del SO = 0800h → lineal 8000h
+  m[K + 0x0100] = V(0x0300, "K");                   // actual → BCP de P1
+  m[K + 0x0300] = V(null, "N"); m[K + 0x0302] = V(null, "N");      // BCP P1: SP y SS (vacíos)
+  m[K + 0x0310] = V(0x00E8, "P2"); m[K + 0x0312] = V(0x6000, "P2"); // BCP P2: SP y SS guardados
+  // la pila de P2 tiene su foto de la vez anterior que lo sacaron: FLAGS, CS, IP, AX..ES
+  const p2 = [["FLAGS", 0x0202], ["CS", 0x2000], ["IP", 0x0240], ["AX", 0x2111], ["BX", 0x2222], ["CX", 0x2333], ["DX", 0x2444],
+              ["SI", 0x2555], ["DI", 0x2666], ["BP", 0x2777], ["DS", 0x2888], ["ES", 0x2999]];
+  p2.forEach(([n, v], i) => { m[0x60000 + 0x00FE - 2 * i] = Object.assign(V(v, "P2"), {n}); });
+  return {r, m, fpu: null, tlb: null, estado: {P1: "Ejecución", P2: "Listo"}, cpu: "P1"};
+}
+
+function base386(){
+  const r = {};
+  const p1 = {EAX: 0x1111, EBX: 0x1222, ECX: 0x1333, EDX: 0x1444, ESI: 0x1555, EDI: 0x1666, EBP: 0x1777};
+  for (const k in p1) r[k] = V(p1[k], "P1");
+  Object.assign(r, {ESP: V(0x7FF0, "P1"), DS: V(0x23, "P1"), ES: V(0x23, "P1"), SS: V(0x23, "P1"), CS: V(0x1B, "P1"),
+                    EIP: V(0x4105, "P1"), EFLAGS: V(0x0202, "P1"), CR3: V(0x100000, "P1")});
+  const m = {};
+  m[0x8100] = V(0x8300, "K");                                        // actual → BCP de P1
+  m[0x8300] = V(null, "N"); m[0x8304] = V(0x100000, "P1"); m[0x8310] = Object.assign(V(null, "N"), {f: true});
+  m[0x8400] = V(0x9FC4, "P2"); m[0x8404] = V(0x200000, "P2"); m[0x8410] = Object.assign(V(2.71, "P2"), {f: true});
+  // pila de kernel de P2: SS, ESP, EFLAGS, CS, EIP (hardware) + PUSHAD (EAX ECX EDX EBX ESP EBP ESI EDI) + DS + ES
+  const p2 = [["SS", 0x23], ["ESP", 0x6FF0], ["EFLAGS", 0x0202], ["CS", 0x1B], ["EIP", 0x5240],
+              ["EAX", 0x2111], ["ECX", 0x2333], ["EDX", 0x2444], ["EBX", 0x2222], ["ESP", 0x9FEC], ["EBP", 0x2777], ["ESI", 0x2555], ["EDI", 0x2666],
+              ["DS", 0x23], ["ES", 0x23]];
+  p2.forEach(([n, v], i) => { m[0xA000 - 4 - 4 * i] = Object.assign(V(v, "P2"), {n}); });
+  return {r, m, fpu: V(3.14, "P1"), tlb: [{p: 5, mc: 40, ok: 1, o: "P1"}, {p: 6, mc: 41, ok: 1, o: "P1"}, {p: 9, mc: 12, ok: 1, o: "P1"}],
+          estado: {P1: "Ejecución", P2: "Listo"}, cpu: "P1"};
+}
+
+const ESCENARIOS = {
+  e86: {
+    bits: 16, ancho: 2, inicial: base86,
+    simbolos: {actual: 0x0100, SEG_KERNEL: 0x0800, TOPE_KERNEL: 0x0200},
+    vista: ["AX", "BX", "CX", "DX", "SI", "DI", "BP", "SP", "CS", "IP", "FLAGS", "DS", "ES", "SS"],
+    pilas: [{t: "Pila de P1 (SS = 5000h)", seg: 0x5000, de: 0x00E6, a: 0x0100},
+            {t: "Pila del SO (SS = 0800h)", seg: 0x0800, de: 0x01F8, a: 0x0200},
+            {t: "Pila de P2 (SS = 6000h)", seg: 0x6000, de: 0x00E6, a: 0x0100}],
+    bcps: {P1: 0x8300, P2: 0x8310}, actual: 0x8100, campos: [["SP guardado", 0], ["SS guardado", 2]],
+    hw(st){
+      ["FLAGS", "CS", "IP"].forEach(n => push(this, st, Object.assign(cl(st.r[n]), {n})));
+      st.r.FLAGS = V(0x0002, "K"); st.r.CS = V(0x0900, "K"); st.r.IP = V(0x0000, "K"); st.cpu = "SO";
+    },
+    llamadas: {
+      atender(st){ st.estado.P1 = "Listo"; },
+      planificador(st){ st.m[0x8100] = V(0x0310, "K"); }
+    },
+    prog: [
+      {sec: "⚡ Llega la interrupción del reloj"},
+      {asm: "(hardware)", com: "apila FLAGS, CS e IP de P1 y salta", actor: "HARDWARE", hw: true,
+       que: "El reloj interrumpe. El <b>hardware</b>, sin ejecutar ninguna instrucción nuestra, apila <b>FLAGS, CS e IP</b> de P1 en la pila de P1 (mirá cómo SP baja de 0100h a 00FAh), apaga IF (no acepta otra interrupción) y salta al manejador que indica el <b>vector de interrupciones</b>.",
+       pq: "Es lo mínimo para poder volver: dónde iba P1 (CS:IP) y cómo estaban sus banderas (FLAGS).",
+       marca: ["cer", "Pasos 1 y 2 de la fig. 2-5: «esto es todo lo que hace el hardware». Desde la próxima línea, todo es software."]},
+      {sec: "Paso 3 · Guardar los registros de P1 (en su propia pila)"},
+      {asm: "PUSH AX", com: "guarda AX de P1", actor: "ENSAMBLADOR",
+       que: "SP baja 2 (00FAh → 00F8h) y el valor de AX (1111h) se copia en la pila, en SS:SP.",
+       pq: "El manejador va a usar AX enseguida. Si no lo guarda antes, P1 pierde ese valor para siempre.",
+       marca: ["cer", "PUSH = primero SP − 2, después escribe. Por eso la pila crece hacia abajo."]},
+      {asm: "PUSH BX", com: "guarda BX", actor: "ENSAMBLADOR", que: "SP baja 2 y BX (1222h) se copia en la pila.", pq: "El SO va a usar BX como puntero al BCP."},
+      {asm: "PUSH CX", com: "guarda CX", actor: "ENSAMBLADOR", que: "SP baja 2 y CX se copia en la pila.", pq: "El código en C del SO puede usar CX."},
+      {asm: "PUSH DX", com: "guarda DX", actor: "ENSAMBLADOR", que: "SP baja 2 y DX se copia en la pila.", pq: "Lo mismo: todo registro que el SO pueda tocar se guarda."},
+      {asm: "PUSH SI", com: "guarda SI", actor: "ENSAMBLADOR", que: "SP baja 2 y SI (índice de origen) se copia en la pila.", pq: "Registro de índice: también lo puede usar el SO."},
+      {asm: "PUSH DI", com: "guarda DI", actor: "ENSAMBLADOR", que: "SP baja 2 y DI (índice de destino) se copia en la pila.", pq: "Igual que SI."},
+      {asm: "PUSH BP", com: "guarda BP", actor: "ENSAMBLADOR", que: "SP baja 2 y BP (base de la pila) se copia en la pila.", pq: "El código en C usa BP para sus variables locales."},
+      {asm: "PUSH DS", com: "guarda DS", actor: "ENSAMBLADOR", que: "SP baja 2 y DS (1888h, el segmento de datos de P1) se copia en la pila.", pq: "En dos líneas el SO va a cambiar DS para leer sus propios datos."},
+      {asm: "PUSH ES", com: "guarda ES", actor: "ENSAMBLADOR", que: "SP baja 2 y ES (segmento extra) se copia en la pila. Ahora la pila de P1 tiene 12 palabras: FLAGS, CS, IP y los 9 registros.", pq: "Con este último PUSH, todos los registros de P1 están a salvo.",
+       marca: ["cer", "Fijate el orden: el último que entró (ES) va a ser el primero en salir."]},
+      {sec: "Paso 3 (cont.) · Anotar en el BCP dónde quedó todo"},
+      {asm: "MOV AX, SEG_KERNEL", com: "AX = segmento de datos del SO", actor: "ENSAMBLADOR",
+       que: "Copia en AX el número 0800h: el segmento donde están los datos del SO.", pq: "Es un paso intermedio para poder cargar DS.",
+       marca: ["ojo", "MOV DS, 0800h no existe en el 8086: un registro de segmento no acepta un número directo. Por eso se pasa por AX (igual que MOV AX, @data / MOV DS, AX de la cátedra)."]},
+      {asm: "MOV DS, AX", com: "desde acá se leen los datos del SO", actor: "ENSAMBLADOR",
+       que: "DS = 0800h. Desde ahora, toda dirección entre corchetes se busca en la memoria del SO.", pq: "La variable actual y los BCP son datos del SO, no de P1."},
+      {asm: "MOV BX, [actual]", com: "BX = dirección del BCP de P1", actor: "ENSAMBLADOR",
+       que: "Lee lo que hay en la variable <b>actual</b> (0300h) y lo copia en BX. Ahora BX apunta al BCP de P1 (recuadro punteado).", pq: "actual siempre guarda la dirección del BCP del proceso que estaba en la CPU.",
+       marca: ["cer", "Los corchetes: no copia la palabra «actual», copia el número guardado en esa dirección."]},
+      {asm: "MOV [BX], SP", com: "BCP de P1 ← hasta dónde llegó su pila", actor: "ENSAMBLADOR",
+       que: "Escribe SP (00E8h) en la dirección que tiene BX: el primer campo del BCP de P1.", pq: "Toda la foto de P1 quedó en su pila. Para encontrarla después, alcanza con saber hasta dónde llegó."},
+      {asm: "MOV [BX+2], SS", com: "BCP de P1 ← en qué segmento está su pila", actor: "ENSAMBLADOR",
+       que: "Escribe SS (5000h) dos bytes más adelante, en el segundo campo del BCP de P1.", pq: "Con SS:SP guardados en el BCP, P1 quedó completamente a salvo.",
+       marca: ["cer", "Desde acá P1 está «congelado»: sus registros en su pila y SS:SP en su BCP."]},
+      {sec: "Paso 4 · Pasar a la pila del SO"},
+      {asm: "MOV SS, AX", com: "deja la pila de P1", actor: "ENSAMBLADOR", que: "SS = 0800h: la pila pasa al segmento del SO.", pq: "El SO no debe seguir escribiendo en la pila de P1."},
+      {asm: "MOV SP, TOPE_KERNEL", com: "tope de la pila del SO", actor: "ENSAMBLADOR", que: "SP = 0200h: el tope de la pila del SO, que está vacía (flecha ◀ SP en la columna del medio).", pq: "Ahora el código en C tiene una pila propia y segura."},
+      {sec: "Pasos 5 y 6 · El código en C"},
+      {asm: "CALL atender", com: "C: atiende el reloj", actor: "C",
+       que: "Corre el servicio del reloj, escrito en C: descuenta el quantum de P1, ve que llegó a 0 y pasa a P1 a <b>LISTO</b>. También le avisa al chip de interrupciones que ya se atendió.", pq: "Paso 5 de la fig. 2-5: atender el evento.",
+       marca: ["ojo", "Fin de quantum → LISTO, nunca BLOQUEADO: P1 puede seguir, solo le falta la CPU."]},
+      {asm: "CALL planificador", com: "C: elige a P2", actor: "C",
+       que: "El planificador elige a P2 y escribe en <b>actual</b> la dirección del BCP de P2 (0310h).", pq: "Paso 6: decidir quién sigue. Solo cambió una variable: todavía no se tocó ningún registro de P2.",
+       marca: ["cer", "El manejador atiende el evento; el planificador decide quién usa la CPU."]},
+      {sec: "Paso 8 · Recuperar a P2"},
+      {asm: "MOV BX, [actual]", com: "BX = dirección del BCP de P2", actor: "ENSAMBLADOR", que: "BX = 0310h: ahora apunta al BCP de P2.", pq: "Es la misma instrucción de antes, pero actual cambió."},
+      {asm: "MOV SS, [BX+2]", com: "segmento de la pila de P2", actor: "ENSAMBLADOR", que: "SS = 6000h, el segmento de la pila de P2 (guardado en su BCP).", pq: "Primera mitad de la dirección de la pila de P2."},
+      {asm: "MOV SP, [BX]", com: "¡ya es la pila de P2!", actor: "ENSAMBLADOR",
+       que: "SP = 00E8h. Ahora SS:SP apunta justo donde quedaron guardados los registros de P2 la última vez que lo sacaron (flecha en la columna derecha).", pq: "Es la línea clave del cambio de proceso.",
+       marca: ["cer", "Desde acá, cada POP saca un dato de P2. Los mismos POP que ves abajo, con otra pila, devolverían a P1."]},
+      {asm: "POP ES", com: "recupera ES de P2", actor: "ENSAMBLADOR", que: "Lee la palabra que hay en SS:SP (2999h) y la pone en ES; después SP sube 2.", pq: "Orden inverso: el último que entró (ES) es el primero en salir.",
+       marca: ["cer", "POP = primero lee, después SP + 2."]},
+      {asm: "POP DS", com: "recupera DS de P2", actor: "ENSAMBLADOR", que: "DS = 2888h, los datos de P2.", pq: "Desde acá ya no se pueden leer variables del SO: por eso ya no se usa actual."},
+      {asm: "POP BP", com: "recupera BP", actor: "ENSAMBLADOR", que: "BP vuelve al valor de P2.", pq: "Sigue el orden inverso."},
+      {asm: "POP DI", com: "recupera DI", actor: "ENSAMBLADOR", que: "DI vuelve al valor de P2.", pq: "Sigue el orden inverso."},
+      {asm: "POP SI", com: "recupera SI", actor: "ENSAMBLADOR", que: "SI vuelve al valor de P2.", pq: "Sigue el orden inverso."},
+      {asm: "POP DX", com: "recupera DX", actor: "ENSAMBLADOR", que: "DX vuelve al valor de P2.", pq: "Sigue el orden inverso."},
+      {asm: "POP CX", com: "recupera CX", actor: "ENSAMBLADOR", que: "CX vuelve al valor de P2.", pq: "Sigue el orden inverso."},
+      {asm: "POP BX", com: "recupera BX", actor: "ENSAMBLADOR", que: "BX vuelve al valor de P2.", pq: "Sigue el orden inverso."},
+      {asm: "POP AX", com: "recupera AX", actor: "ENSAMBLADOR", que: "AX = 2111h. Ya están todos los registros generales de P2; en la pila quedan IP, CS y FLAGS.", pq: "Fue el primero en entrar, es el último en salir."},
+      {asm: "IRET", com: "saca IP, CS y FLAGS: sigue P2", actor: "ENSAMBLADOR",
+       que: "Saca de la pila <b>IP, CS y FLAGS</b>. La CPU salta a 2000:0240h, justo donde P2 se había quedado, con IF = 1 otra vez. P2 pasa a <b>EJECUCIÓN</b>.", pq: "Paso 8: P2 sigue como si nunca lo hubieran parado.",
+       marca: ["ojo", "Con RET solo se sacaría IP: CS y FLAGS quedarían en la pila y las interrupciones seguirían apagadas."]}
+    ]
+  },
+  e386: {
+    bits: 32, ancho: 4, inicial: base386,
+    simbolos: {actual: 0x8100, SEL_DATOS_SO: 0x10},
+    vista: ["EAX", "EBX", "ECX", "EDX", "ESI", "EDI", "EBP", "ESP", "CS", "EIP", "EFLAGS", "DS", "ES", "SS"],
+    pilas: [{t: "Pila de kernel de P1", seg: 0, de: 0x8FC0, a: 0x9000},
+            {t: "Pila de kernel de P2", seg: 0, de: 0x9FC0, a: 0xA000}],
+    bcps: {P1: 0x8300, P2: 0x8400}, actual: 0x8100, campos: [["ESP guardado", 0], ["CR3 (tabla de páginas)", 4], ["FPU guardada", 16]],
+    hw(st){
+      const viejoSS = cl(st.r.SS), viejoESP = cl(st.r.ESP);
+      st.r.SS = V(0x10, "K"); st.r.ESP = V(0x9000, "K");         // la CPU toma la pila de kernel de P1 (de la TSS)
+      [["SS", viejoSS], ["ESP", viejoESP], ["EFLAGS", st.r.EFLAGS], ["CS", st.r.CS], ["EIP", st.r.EIP]]
+        .forEach(([n, v]) => push(this, st, Object.assign(cl(v), {n})));
+      st.r.EFLAGS = V(0x0002, "K"); st.r.CS = V(0x08, "K"); st.r.EIP = V(0x1000, "K"); st.cpu = "SO";
+    },
+    llamadas: { planificador(st){ st.estado.P1 = "Listo"; st.m[0x8100] = V(0x8400, "K"); } },
+    prog: [
+      {sec: "⚡ Llega la interrupción del reloj"},
+      {asm: "(hardware)", com: "pila de kernel + apila SS, ESP, EFLAGS, CS, EIP", actor: "HARDWARE", hw: true,
+       que: "P1 estaba en modo usuario. El hardware pasa a <b>modo kernel</b>, cambia a la <b>pila de kernel de P1</b> (la dirección está en una tabla del procesador, la TSS) y apila <b>SS y ESP</b> (dónde estaba la pila de usuario), <b>EFLAGS, CS y EIP</b>.",
+       pq: "Igual que en el 8086, más la pila de usuario, porque ahora hay dos pilas por proceso: una de usuario y una de kernel.",
+       marca: ["cer", "Esto es todo lo que hace el hardware. Desde acá, software."]},
+      {sec: "Paso 3 · Guardar los registros de P1"},
+      {asm: "PUSHAD", com: "guarda los 8 registros generales", actor: "ENSAMBLADOR",
+       que: "Guarda de una vez EAX, ECX, EDX, EBX, ESP, EBP, ESI y EDI (en ese orden). ESP baja 32 bytes.", pq: "Es lo mismo que 8 PUSH seguidos, en una sola instrucción.",
+       marca: ["cer", "El ESP que apila es el que había antes de PUSHAD. Al recuperar, POPAD lo salta."]},
+      {asm: "PUSH DS", com: "guarda el segmento de datos", actor: "ENSAMBLADOR", que: "ESP baja 4 y DS se copia en la pila.", pq: "El SO va a cargar su propio selector de datos."},
+      {asm: "PUSH ES", com: "guarda el segmento extra", actor: "ENSAMBLADOR", que: "ESP baja 4 y ES se copia en la pila.", pq: "Último registro de segmento a salvo."},
+      {asm: "MOV AX, SEL_DATOS_SO", com: "selector de datos del SO", actor: "ENSAMBLADOR",
+       que: "AX = 0010h, el selector de los datos del SO. Pisa la mitad baja de EAX.", pq: "Paso intermedio para cargar DS.",
+       marca: ["ojo", "No importa que se pise EAX: su valor de P1 ya está en la pila."]},
+      {asm: "MOV DS, AX", com: "desde acá lee los datos del SO", actor: "ENSAMBLADOR", que: "DS = 0010h.", pq: "Para leer actual y los BCP con permisos del SO."},
+      {asm: "MOV EBX, [actual]", com: "EBX = BCP de P1", actor: "ENSAMBLADOR", que: "EBX = 8300h: la dirección del BCP de P1.", pq: "Igual que en el 8086."},
+      {asm: "FXSAVE [EBX+16]", com: "guarda los decimales en el BCP", actor: "ENSAMBLADOR",
+       que: "Copia los registros de números con decimales (FPU/SSE, 512 bytes en la realidad; acá un solo valor, 3,14) al BCP de P1.", pq: "Si P1 estaba en medio de una cuenta con decimales, no puede perderla."},
+      {asm: "MOV [EBX], ESP", com: "BCP ← dónde quedó su pila", actor: "ENSAMBLADOR",
+       que: "Guarda ESP (8FC4h) en el BCP de P1: hasta dónde llegó su pila de kernel.", pq: "Con eso se encuentra toda la foto de P1 la próxima vez.",
+       marca: ["cer", "CR3 no se guarda: el BCP de P1 ya tiene la dirección de su tabla de páginas (100000h)."]},
+      {sec: "Paso 6 · El código en C"},
+      {asm: "CALL planificador", com: "C: elige a P2", actor: "C",
+       que: "El servicio del reloj marcó a P1 como <b>LISTO</b> y el planificador elige a P2: actual = 8400h.", pq: "Decidir quién sigue."},
+      {sec: "Paso 8 · Recuperar a P2 (con su memoria)"},
+      {asm: "MOV EBX, [actual]", com: "EBX = BCP de P2", actor: "ENSAMBLADOR", que: "EBX = 8400h.", pq: "Apunta al BCP de P2."},
+      {asm: "MOV EAX, [EBX+4]", com: "EAX = tabla de páginas de P2", actor: "ENSAMBLADOR", que: "EAX = 200000h, la dirección de la tabla de páginas de P2.", pq: "La MMU solo acepta CR3 desde un registro."},
+      {asm: "MOV CR3, EAX", com: "la MMU usa la tabla de P2; el TLB se vacía", actor: "ENSAMBLADOR",
+       que: "CR3 = 200000h: la MMU pasa a traducir con la tabla de P2. Como efecto, <b>el TLB se vacía</b> (mirá la tabla tachada).", pq: "Las traducciones del TLB eran de P1: la página 5 de P1 y la página 5 de P2 están en marcos distintos.",
+       marca: ["ojo", "El TLB no se guarda: se vacía. ¿Y por qué el código del SO sigue andando? Porque el SO está mapeado igual en las tablas de todos los procesos."]},
+      {asm: "MOV ESP, [EBX]", com: "pasa a la pila de kernel de P2", actor: "ENSAMBLADOR", que: "ESP = 9FC4h: la pila de kernel de P2, donde quedaron sus registros.", pq: "La línea clave, igual que MOV SP, [BX] en el 8086."},
+      {asm: "FXRSTOR [EBX+16]", com: "recupera los decimales de P2", actor: "ENSAMBLADOR", que: "La FPU vuelve a tener el valor de P2 (2,71).", pq: "Lo inverso de FXSAVE."},
+      {asm: "POP ES", com: "recupera ES", actor: "ENSAMBLADOR", que: "ES vuelve al valor de P2; ESP sube 4.", pq: "Orden inverso."},
+      {asm: "POP DS", com: "recupera DS", actor: "ENSAMBLADOR", que: "DS vuelve al valor de P2.", pq: "Orden inverso."},
+      {asm: "POPAD", com: "recupera los 8 generales", actor: "ENSAMBLADOR", que: "Saca EDI, ESI, EBP, (salta el ESP guardado), EBX, EDX, ECX y EAX de P2. ESP sube 32.", pq: "Lo inverso de PUSHAD."},
+      {asm: "IRETD", com: "saca EIP, CS, EFLAGS, ESP y SS: sigue P2", actor: "ENSAMBLADOR",
+       que: "Saca EIP, CS y EFLAGS y, como vuelve a modo usuario, también <b>ESP y SS</b> de la pila de usuario de P2. P2 sigue en 5240h, en modo usuario.", pq: "Paso 8: P2 sigue como si nada.",
+       marca: ["cer", "En un SO real, además, se actualiza la TSS para que la próxima interrupción use la pila de kernel de P2."]}
+    ]
+  }
+};
+
+// ---------- operaciones de la CPU
+function spName(E){ return E.bits === 16 ? "SP" : "ESP"; }
+function linPila(E, st){ return E.bits === 16 ? st.r.SS.v * 16 + st.r.SP.v : st.r.ESP.v; }
+function linDatos(E, st, off){ return E.bits === 16 ? st.r.DS.v * 16 + off : off; }
+function push(E, st, val){ const s = spName(E); st.r[s] = V(st.r[s].v - E.ancho, st.r[s].o); st.m[linPila(E, st)] = cl(val); }
+function pop(E, st){ const a = linPila(E, st), v = st.m[a] ? cl(st.m[a]) : V(0, "N"); const s = spName(E); st.r[s] = V(st.r[s].v + E.ancho, st.r[s].o); delete v.n; return v; }
+function setReg(E, st, n, val){
+  if (E.bits === 32 && n === "AX") { st.r.EAX = V((st.r.EAX.v & 0xFFFF0000) | val.v, val.o); return; }
+  st.r[n] = {v: val.v, o: val.o};
+}
+function operando(E, st, t){
+  if (t in st.r) return cl(st.r[t]);
+  if (t === "AX" && E.bits === 32) return V(st.r.EAX.v & 0xFFFF, st.r.EAX.o);
+  if (t in E.simbolos) return V(E.simbolos[t], "K");
+  throw new Error("operando desconocido: " + t);
+}
+function direccion(E, st, t){                        // "[actual]" "[BX]" "[EBX+16]"
+  const m = t.match(/^\[(\w+)(?:\+(\d+))?\]$/); if (!m) return null;
+  const off = (m[1] in E.simbolos ? E.simbolos[m[1]] : st.r[m[1]].v) + (+m[2] || 0);
+  return linDatos(E, st, off);
+}
+function ejecutar(E, st, linea){
+  if (linea.hw) { E.hw(st); return; }
+  const a = linea.asm; let m;
+  if ((m = a.match(/^PUSH (\w+)$/))) return push(E, st, Object.assign(operando(E, st, m[1]), {n: m[1]}));
+  if ((m = a.match(/^POP (\w+)$/))) return setReg(E, st, m[1], pop(E, st));
+  if (a === "PUSHAD") { const t = cl(st.r.ESP); ["EAX", "ECX", "EDX", "EBX"].forEach(n => push(E, st, Object.assign(cl(st.r[n]), {n})));
+    push(E, st, Object.assign(t, {n: "ESP"})); ["EBP", "ESI", "EDI"].forEach(n => push(E, st, Object.assign(cl(st.r[n]), {n}))); return; }
+  if (a === "POPAD") { ["EDI", "ESI", "EBP"].forEach(n => setReg(E, st, n, pop(E, st))); pop(E, st); ["EBX", "EDX", "ECX", "EAX"].forEach(n => setReg(E, st, n, pop(E, st))); return; }
+  if ((m = a.match(/^CALL (\w+)$/))) { E.llamadas[m[1]](st); return; }
+  if (a === "IRET") { ["IP", "CS", "FLAGS"].forEach(n => setReg(E, st, n, pop(E, st))); st.cpu = "P2"; st.estado.P2 = "Ejecución"; return; }
+  if (a === "IRETD") { ["EIP", "CS", "EFLAGS"].forEach(n => setReg(E, st, n, pop(E, st))); const e = pop(E, st), s = pop(E, st);
+    st.r.ESP = e; st.r.SS = s; st.cpu = "P2"; st.estado.P2 = "Ejecución"; return; }
+  if ((m = a.match(/^FXSAVE (\[.+\])$/))) { st.m[direccion(E, st, m[1])] = Object.assign(cl(st.fpu), {f: true}); return; }
+  if ((m = a.match(/^FXRSTOR (\[.+\])$/))) { const v = cl(st.m[direccion(E, st, m[1])]); st.fpu = V(v.v, v.o); return; }
+  if ((m = a.match(/^MOV (\S+), (\S+)$/))) {
+    const [, dst, src] = m, dDst = direccion(E, st, dst), dSrc = direccion(E, st, src);
+    if (dDst !== null) { st.m[dDst] = operando(E, st, src); return; }
+    const val = dSrc !== null ? cl(st.m[dSrc] || V(0, "N")) : operando(E, st, src);
+    delete val.n; delete val.f;
+    if (dst === "CR3") { st.r.CR3 = val; st.tlb.forEach(t => t.ok = 0); return; }
+    setReg(E, st, dst, val); return;
+  }
+  throw new Error("instrucción desconocida: " + a);
+}
+function instrucciones(esc){ return ESCENARIOS[esc].prog.filter(l => !l.sec); }
+function estadoEn(esc, k){                           // estado después de ejecutar las primeras k instrucciones
+  const E = ESCENARIOS[esc], st = E.inicial(), ins = instrucciones(esc);
+  for (let i = 0; i < k; i++) ejecutar(E, st, ins[i]);
+  return st;
+}
+if (typeof module !== "undefined") module.exports = {ESCENARIOS, estadoEn, instrucciones};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+let esc = "e86", k = 0;
+const hex = (v, bits) => v === null || v === undefined ? "—" : v.toString(16).toUpperCase().padStart(bits === 16 ? 4 : 4, "0") + "h";
+const val = (x, bits) => !x || x.v === null ? "—" : x.f ? String(x.v).replace(".", ",") : hex(x.v, bits);
+const cls = (x, antes, mostrarCambio) => "o-" + (x && x.v !== null ? x.o : "N") + (mostrarCambio && JSON.stringify(x) !== JSON.stringify(antes) ? " cambio" : "");
+
+function pintar(){
+  const E = ESCENARIOS[esc], ins = instrucciones(esc), st = estadoEn(esc, k), an = estadoEn(esc, Math.max(0, k - 1)), cam = k > 0;
+  const actual = ins[k - 1] || null;
+  // código
+  let n = 0;
+  $("codigo").innerHTML = E.prog.map(l => {
+    if (l.sec) return `<div class="ln sec">; ${l.sec}</div>`;
+    n++; const c = n < k ? "hecha" : n === k ? "act" : "";
+    return `<div class="ln ${c}" data-i="${n}"><span class="i">${l.hw ? "⚡ (hardware)" : l.asm}</span><span class="c">; ${l.com}</span></div>`;
+  }).join("");
+  document.querySelectorAll("#codigo .ln[data-i]").forEach(d => d.onclick = () => { k = +d.dataset.i; pintar(); });
+  const act = document.querySelector("#codigo .ln.act"); if (act) act.scrollIntoView({block: "nearest"});
+  // explicación
+  $("contador").textContent = `Instrucción ${k} de ${ins.length}`;
+  $("porque").innerHTML = actual
+    ? `<span class="actor ${actual.actor}">${actual.actor}</span><b><code>${actual.hw ? "interrupción del reloj" : actual.asm}</code></b>
+       <p class="que"><b>Qué hace:</b> ${actual.que}</p><p class="pq"><b>Para qué:</b> ${actual.pq}</p>` +
+      (actual.marca ? `<span class="marca ${actual.marca[0]}">${actual.marca[0] === "ojo" ? "⚠️ " : "🧠 "}${actual.marca[1]}</span>` : "")
+    : "P1 se está ejecutando con sus registros (en azul). Tocá <b>Siguiente instrucción</b>: va a llegar la interrupción del reloj.";
+  // CPU
+  const quien = {P1: ["P1 (modo usuario)", "o-P1"], SO: ["El SO (P1 interrumpido)", "o-K"], P2: ["P2 (modo usuario)", "o-P2"]}[st.cpu];
+  $("cpuEn").className = "cpu-en " + quien[1]; $("cpuEn").textContent = "En la CPU: " + quien[0];
+  $("regs").innerHTML = E.vista.map(r => {
+    const x = st.r[r]; let t = val(x, E.bits);
+    if (r === "FLAGS" || r === "EFLAGS") t += ` · IF=${(x.v >> 9) & 1}`;
+    return `<div class="reg ${cls(x, an.r[r], cam)}"><small>${r}</small><b>${t}</b></div>`;
+  }).join("");
+  // pilas
+  const sp = linPila(E, st);
+  $("pilas").innerHTML = E.pilas.map(p => {
+    let h = `<div class="pila"><h3>${p.t}</h3>`;
+    for (let off = p.a - E.ancho; off >= p.de; off -= E.ancho) {
+      const lin = p.seg * 16 + off, x = st.m[lin], xa = an.m[lin];
+      const flecha = lin === sp ? `<span class="sp">◀ ${spName(E)}</span>` : "";
+      h += x ? `<div class="celdap ${cls(x, xa, cam)}"><span class="dir">${hex(off, E.bits)}</span><span>${x.n || ""} ${val(x, E.bits)}</span>${flecha}</div>`
+             : `<div class="celdap vacia"><span class="dir">${hex(off, E.bits)}</span><span>libre</span>${flecha}</div>`;
+    }
+    if (p.seg * 16 + p.a === sp) h = h.replace(`<h3>${p.t}</h3>`, `<h3>${p.t} · vacía ◀ ${spName(E)} = ${hex(p.a, E.bits)}</h3>`);
+    return h + "</div>";
+  }).join("");
+  // actual y BCP
+  const ap = st.m[E.actual], apA = an.m[E.actual];
+  $("actual").className = "est " + cls(ap, apA, cam);
+  const offBcp = b => E.bits === 16 ? b - 0x8000 : b;
+  $("actual").textContent = `actual = ${hex(ap.v, E.bits)} → BCP de ${ap.v === offBcp(E.bcps.P1) ? "P1" : "P2"}`;
+  const bx = E.bits === 16 ? st.r.BX.v : st.r.EBX.v;
+  $("bcps").innerHTML = ["P1", "P2"].map(p => {
+    const b = E.bcps[p], apuntado = (E.bits === 16 ? b - 0x8000 : b) === bx;
+    return `<div class="bcp ${apuntado ? "apuntado" : ""}"><h3>BCP de ${p} <small style="color:var(--suave)">(${hex(E.bits === 16 ? b - 0x8000 : b, E.bits)})</small></h3>
+      <span class="est">${st.estado[p]}</span>` +
+      E.campos.map(([t, d]) => `<div class="reg ${cls(st.m[b + d], an.m[b + d], cam)}"><small>${t} [+${d}]</small><b>${val(st.m[b + d], E.bits)}</b></div>`).join("") +
+      (apuntado ? `<small style="color:var(--so)">◀ ${E.bits === 16 ? "BX" : "EBX"} apunta acá</small>` : "") + "</div>";
+  }).join("");
+  // MMU
+  $("tarjetaMmu").hidden = !st.tlb;
+  if (st.tlb) {
+    $("mmu").innerHTML = `<div><div class="reg ${cls(st.r.CR3, an.r.CR3, cam)}"><small>CR3 (dónde está la tabla de páginas)</small><b>${val(st.r.CR3)}</b></div>
+      <div class="reg ${cls(st.fpu, an.fpu, cam)}" style="margin-top:6px"><small>FPU (decimales)</small><b>${val(Object.assign({}, st.fpu, {f: true}))}</b></div></div>
+      <div><table class="tlb"><tr><th>Válida</th><th>Página</th><th>Marco</th></tr>` +
+      st.tlb.map((t, i) => `<tr class="${t.ok ? "" : "inv"}${cam && t.ok !== an.tlb[i].ok ? " cambio" : ""}"><td>${t.ok}</td><td>${t.p}</td><td>${t.mc}</td></tr>`).join("") +
+      `</table><small style="color:var(--suave)">${st.tlb.some(t => t.ok) ? "Traducciones de P1, guardadas en el TLB." : "TLB vacío: P2 arranca sin traducciones y las va cargando de su tabla."}</small></div>`;
+  }
+  $("ant").disabled = k === 0; $("sig").disabled = k === ins.length;
+}
+$("sig").onclick = () => { if (k < instrucciones(esc).length) { k++; pintar(); } };
+$("ant").onclick = () => { if (k > 0) { k--; pintar(); } };
+$("fin").onclick = () => { k = instrucciones(esc).length; pintar(); };
+$("rei").onclick = () => { k = 0; pintar(); };
+document.querySelectorAll("#escenarios button").forEach(b => b.onclick = () => {
+  esc = b.dataset.e; k = 0;
+  document.querySelectorAll("#escenarios button").forEach(x => x.classList.toggle("on", x === b)); pintar();
+});
+pintar();
+</script>
+</body>
+</html>

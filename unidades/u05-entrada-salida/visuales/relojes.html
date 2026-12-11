@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relojes y temporizadores</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --panel:#fff; --borde:#d6dae2; --texto:#1b1f24; --suave:#5b6572; --acento:#3d63c9;
+    --ok:#15803d; --ok-bg:#e9f8ee; --fal:#dc2626; --fal-bg:#fdecec; --lim:#b45309; --lim-bg:#fff6e0;
+    --cer:#7c3aed; --cer-bg:#f3edff; --hl:#facc15;
+    
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+      --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+      --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+      
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+    --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+    --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+    
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--texto); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .envoltura{max-width:1150px; margin:0 auto; padding:18px 16px 48px}
+  h1{font-size:1.35rem; margin:0 0 4px}
+  h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); margin:0 0 8px}
+  .sub{color:var(--suave); margin:0 0 14px; font-size:.92rem}
+  .tarjeta{background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:14px 16px; margin-bottom:12px; min-width:0}
+  button,select,input{font:inherit; font-size:.86rem; padding:7px 11px; border-radius:8px; border:1px solid var(--borde); background:var(--panel); color:var(--texto); max-width:100%; min-width:0}
+  button{cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--acento)}
+  button.prim{background:var(--acento); color:#fff; border-color:var(--acento); font-weight:650}
+  input[type=range]{padding:0; width:100%}
+  label{font-size:.82rem; color:var(--suave); display:flex; flex-direction:column; gap:3px; min-width:0; max-width:100%}
+  label b{color:var(--texto)}
+  .pestanas{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px}
+  .pestanas button.on{background:var(--acento); color:#fff; border-color:var(--acento)}
+  .datos{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+  @media (max-width:760px){ .datos{grid-template-columns:1fr 1fr} }
+  @media (max-width:460px){ .datos{grid-template-columns:1fr} }
+  .barra{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px}
+  .total{font-size:2rem; font-weight:800}
+  .apilada{display:flex; height:30px; border-radius:8px; overflow:hidden; margin-top:8px; background:var(--borde)}
+  .apilada div{height:100%; min-width:2px}
+  .leyenda{display:flex; gap:12px; flex-wrap:wrap; font-size:.8rem; color:var(--suave); margin-top:6px}
+  .leyenda i{display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-1px}
+  .cuentas{font:14px/1.7 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:10px 12px; white-space:pre-wrap; overflow-wrap:anywhere; margin-top:10px}
+  .estado{margin-top:10px; padding:8px 12px; border-radius:8px; font-weight:600}
+  .estado.ok{background:var(--ok-bg); border:1px solid var(--ok)}
+  .estado.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .estado.mal{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca{display:block; margin-top:8px; border-radius:8px; padding:7px 10px; font-size:.88rem}
+  .marca.ojo{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca.cer{background:var(--cer-bg); border:1px solid var(--cer)}
+  .pistas{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:10px}
+  @media (max-width:700px){ .pistas{grid-template-columns:1fr} }
+  .pista{border:2px solid var(--borde); border-radius:12px; padding:10px; text-align:center; min-width:0}
+  .pista.on{border-color:var(--acento)}
+  .pista svg{width:100%; max-width:190px; height:auto}
+  .ideas li{margin-bottom:5px}
+  .reloj{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+  @media (max-width:640px){ .reloj{grid-template-columns:1fr 1fr} }
+  .celda{border:2px solid var(--borde); border-radius:10px; padding:8px 10px; text-align:center; min-width:0}
+  .celda small{display:block; color:var(--suave); font-size:.76rem}
+  .celda b{font-size:1.35rem}
+  .celda.hl{border-color:var(--hl); background:var(--lim-bg)}
+  .lista{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px}
+  .nodo{border:2px solid var(--acento); border-radius:10px; padding:6px 10px; text-align:center; min-width:64px}
+  .nodo small{display:block; color:var(--suave); font-size:.74rem}
+  .nodo.nuevo{border-color:var(--ok); background:var(--ok-bg)}
+  .nodo.cambia{border-color:var(--lim); background:var(--lim-bg)}
+  .nodo.cab{border-color:var(--cer); background:var(--cer-bg)}
+  .flecha{color:var(--suave); font-weight:700}
+  .porque{margin-top:10px; padding:10px 12px; border-left:4px solid var(--acento); background:var(--bg); border-radius:6px; font-size:.92rem}
+  .tareas{margin:8px 0 0; padding-left:20px; font-size:.9rem}
+  .tareas li.on{font-weight:700}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <h1>Relojes y temporizadores</h1>
+  <p class="sub">El hardware solo interrumpe a intervalos fijos; todo lo demás lo hace el driver del reloj. Pestaña 1: qué hace el driver en cada pulso y cómo simula muchas alarmas con un solo reloj (fig. 5-34). Pestaña 2: cuentas del reloj programable y del desbordamiento. Pestaña 3: interrupciones, sondeo y temporizadores de software. Tanenbaum 5.5, págs. 388–394.</p>
+
+  <div class="pestanas">
+    <button id="t1" class="on">1 · Pulsos y lista de alarmas</button>
+    <button id="t2">2 · Reloj programable y desbordamiento</button>
+    <button id="t3">3 · Interrupción vs. sondeo vs. temporizador de software</button>
+  </div>
+
+  <section id="s1">
+    <div class="tarjeta">
+      <h2>Variables del driver del reloj (memoria del kernel)</h2>
+      <div class="reloj">
+        <div class="celda" id="cAhora"><small>tiempo real (pulsos)</small><b id="vAhora"></b></div>
+        <div class="celda" id="cSig"><small>siguiente señal</small><b id="vSig"></b></div>
+        <div class="celda" id="cQ"><small>quantum restante (proceso <span id="vProc"></span>)</small><b id="vQ"></b></div>
+        <div class="celda" id="cCpu"><small>CPU cargada a A / B</small><b id="vCpu"></b></div>
+      </div>
+      <h2 style="margin-top:12px">Lista de alarmas (cada nodo guarda pulsos <i>después del anterior</i>)</h2>
+      <div class="lista" id="lista"></div>
+      <div class="barra">
+        <button class="prim" id="sig">Siguiente pulso ▶</button>
+        <button id="reini">Reiniciar (fig. 5-34)</button>
+        <label style="flex-direction:row; align-items:center; gap:6px">Alarma para el instante <input id="tNueva" type="number" value="4210" style="width:90px"></label>
+        <button id="agregar">Agregar alarma</button>
+        <label style="flex-direction:row; align-items:center; gap:6px">Quantum <input id="q0" type="number" value="4" min="1" max="20" style="width:64px"></label>
+      </div>
+      <div id="error" style="color:var(--fal); font-size:.88rem; margin-top:6px"></div>
+      <h2 style="margin-top:12px">Lo que hace el driver en cada interrupción de reloj</h2>
+      <ol class="tareas" id="tareas">
+        <li>Incrementar el tiempo real.</li>
+        <li>Decrementar el quantum; si llega a 0, llamar al planificador.</li>
+        <li>Cargarle el pulso al proceso que estaba ejecutando (contabilidad).</li>
+        <li>Decrementar «siguiente señal»; si llega a 0, disparar la alarma de la cabeza.</li>
+      </ol>
+      <div class="porque" id="porque"></div>
+      <span class="marca cer">🧠 Con un solo reloj físico se simulan <b>muchos relojes virtuales</b>: en cada pulso solo se decrementa <b>un</b> contador (el de la cabeza), no todos.</span>
+      <span class="marca ojo">⚠️ Para insertar, se recorre <b>acumulando</b> y hay que <b>corregir el nodo siguiente</b> (le restás el valor del nuevo). Si te olvidás, todas las alarmas de atrás se corren.</span>
+    </div>
+  </section>
+
+  <section id="s2" hidden>
+    <div class="tarjeta">
+      <h2>Reloj programable (cristal → contador → interrupción)</h2>
+      <div class="datos">
+        <label>Frecuencia del cristal: <b><span id="mhzT"></span> MHz</b><input type="range" id="mhz" min="1" max="1000" step="1" value="500"></label>
+        <label>Bits del registro contenedor: <b><span id="bitsT"></span></b><input type="range" id="bits" min="8" max="64" step="8" value="32"></label>
+      </div>
+      <div class="barra"><button class="prim" id="ejProg">Ejemplo del libro (500 MHz, 32 bits)</button></div>
+      <div class="cuentas" id="cuentasP"></div>
+      <span class="marca cer">🧠 <b>Un solo disparo</b>: llega a 0, interrumpe y se detiene. <b>Onda cuadrada</b>: se recarga sola desde el registro contenedor → <b>pulsos de reloj</b> periódicos.</span>
+    </div>
+    <div class="tarjeta">
+      <h2>¿Cuándo se desborda el contador de la hora del día?</h2>
+      <div class="datos">
+        <label>Frecuencia de los pulsos: <b><span id="hzT"></span> Hz</b><input type="range" id="hz" min="50" max="1000" step="10" value="60"></label>
+        <label>Bits del contador: <b><span id="cbT"></span></b><input type="range" id="cb" min="16" max="64" step="16" value="32"></label>
+      </div>
+      <div class="barra"><button class="prim" id="ejDes">Ejemplo del libro (60 Hz, 32 bits ≈ 2 años)</button></div>
+      <div class="cuentas" id="cuentasD"></div>
+      <div id="estadoD"></div>
+      <span class="marca ojo">⚠️ Las tres soluciones (fig. 5-33): (a) contador de <b>64 bits</b> en pulsos; (b) <b>segundos</b> en 32 bits + contador subsidiario de pulsos del segundo; (c) pulsos <b>desde el arranque</b> + hora de arranque en segundos.</span>
+    </div>
+  </section>
+
+  <section id="s3" hidden>
+    <div class="tarjeta">
+      <div class="datos">
+        <label>Un evento (paquete) cada: <b><span id="evT"></span> µs</b><input type="range" id="ev" min="2" max="200" step="1" value="12"></label>
+        <label>Costo de una interrupción: <b><span id="ciT"></span> µs</b><input type="range" id="ci" min="0.5" max="20" step="0.05" value="4.45"></label>
+        <label>Intervalo de sondeo: <b><span id="isT"></span> µs</b><input type="range" id="is" min="1" max="200" step="1" value="12"></label>
+      </div>
+      <div class="barra"><button class="prim" id="ejGig">Ejemplo del libro (Gigabit Ethernet: 12 µs y 4,45 µs)</button></div>
+      <div class="cuentas" id="cuentasI"></div>
+      <div id="estadoI"></div>
+      <span class="marca cer">🧠 <b>Temporizador de software</b>: justo antes de volver a modo usuario, el kernel mira el reloj; si venció, hace la tarea <b>sin otra interrupción</b>. Avanza al ritmo de las entradas al kernel: llamadas al sistema, fallos de TLB, fallos de página, interrupciones de E/S y CPU inactiva (cada 2–18 µs medido).</span>
+      <span class="marca ojo">⚠️ No reemplaza del todo al hardware: se deja un temporizador de hardware <b>lento (1 ms)</b> como respaldo para acotar los huecos sin entradas al kernel.</span>
+    </div>
+  </section>
+
+  <div class="tarjeta">
+    <h2>Ideas clave</h2>
+    <ul class="ideas">
+      <li>🧠 El reloj <b>no es de bloque ni de carácter</b>, pero su software es un <b>driver</b>. El hardware solo interrumpe; las 6 tareas (hora, quantum, contabilidad, alarm, guardianes, perfilamiento) son software.</li>
+      <li>⚠️ Fin de quantum = el contador del driver llega a 0 → planificador → el proceso pasa a <b>LISTO</b>, no a bloqueado (🔗 U2).</li>
+      <li>🧠 Lista de alarmas con valores <b>relativos</b>: en cada pulso se toca un solo número. Guardianes (watchdogs) = lo mismo, pero para el kernel: llaman a un <b>procedimiento</b> en vez de mandar una señal.</li>
+      <li>⚠️ Interrupciones = baja latencia pero mucha sobrecarga; sondeo = sin sobrecarga pero latencia media de <b>medio intervalo</b>; temporizadores de software = lo mejor de los dos para eventos muy frecuentes.</li>
+    </ul>
+  </div>
+</div>
+
+<script id="motor">
+// Motor puro: lista de alarmas relativa, pulso del driver y cuentas
+function absolutos(ahora, lista){ let t = ahora; return lista.map(n => (t += n.rel)); }
+function insertar(ahora, lista, instante, quien){
+  if (!(instante > ahora)) return {error: "La alarma tiene que ser en el futuro (mayor que " + ahora + ")."};
+  const nueva = lista.map(n => ({...n})); let acum = ahora, i = 0;
+  while (i < nueva.length && acum + nueva[i].rel <= instante){ acum += nueva[i].rel; i++; }
+  const rel = instante - acum; const pasos = [];
+  pasos.push("Recorro acumulando: " + (absolutos(ahora, lista).slice(0, i).join(", ") || "(ninguno antes)") + " → la nueva va en la posición " + (i + 1) + ".");
+  pasos.push("Valor relativo = " + instante + " − " + acum + " = " + rel + ".");
+  let cambia = -1;
+  if (i < nueva.length){ const viejo = nueva[i].rel; nueva[i].rel = viejo - rel; cambia = i + 1; pasos.push("El nodo siguiente pasa de " + viejo + " a " + viejo + " − " + rel + " = " + nueva[i].rel + "."); }
+  else pasos.push("Va al final: no hay que corregir a nadie.");
+  nueva.splice(i, 0, {rel, quien});
+  return {lista: nueva, pos: i, cambia, pasos};
+}
+function pulso(e){
+  const s = {...e, lista: e.lista.map(n => ({...n})), cpu: {...e.cpu}};
+  const ev = [];
+  s.ahora += 1;
+  s.cpu[s.proc] += 1;
+  s.quantum -= 1;
+  if (s.quantum === 0){ const otro = s.proc === "A" ? "B" : "A"; ev.push({tipo: "quantum", txt: "Quantum de " + s.proc + " agotado → planificador: " + s.proc + " pasa a LISTO y entra " + otro + "."}); s.proc = otro; s.quantum = s.q0; }
+  if (s.lista.length){
+    s.lista[0].rel -= 1;
+    while (s.lista.length && s.lista[0].rel === 0){ const n = s.lista.shift(); ev.push({tipo: "alarma", txt: "Alarma de «" + n.quien + "» en " + s.ahora + " → señal al proceso (SIGALRM) o llamada al procedimiento del guardián."}); }
+  }
+  return {estado: s, eventos: ev};
+}
+function programable(mhz, bits){ const pulsoNs = 1000 / mhz; return {pulsoNs, maxS: Math.pow(2, bits) * pulsoNs / 1e9}; }
+function desborde(hz, bits){ const p = Math.pow(2, bits), seg = p / hz; return {pulsos: p, seg, dias: seg / 86400, anios: seg / (86400 * 365), aniosSeg: p / (86400 * 365)}; }
+function costoInterrupcion(evUs, costoUs){ return {pct: costoUs / evUs * 100}; }
+function latenciaSondeo(intUs){ return intUs / 2; }
+const EJEMPLO = [{rel:3, quien:"P1"}, {rel:4, quien:"P2"}, {rel:6, quien:"red"}, {rel:2, quien:"P3"}, {rel:1, quien:"guardián disquete"}];
+if (typeof module !== "undefined") module.exports = {absolutos, insertar, pulso, programable, desborde, costoInterrupcion, latenciaSondeo, EJEMPLO};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const f2 = (x, d = 3) => Number(x.toFixed(d)).toLocaleString("es-AR", {maximumFractionDigits:d});
+let E, marcas = {};
+function reiniciar(){
+  E = {ahora: 4200, lista: EJEMPLO.map(n => ({...n})), proc: "A", q0: Math.max(1, +$("q0").value || 4), quantum: 0, cpu: {A: 0, B: 0}};
+  E.quantum = E.q0; marcas = {}; $("error").textContent = "";
+  dibujar(null, "Estado de la fig. 5-34: hora 4200 y alarmas pendientes en 4203, 4207, 4213, 4215 y 4216. Apretá «Siguiente pulso» o agregá una alarma (probá 4210, el ejemplo resuelto).");
+}
+function dibujar(tarea, txt){
+  $("vAhora").textContent = E.ahora; $("vSig").textContent = E.lista.length ? E.lista[0].rel : "—";
+  $("vQ").textContent = E.quantum; $("vProc").textContent = E.proc; $("vCpu").textContent = E.cpu.A + " / " + E.cpu.B;
+  const abs = absolutos(E.ahora, E.lista);
+  $("lista").innerHTML = `<div class="nodo cab"><small>encabezado</small>▶</div>` + (E.lista.length ? E.lista.map((n, i) =>
+    `<span class="flecha">→</span><div class="nodo ${marcas.pos === i ? "nuevo" : marcas.cambia === i ? "cambia" : ""}"><b>${n.rel}</b><small>${n.quien}</small><small>en ${abs[i]}</small></div>`).join("") : `<span class="flecha">→ (vacía)</span>`);
+  ["cAhora","cSig","cQ","cCpu"].forEach(id => $(id).classList.remove("hl"));
+  if (tarea) ["cAhora","cQ","cCpu","cSig"].forEach(id => $(id).classList.add("hl"));
+  [...$("tareas").children].forEach(li => li.classList.toggle("on", !!tarea));
+  $("porque").innerHTML = txt;
+}
+$("sig").onclick = () => {
+  marcas = {}; const r = pulso(E); E = r.estado;
+  const ev = r.eventos.map(e => `<br>${e.tipo === "alarma" ? "🔔" : "🔁"} ${e.txt}`).join("");
+  dibujar(true, `<b>Pulso → tiempo real ${E.ahora}.</b> El driver hizo las 4 tareas: tiempo real +1, quantum −1, pulso cargado al proceso que ejecutaba, «siguiente señal» −1.${ev || "<br>Ninguna alarma ni fin de quantum en este pulso."}`);
+};
+$("agregar").onclick = () => {
+  const t = Math.round(+$("tNueva").value); const r = insertar(E.ahora, E.lista, t, "nueva " + t);
+  if (r.error){ $("error").textContent = r.error; return; }
+  $("error").textContent = ""; E.lista = r.lista; marcas = {pos: r.pos, cambia: r.cambia === -1 ? undefined : r.cambia};
+  dibujar(null, `<b>Insertar una alarma en ${t}</b><br>1) ${r.pasos[0]}<br>2) ${r.pasos[1]}<br>3) ${r.pasos[2]}<br>Lista: ${E.lista.map(n => n.rel).join(", ")}  (verde = nueva, naranja = corregido).`);
+};
+$("reini").onclick = reiniciar; $("q0").onchange = reiniciar;
+function cP(){
+  const mhz = +$("mhz").value, bits = +$("bits").value; $("mhzT").textContent = mhz; $("bitsT").textContent = bits;
+  const r = programable(mhz, bits);
+  $("cuentasP").textContent =
+`1) Un pulso del cristal cada 1 / (${mhz} × 10⁶) s = ${f2(r.pulsoNs)} ns
+2) Intervalo máximo = 2^${bits} × ${f2(r.pulsoNs)} ns = ${r.maxS < 1e6 ? f2(r.maxS, 3) + " s" : r.maxS.toExponential(2) + " s"}
+→ se pueden pedir interrupciones desde cada ${f2(r.pulsoNs)} ns hasta cada ${r.maxS < 1e6 ? f2(r.maxS, 2) + " s" : "muchísimo tiempo"}`;
+}
+$("mhz").oninput = $("bits").oninput = cP;
+$("ejProg").onclick = () => { $("mhz").value = 500; $("bits").value = 32; cP(); };
+function cD(){
+  const hz = +$("hz").value, b = +$("cb").value; $("hzT").textContent = hz; $("cbT").textContent = b;
+  const r = desborde(hz, b);
+  $("cuentasD").textContent =
+`1) 2^${b} = ${r.pulsos.toLocaleString("es-AR")} pulsos
+2) ÷ ${hz} pulsos/s = ${f2(r.seg, 0)} s
+3) ÷ 86.400 s/día = ${f2(r.dias, 1)} días ≈ ${f2(r.anios, 2)} años
+Contando SEGUNDOS en vez de pulsos (solución b): 2^${b} / (86.400 × 365) ≈ ${f2(r.aniosSeg, 1)} años`;
+  const cls = r.anios < 10 ? "mal" : r.anios < 100 ? "lim" : "ok";
+  $("estadoD").innerHTML = `<div class="estado ${cls}">${cls === "mal" ? "Se desborda enseguida: no sirve para guardar la hora desde 1970 en pulsos." : cls === "lim" ? "Aguanta unas décadas: al límite." : "Aguanta más de un siglo."}</div>`;
+}
+$("hz").oninput = $("cb").oninput = cD;
+$("ejDes").onclick = () => { $("hz").value = 60; $("cb").value = 32; cD(); };
+function cI(){
+  const ev = +$("ev").value, ci = +$("ci").value, is = +$("is").value;
+  $("evT").textContent = ev; $("ciT").textContent = f2(ci, 2); $("isT").textContent = is;
+  const p = costoInterrupcion(ev, ci).pct;
+  $("cuentasI").textContent =
+`Interrupciones: ${f2(ci, 2)} µs de cada ${ev} µs = ${f2(p, 1)} % de la CPU perdida (latencia ≈ 0)
+Sondeo cada ${is} µs: sin interrupciones, pero latencia media = ${is} / 2 = ${f2(latenciaSondeo(is), 1)} µs (peor caso ≈ ${is} µs)
+Temporizador de software: se revisa en cada entrada al kernel (cada 2–18 µs) → sin interrupciones extra y latencia de pocos µs`;
+  const cls = p >= 30 ? "mal" : p >= 10 ? "lim" : "ok";
+  $("estadoI").innerHTML = `<div class="estado ${cls}">${cls === "mal" ? "Interrumpir en cada evento se come la CPU: conviene el temporizador de software." : cls === "lim" ? "Interrumpir es caro pero tolerable." : "Con eventos tan espaciados, las interrupciones están bien."}</div>`;
+}
+["ev","ci","is"].forEach(id => $(id).oninput = cI);
+$("ejGig").onclick = () => { $("ev").value = 12; $("ci").value = 4.45; $("is").value = 12; cI(); };
+const T = ["1","2","3"];
+T.forEach(k => $("t" + k).onclick = () => T.forEach(j => { $("s" + j).hidden = j !== k; $("t" + j).classList.toggle("on", j === k); }));
+reiniciar(); cP(); cD(); cI();
+</script>
+</body>
+</html>

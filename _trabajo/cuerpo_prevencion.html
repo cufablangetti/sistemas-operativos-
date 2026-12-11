@@ -1,0 +1,112 @@
+<body>
+<div class="envoltura">
+  <h1>Prevención: atacar una de las 4 condiciones</h1>
+  <p class="sub">Si <b>una sola</b> de las condiciones de Coffman nunca se cumple, el interbloqueo es <b>estructuralmente imposible</b>. Cada panel muestra el mecanismo que niega una condición, con sus ventajas (+) y desventajas (−). Abajo podés practicar con escenarios. Tanenbaum 6.6, págs. 454–457, fig. 6-14 · Resumen de la cátedra U6, 6.6.</p>
+
+  <div class="paneles4">
+    <div class="tarjeta pan c1">
+      <h2>1 · Exclusión mutua</h2>
+      <div class="caja">Mecanismo: <b>spooling</b> (virtualizar)</div>
+      <div class="flujo">P1, P2, P3 → <span class="mini">directorio de spool</span> → <span class="mini">demonio</span> → 🖨️</div>
+      <p class="est">Ningún proceso de usuario <b>tiene</b> la impresora: solo el demonio la usa.</p>
+      <ul class="pm"><li class="mas">+ Elimina la competencia por la impresora real.</li>
+        <li class="menos">− No todo se puede poner en spool (la <b>tabla de procesos</b>).</li>
+        <li class="menos">− El problema se traslada: dos procesos pueden llenar el <b>disco de spool</b> a medias y trabarse.</li></ul>
+    </div>
+    <div class="tarjeta pan c2">
+      <h2>2 · Contención y espera</h2>
+      <div class="caja">Mecanismo: <b>pedir todo al principio</b></div>
+      <div class="flujo">inicio: pedir(R1, R2, R3) → usar → liberar todo</div>
+      <p class="est">Variante: para pedir algo nuevo, <b>soltar todo lo que tiene</b> y volver a pedir todo junto.</p>
+      <ul class="pm"><li class="mas">+ Nadie espera teniendo algo retenido.</li>
+        <li class="menos">− Muchos procesos <b>no saben</b> qué van a necesitar hasta ejecutarse.</li>
+        <li class="menos">− <b>Desperdicio</b>: recursos retenidos horas sin usarse.</li></ul>
+    </div>
+    <div class="tarjeta pan c3">
+      <h2>3 · No apropiativa</h2>
+      <div class="caja">Mecanismo: <b>quitar recursos</b> a la fuerza</div>
+      <div class="flujo">P1 tiene 🖨️ → el SO se la quita → P2</div>
+      <p class="est">Solo funciona con recursos que se pueden quitar o virtualizar sin dañar el cómputo.</p>
+      <ul class="pm"><li class="mas">+ Rompe la espera de raíz cuando el recurso lo permite.</li>
+        <li class="menos">− Sacar la impresora a mitad de un trabajo es, como mínimo, complicado.</li>
+        <li class="menos">− Imposible con <b>registros de una BD</b> o <b>entradas de tablas del SO</b>.</li></ul>
+    </div>
+    <div class="tarjeta pan c4">
+      <h2>4 · Espera circular ★</h2>
+      <div class="caja">Mecanismo: <b>numerar los recursos</b> y pedir en orden creciente</div>
+      <div class="flujo">1 imagesetter · 2 escáner · 3 trazador · 4 cinta · 5 CD-ROM</div>
+      <p class="est">Quien tiene el recurso <i>j</i> solo puede pedir <i>k</i> &gt; <i>j</i>. El que tiene el número <b>más alto</b> nunca espera a uno más bajo, así que <b>no hay ciclo</b>.</p>
+      <ul class="pm"><li class="mas">+ Garantiza que el grafo nunca tenga ciclos (fig. 6-13).</li>
+        <li class="mas">+ Es el más usado conceptualmente (según la cátedra).</li>
+        <li class="menos">− Es difícil encontrar un orden que le sirva a todos (swap, tablas, registros…).</li></ul>
+      <p class="est">Variante descartada: «un solo recurso a la vez», porque no permite, por ejemplo, copiar de cinta a impresora.</p>
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Resumen (fig. 6-14)</h2>
+    <table class="tabla" style="width:100%">
+      <tr><th>Condición</th><th>Método</th></tr>
+      <tr><td>Exclusión mutua</td><td>Poner todo en spool (cola de impresión)</td></tr>
+      <tr><td>Contención y espera</td><td>Solicitar todos los recursos al principio</td></tr>
+      <tr><td>No apropiación</td><td>Quitar los recursos</td></tr>
+      <tr><td>Espera circular</td><td>Ordenar los recursos en forma numérica</td></tr>
+    </table>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Practicá: ¿qué condición ataca?</h2>
+    <p class="est" id="esc"></p>
+    <div class="barra" id="opciones"></div>
+    <div class="porque" id="porque"></div>
+    <div class="barra"><button class="prim" id="sig">Siguiente escenario ▶</button><span class="est" id="puntaje"></span></div>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Ideas clave</h2>
+    <ul class="ideas">
+      <li>🧠 Prevenir = negar <b>una</b> condición <b>siempre</b>. Evitar (banquero) = decidir <b>caso por caso</b> con información de antemano.</li>
+      <li>⚠️ El spooling ataca la <b>exclusión mutua</b> (nadie tiene la impresora real), no la apropiación.</li>
+      <li>⚠️ La numeración de recursos ataca la <b>espera circular</b>: es la solución del ciclo de 3 que vimos en el tema 1 (C pide R1 antes que R3).</li>
+      <li>🧠 Ninguna es gratis: cada método cambia el interbloqueo por desperdicio, restricciones o problemas en otro recurso.</li>
+    </ul>
+  </div>
+</div>
+
+<script id="motor">
+// Motor puro: escenarios de practica (condicion atacada)
+const CONDICIONES = ["Exclusión mutua", "Contención y espera", "No apropiativa", "Espera circular"];
+const ESCENARIOS = [
+  {txt: "Un SO hace que los procesos escriban sus trabajos en un directorio y un demonio es el único que abre /dev/lp.", ok: 0, por: "Spooling: la impresora real no se asigna en exclusiva a ningún proceso de usuario."},
+  {txt: "Un sistema por lotes exige que cada trabajo declare y obtenga todas sus cintas e impresoras antes de empezar.", ok: 1, por: "Nadie puede retener algo mientras espera otra cosa: se pide todo junto al inicio."},
+  {txt: "Todos los programas deben hacer down(mutex_cuentas) antes que down(mutex_log), nunca al revés.", ok: 3, por: "Orden global de adquisición: con orden creciente no se puede cerrar un ciclo."},
+  {txt: "Cuando un proceso necesita un recurso nuevo, primero libera todos los que tiene y después pide todos juntos de nuevo.", ok: 1, por: "Variante de 6.6.2: no hay contención mientras espera."},
+  {txt: "Si un proceso espera memoria, el SO lleva a disco a otro proceso y le quita sus marcos para dárselos.", ok: 2, por: "La memoria es apropiativa: se le quita sin dañar el cómputo (intercambio)."},
+  {txt: "Al trabarse dos procesos, el operador retira el papel impreso, suspende a uno y le da la impresora al otro.", ok: 2, por: "Se quita un recurso a la fuerza (apropiación). Ojo: si es para salir de un interbloqueo ya producido, es recuperación por apropiación (6.4.3)."},
+  {txt: "Los recursos se numeran 1 imagesetter, 2 escáner, 3 trazador, 4 cinta, 5 CD-ROM: quien tiene el 3 solo puede pedir el 4 o el 5.", ok: 3, por: "Numeración de recursos (fig. 6-13): el que tiene el número más alto nunca espera a uno más bajo."}
+];
+function responder(i, elegida){ const e = ESCENARIOS[i]; return {correcta: elegida === e.ok, buena: CONDICIONES[e.ok], por: e.por}; }
+if (typeof module !== "undefined") module.exports = {CONDICIONES, ESCENARIOS, responder};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+let i = 0, bien = 0, hechas = 0, respondida = false;
+function mostrar(){
+  respondida = false;
+  $("esc").innerHTML = `<b>Escenario ${i + 1} de ${ESCENARIOS.length}:</b> ${ESCENARIOS[i].txt}`;
+  $("opciones").innerHTML = CONDICIONES.map((c, k) => `<button data-k="${k}">${c}</button>`).join("");
+  $("opciones").querySelectorAll("button").forEach(b => b.onclick = () => {
+    if (respondida) return; respondida = true; hechas++;
+    const r = responder(i, +b.dataset.k); if (r.correcta) bien++;
+    b.classList.add(r.correcta ? "bien" : "malr");
+    $("porque").innerHTML = (r.correcta ? "✅ Correcto. " : `❌ No: es <b>${r.buena}</b>. `) + r.por;
+    $("puntaje").textContent = `${bien} de ${hechas}`;
+  });
+  $("porque").innerHTML = "Elegí la condición que el mecanismo niega.";
+}
+$("sig").onclick = () => { i = (i + 1) % ESCENARIOS.length; mostrar(); };
+mostrar();
+</script>
+</body>
+</html>

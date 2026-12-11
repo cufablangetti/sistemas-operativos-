@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orden de adquisición</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --panel:#fff; --borde:#d6dae2; --texto:#1b1f24; --suave:#5b6572; --acento:#3d63c9;
+    --ok:#15803d; --ok-bg:#e9f8ee; --fal:#dc2626; --fal-bg:#fdecec; --lim:#b45309; --lim-bg:#fff6e0;
+    --cer:#7c3aed; --cer-bg:#f3edff; --hl:#facc15;
+    
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+      --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+      --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+      
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+    --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+    --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+    
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--texto); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .envoltura{max-width:1150px; margin:0 auto; padding:18px 16px 48px}
+  h1{font-size:1.35rem; margin:0 0 4px}
+  h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); margin:0 0 8px}
+  .sub{color:var(--suave); margin:0 0 14px; font-size:.92rem}
+  .tarjeta{background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:14px 16px; margin-bottom:12px; min-width:0}
+  button,select,input{font:inherit; font-size:.86rem; padding:7px 11px; border-radius:8px; border:1px solid var(--borde); background:var(--panel); color:var(--texto); max-width:100%; min-width:0}
+  button{cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--acento)}
+  button.prim{background:var(--acento); color:#fff; border-color:var(--acento); font-weight:650}
+  input[type=range]{padding:0; width:100%}
+  label{font-size:.82rem; color:var(--suave); display:flex; flex-direction:column; gap:3px; min-width:0; max-width:100%}
+  label b{color:var(--texto)}
+  .pestanas{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px}
+  .pestanas button.on{background:var(--acento); color:#fff; border-color:var(--acento)}
+  .datos{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+  @media (max-width:760px){ .datos{grid-template-columns:1fr 1fr} }
+  @media (max-width:460px){ .datos{grid-template-columns:1fr} }
+  .barra{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px}
+  .total{font-size:2rem; font-weight:800}
+  .apilada{display:flex; height:30px; border-radius:8px; overflow:hidden; margin-top:8px; background:var(--borde)}
+  .apilada div{height:100%; min-width:2px}
+  .leyenda{display:flex; gap:12px; flex-wrap:wrap; font-size:.8rem; color:var(--suave); margin-top:6px}
+  .leyenda i{display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-1px}
+  .cuentas{font:14px/1.7 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:10px 12px; white-space:pre-wrap; overflow-wrap:anywhere; margin-top:10px}
+  .estado{margin-top:10px; padding:8px 12px; border-radius:8px; font-weight:600}
+  .estado.ok{background:var(--ok-bg); border:1px solid var(--ok)}
+  .estado.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .estado.mal{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca{display:block; margin-top:8px; border-radius:8px; padding:7px 10px; font-size:.88rem}
+  .marca.ojo{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca.cer{background:var(--cer-bg); border:1px solid var(--cer)}
+  .pistas{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:10px}
+  @media (max-width:700px){ .pistas{grid-template-columns:1fr} }
+  .pista{border:2px solid var(--borde); border-radius:12px; padding:10px; text-align:center; min-width:0}
+  .pista.on{border-color:var(--acento)}
+  .pista svg{width:100%; max-width:190px; height:auto}
+  .ideas li{margin-bottom:5px}
+  .reloj{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+  @media (max-width:640px){ .reloj{grid-template-columns:1fr 1fr} }
+  .celda{border:2px solid var(--borde); border-radius:10px; padding:8px 10px; text-align:center; min-width:0}
+  .celda small{display:block; color:var(--suave); font-size:.76rem}
+  .celda b{font-size:1.35rem}
+  .celda.hl{border-color:var(--hl); background:var(--lim-bg)}
+  .lista{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px}
+  .nodo{border:2px solid var(--acento); border-radius:10px; padding:6px 10px; text-align:center; min-width:64px}
+  .nodo small{display:block; color:var(--suave); font-size:.74rem}
+  .nodo.nuevo{border-color:var(--ok); background:var(--ok-bg)}
+  .nodo.cambia{border-color:var(--lim); background:var(--lim-bg)}
+  .nodo.cab{border-color:var(--cer); background:var(--cer-bg)}
+  .flecha{color:var(--suave); font-weight:700}
+  .porque{margin-top:10px; padding:10px 12px; border-left:4px solid var(--acento); background:var(--bg); border-radius:6px; font-size:.92rem}
+  .tareas{margin:8px 0 0; padding-left:20px; font-size:.9rem}
+  .tareas li.on{font-weight:700}
+  .paneles{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  @media (max-width:760px){ .paneles{grid-template-columns:1fr} }
+  .panel.lin{border-top:4px solid var(--ok)} .panel.win{border-top:4px solid var(--acento)}
+  .caja{border:2px solid var(--borde); border-radius:10px; padding:8px 10px; font-size:.88rem; min-width:0; overflow-wrap:anywhere}
+  .caja.usr{border-color:var(--cer); background:var(--cer-bg)}
+  .caja.ind{border-color:var(--acento)}
+  .caja.drv{border-color:var(--lim); background:var(--lim-bg)}
+  .caja.hw{border-color:var(--suave); text-align:center}
+  .caja.otro{margin-top:10px; border-style:dashed}
+  .dos{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  @media (max-width:460px){ .dos{grid-template-columns:1fr} }
+  .fl{text-align:center; color:var(--suave); font-weight:700; line-height:1.2}
+  .masmenos{list-style:none; padding:0; margin:12px 0 0; font-size:.88rem}
+  .masmenos li{padding:3px 0 3px 22px; position:relative}
+  .masmenos li.mas::before{content:"+"; position:absolute; left:4px; color:var(--ok); font-weight:800}
+  .masmenos li.menos::before{content:"−"; position:absolute; left:4px; color:var(--fal); font-weight:800}
+  .pila{display:flex; flex-direction:column; gap:4px; margin-top:12px}
+  .nivel{border:2px solid var(--borde); border-radius:8px; padding:6px 10px; font-size:.9rem}
+  .nivel.act{border-color:var(--hl); background:var(--lim-bg); font-weight:700}
+  .celdas{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+  .celdas .celda b{font-size:1rem}
+  code{font-family:ui-monospace,Consolas,monospace; font-size:.9em}
+  .dos-col{display:grid; grid-template-columns:1.2fr 1fr; gap:12px}
+  @media (max-width:820px){ .dos-col{grid-template-columns:1fr} }
+  .codigos{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  @media (max-width:460px){ .codigos{grid-template-columns:1fr} }
+  .cod{font:13px/1.6 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:8px; margin:6px 0; white-space:pre-wrap; overflow-wrap:anywhere}
+  .cod .ln{display:block; padding:1px 4px; border-radius:4px}
+  .cod .ln.act{background:var(--hl); color:#111; font-weight:700}
+  .cod .ln.bl{background:var(--fal-bg); outline:2px solid var(--fal); font-weight:700}
+  .cod .ln.hecha{color:var(--suave)}
+  .est{font-size:.85rem}
+  .chip{display:inline-block; padding:1px 8px; border-radius:20px; font-size:.78rem; font-weight:700; margin-right:4px}
+  .chip.ok{background:var(--ok-bg); border:1px solid var(--ok)} .chip.mal{background:var(--fal-bg); border:1px solid var(--fal)} .chip.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .celda.cero{border-color:var(--fal)}
+  #grafo{width:100%; max-width:420px; height:auto; display:block; margin:6px auto 0}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <h1>Orden de adquisición e interbloqueo</h1>
+  <p class="sub">Dos procesos, dos recursos protegidos con semáforos inicializados en 1 (figs. 6-1 y 6-2). Vos sos el planificador: elegí quién ejecuta la siguiente línea. Con el <b>mismo orden</b> nunca se traban; con <b>orden distinto</b>, un intercalado desafortunado los deja bloqueados para siempre. Tanenbaum 6.1.2, págs. 435–437.</p>
+
+  <div class="tarjeta">
+    <div class="barra" style="margin-top:0">
+      <label style="flex-direction:row; align-items:center; gap:6px">Escenario
+        <select id="esc">
+          <option value="distinto">Orden distinto — fig. 6-2(b), con potencial de interbloqueo</option>
+          <option value="igual">Mismo orden — fig. 6-2(a), libre de interbloqueos</option>
+          <option value="prodcons">Productor-consumidor con los down invertidos (U2)</option>
+        </select></label>
+    </div>
+    <div class="barra">
+      <button class="prim" id="pA">▶ Ejecutar una línea de <span id="nA">A</span></button>
+      <button class="prim" id="pB">▶ Ejecutar una línea de <span id="nB">B</span></button>
+      <button id="peor">Intercalado desafortunado</button>
+      <button id="reini">Reiniciar</button>
+    </div>
+  </div>
+
+  <div class="dos-col">
+    <div class="tarjeta">
+      <h2>Código (la línea amarilla es la próxima de cada proceso)</h2>
+      <div class="codigos">
+        <div><b id="tA">Proceso A</b><pre class="cod" id="cA"></pre><div class="est" id="eA"></div></div>
+        <div><b id="tB">Proceso B</b><pre class="cod" id="cB"></pre><div class="est" id="eB"></div></div>
+      </div>
+    </div>
+    <div class="tarjeta">
+      <h2>Semáforos (memoria compartida)</h2>
+      <div class="celdas" id="sems"></div>
+      <h2 style="margin-top:12px">Grafo de asignación de recursos</h2>
+      <svg id="grafo" viewBox="0 0 320 170" role="img" aria-label="Grafo de asignación"></svg>
+      <div class="leyenda"><span><i style="background:var(--ok)"></i>recurso → proceso: lo tiene</span><span><i style="background:var(--fal)"></i>proceso → recurso: lo espera</span></div>
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <div class="porque" id="porque"></div>
+    <div id="estado"></div>
+    <span class="marca cer">🧠 La única diferencia entre (a) y (b) es <b>qué recurso se pide primero</b>. Un detalle de estilo de programación separa un programa que funciona de uno que se cuelga "a veces".</span>
+    <span class="marca ojo">⚠️ Un proceso bloqueado en un <code>down</code> <b>no consume CPU</b> y no puede liberar lo que tiene: por eso nadie va a deshacer el nudo desde adentro.</span>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Ideas clave</h2>
+    <ul class="ideas">
+      <li>🧠 Usar un recurso = <b>solicitar → usar → liberar</b>; con semáforos: <code>down</code> → usar → <code>up</code>.</li>
+      <li>⚠️ Si <b>todos piden en el mismo orden</b>, el que obtiene el primer recurso obtiene también el segundo: no hay interbloqueo. Si piden en <b>orden distinto</b>, puede haberlo.</li>
+      <li>🧠 Interbloqueo = en el grafo, un <b>ciclo</b>: A tiene R1 y espera R2; B tiene R2 y espera R1.</li>
+      <li>⚠️ Es el mismo error que invertir los <code>down</code> del productor (U2): dormirse con el mutex tomado.</li>
+    </ul>
+  </div>
+</div>
+
+<script id="motor">
+// Motor puro: dos procesos, instrucciones down/up/usar sobre semaforos con cola FIFO
+const ESCENARIOS = {
+  distinto: {nombres: ["A", "B"], sems: {recurso_1: 1, recurso_2: 1}, cod: [
+    [["down", "recurso_1"], ["down", "recurso_2"], ["usar", "usar_ambos_recursos()"], ["up", "recurso_2"], ["up", "recurso_1"]],
+    [["down", "recurso_2"], ["down", "recurso_1"], ["usar", "usar_ambos_recursos()"], ["up", "recurso_1"], ["up", "recurso_2"]]],
+    peor: [0, 1, 0, 1]},
+  igual: {nombres: ["A", "B"], sems: {recurso_1: 1, recurso_2: 1}, cod: [
+    [["down", "recurso_1"], ["down", "recurso_2"], ["usar", "usar_ambos_recursos()"], ["up", "recurso_2"], ["up", "recurso_1"]],
+    [["down", "recurso_1"], ["down", "recurso_2"], ["usar", "usar_ambos_recursos()"], ["up", "recurso_2"], ["up", "recurso_1"]]],
+    peor: [0, 1, 0, 1, 0, 0, 0, 1, 1, 1, 1]},
+  prodcons: {nombres: ["Productor", "Consumidor"], sems: {mutex: 1, vacias: 0, llenas: 1}, nota: "Búfer de 1 ranura ya lleno: vacias = 0, llenas = 1.", cod: [
+    [["down", "mutex"], ["down", "vacias"], ["usar", "insertar_elemento()"], ["up", "mutex"], ["up", "llenas"]],
+    [["down", "llenas"], ["down", "mutex"], ["usar", "quitar_elemento()"], ["up", "mutex"], ["up", "vacias"]]],
+    peor: [0, 0, 1, 1]}
+};
+function nuevo(esc){
+  const E = ESCENARIOS[esc];
+  return {esc, sems: {...E.sems}, cola: Object.fromEntries(Object.keys(E.sems).map(k => [k, []])),
+    pc: [0, 0], bloq: [null, null], tiene: [[], []], fin: [false, false], log: []};
+}
+function clonar(s){ return JSON.parse(JSON.stringify(s)); }
+function paso(s0, p){
+  const s = clonar(s0), E = ESCENARIOS[s.esc], n = E.nombres[p];
+  if (s.fin[p]) return {s, msg: n + " ya terminó.", nada: true};
+  if (s.bloq[p]) return {s, msg: n + " está BLOQUEADO en down(" + s.bloq[p] + "): no puede ejecutar nada hasta que otro haga up.", nada: true};
+  const [op, x] = E.cod[p][s.pc[p]];
+  let msg;
+  if (op === "down"){
+    if (s.sems[x] > 0){ s.sems[x]--; s.tiene[p].push(x); s.pc[p]++; msg = n + " hace down(" + x + "): valía 1, queda en 0 y " + n + " obtiene el recurso."; }
+    else { s.bloq[p] = x; s.cola[x].push(p); msg = n + " hace down(" + x + "): vale 0 → " + n + " se BLOQUEA (pasa a dormir en la cola de " + x + ")."; }
+  } else if (op === "up"){
+    s.tiene[p] = s.tiene[p].filter(r => r !== x); s.pc[p]++;
+    if (s.cola[x].length){ const q = s.cola[x].shift(); s.bloq[q] = null; s.tiene[q].push(x); s.pc[q]++; msg = n + " hace up(" + x + "): había alguien dormido → despierta a " + E.nombres[q] + ", que completa su down y obtiene " + x + " (el semáforo sigue en 0)."; }
+    else { s.sems[x]++; msg = n + " hace up(" + x + "): nadie esperaba, el semáforo vuelve a " + s.sems[x] + "."; }
+  } else { s.pc[p]++; msg = n + " ejecuta " + x + " con los dos recursos."; }
+  if (s.pc[p] >= E.cod[p].length) { s.fin[p] = true; msg += " " + n + " terminó."; }
+  return {s, msg};
+}
+function interbloqueado(s){ const vivos = [0, 1].filter(p => !s.fin[p]); return vivos.length > 0 && vivos.every(p => s.bloq[p]); }
+// Explora todos los intercalados: ¿existe alguno que termine en interbloqueo?
+function hayIntercaladoMalo(esc){
+  const visto = new Set(); const pila = [nuevo(esc)];
+  while (pila.length){
+    const s = pila.pop(), k = JSON.stringify([s.pc, s.bloq, s.sems]);
+    if (visto.has(k)) continue; visto.add(k);
+    if (interbloqueado(s)) return true;
+    for (const p of [0, 1]) { const r = paso(s, p); if (!r.nada) pila.push(r.s); }
+  }
+  return false;
+}
+if (typeof module !== "undefined") module.exports = {ESCENARIOS, nuevo, paso, interbloqueado, hayIntercaladoMalo};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+let S, ultimo = null;
+function reiniciar(){ S = nuevo($("esc").value); ultimo = null; const E = ESCENARIOS[S.esc];
+  dibujar("Elegí quién ejecuta. Probá primero a mano y después «Intercalado desafortunado». " + (E.nota || "")); }
+function fmt(i){ const [op, x] = i; return op === "usar" ? x + ";" : op + "(&" + x + ");"; }
+function dibujar(txt){
+  const E = ESCENARIOS[S.esc];
+  [0, 1].forEach(p => {
+    const L = "AB"[p];
+    $("t" + L).textContent = E.nombres[p]; $("n" + L).textContent = E.nombres[p];
+    $("c" + L).innerHTML = E.cod[p].map((ins, k) => `<span class="ln ${k === S.pc[p] && !S.fin[p] ? (S.bloq[p] ? "bl" : "act") : ""} ${k < S.pc[p] ? "hecha" : ""}">${fmt(ins)}</span>`).join("");
+    const est = S.fin[p] ? ["ok", "TERMINADO"] : S.bloq[p] ? ["mal", "BLOQUEADO en " + S.bloq[p]] : ["lim", "LISTO"];
+    $("e" + L).innerHTML = `<span class="chip ${est[0]}">${est[1]}</span> tiene: ${S.tiene[p].join(", ") || "nada"}`;
+  });
+  $("sems").innerHTML = Object.keys(S.sems).map(k => `<div class="celda ${S.sems[k] === 0 ? "cero" : ""}"><small>${k}</small><b>${S.sems[k]}</b><small>cola: ${S.cola[k].map(q => E.nombres[q]).join(", ") || "—"}</small></div>`).join("");
+  // grafo: procesos a izquierda y derecha, recursos al medio
+  const recs = Object.keys(S.sems).filter(k => S.esc !== "prodcons" || true);
+  const P = [{x: 50, y: 85}, {x: 270, y: 85}], R = {}; recs.forEach((r, i) => R[r] = {x: 160, y: 30 + i * (110 / Math.max(1, recs.length - 1))});
+  let g = `<defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="context-stroke"/></marker></defs>`;
+  const linea = (a, b, c) => { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d; return `<line x1="${a.x + ux * 22}" y1="${a.y + uy * 22}" x2="${b.x - ux * 22}" y2="${b.y - uy * 22}" stroke="var(${c})" stroke-width="2.5" marker-end="url(#fl)"/>`; };
+  [0, 1].forEach(p => { S.tiene[p].forEach(r => g += linea(R[r], P[p], "--ok")); if (S.bloq[p]) g += linea(P[p], R[S.bloq[p]], "--fal"); });
+  recs.forEach(r => g += `<rect x="${R[r].x - 30}" y="${R[r].y - 13}" width="60" height="26" rx="4" fill="var(--panel)" stroke="var(--texto)"/><text x="${R[r].x}" y="${R[r].y + 4}" text-anchor="middle" font-size="11" fill="var(--texto)">${r}</text>`);
+  [0, 1].forEach(p => g += `<circle cx="${P[p].x}" cy="${P[p].y}" r="20" fill="var(--panel)" stroke="var(--acento)" stroke-width="2"/><text x="${P[p].x}" y="${P[p].y + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--texto)">${E.nombres[p].slice(0, 5)}</text>`);
+  $("grafo").innerHTML = g;
+  $("porque").innerHTML = txt;
+  const ib = interbloqueado(S), todo = S.fin[0] && S.fin[1];
+  $("estado").innerHTML = ib ? `<div class="estado mal">💀 INTERBLOQUEO: los dos están bloqueados y cada uno espera un recurso que tiene el otro. Hay un ciclo en el grafo. Nadie va a avanzar nunca.</div>`
+    : todo ? `<div class="estado ok">Los dos terminaron. ${S.esc === "igual" ? "Con el mismo orden no existe ningún intercalado que los trabe." : "Esta vez zafaron por el orden en que los ejecutaste: el código igual tiene el peligro."}</div>` : "";
+  $("pA").disabled = S.fin[0] || !!S.bloq[0] || ib; $("pB").disabled = S.fin[1] || !!S.bloq[1] || ib;
+}
+function ejecutar(p){ const r = paso(S, p); S = r.s; dibujar(r.msg); }
+$("pA").onclick = () => ejecutar(0); $("pB").onclick = () => ejecutar(1);
+$("reini").onclick = reiniciar; $("esc").onchange = reiniciar;
+$("peor").onclick = () => { reiniciar(); const msgs = []; ESCENARIOS[S.esc].peor.forEach(p => { const r = paso(S, p); if (!r.nada){ S = r.s; msgs.push(r.msg); } }); dibujar(msgs.map((m, i) => (i + 1) + ". " + m).join("<br>")); };
+reiniciar();
+</script>
+</body>
+</html>

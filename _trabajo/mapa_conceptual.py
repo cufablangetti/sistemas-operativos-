@@ -193,6 +193,11 @@ def interactivo(raiz, ids):
     salida = PLANTILLA.replace("/*__DATOS__*/null", js).replace(
         "__RESUMEN__", f'{c["nodos"] - 1} nodos · {c.get("secuencia", 0)} secuencias · '
                        f'{c.get("cruce", 0)} cruces · {c.get("error", 0)} errores marcados')
+    # bloque agregado de notas personales (se suma al final, sin tocar lo anterior)
+    notas = os.path.join(RAIZ, "_trabajo", "mapa_conceptual_notas.html")
+    if os.path.exists(notas):
+        antes, _, despues = salida.rpartition("</body>")
+        salida = antes + io.open(notas, encoding="utf-8").read() + "\n</body>" + despues
     io.open(HTML_INTERACTIVO, "w", encoding="utf-8", newline="\n").write(salida)
     print("Escrito", HTML_INTERACTIVO, c)
 

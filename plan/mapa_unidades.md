@@ -182,6 +182,13 @@ Verificado en los 11 inicios de capítulo del Tanenbaum (ver `inventario.md`). E
 
 **Lo que más cae (FIN/EXA):** **algoritmo del banquero** — dada una tabla de créditos (máximos) y asignados, armar el diagrama/tabla de estado, decir si el estado es seguro o inseguro y justificar; qué pasa si dos procesos reclaman un recurso más; grafo de asignación de recursos.
 
+**Notas al preparar la U6 (2026-11-22):**
+- Recorte hecho: PDF 463–496 (cap. 6 completo, con problemas), 158–160 (2.3.5 semáforos), 867–870 (11.3.1 capa del kernel de Windows: DPC, APC, objetos despachador) y 899–900 (11.4.1 sincronización en Win32) → 43 págs. Páginas del recorte: 1–34 cap. 6, 35–37 semáforos, 38–41 Windows kernel, 42–43 sincronización Win32.
+- Resumen de la cátedra: págs. 101–109 del `resumen so (5).pdf` (6.1, 6.2, 6.4, 6.5, 6.6; no trae avestruz ni 6.7).
+- Exámenes con interbloqueos copiados a `fuentes/examenes_interbloqueos.pdf`: FIN pág. 1 (banquero, reserva = 50 % de los créditos), PAR págs. 7, 12 y 24 (banquero con reserva 8 y 9), y 4 fotos de EXA (final con el banquero, banquero con Round Robin "3-4-2", grafo de procesos y recursos con 4 procesos, recuperatorio 20/11/2025 con grafo y condición de Coffman).
+- **No están en el material:** semáforos de Linux (el libro solo los trata en general en 2.3.5); la convención de la cátedra para el banquero con secuencia Round Robin ("3-4-2"), que no se explica en el libro ni en el resumen.
+- **Erratas del libro:** 6.5.3 dice que el banquero extiende el algoritmo de detección "de la sección 3.4.1" (es la 6.4); en la variante de la fig. 6-7 la traducción dice "proceso 2" donde debe ser el proceso 3 (si no, P3 todavía podría terminar).
+
 ---
 
 ## Unidad 7 — Virtualización

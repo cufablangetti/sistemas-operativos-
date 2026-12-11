@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Las tres formas de E/S</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --panel:#fff; --borde:#d6dae2; --texto:#1b1f24; --suave:#5b6572; --acento:#3d63c9;
+    --ok:#15803d; --ok-bg:#e9f8ee; --fal:#dc2626; --fal-bg:#fdecec; --lim:#b45309; --lim-bg:#fff6e0;
+    --cer:#7c3aed; --cer-bg:#f3edff; --hl:#facc15;
+    --c-sondeo:#dc2626; --c-isr:#c2410c; --c-otro:#15803d; --c-sys:#3d63c9;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+      --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+      --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+      --c-sondeo:#f87171; --c-isr:#fb923c; --c-otro:#4ade80; --c-sys:#6f8ff0;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+    --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+    --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+    --c-sondeo:#f87171; --c-isr:#fb923c; --c-otro:#4ade80; --c-sys:#6f8ff0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--texto); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .envoltura{max-width:1150px; margin:0 auto; padding:18px 16px 48px}
+  h1{font-size:1.35rem; margin:0 0 4px}
+  h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); margin:0 0 8px}
+  .sub{color:var(--suave); margin:0 0 14px; font-size:.92rem}
+  .tarjeta{background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:14px 16px; margin-bottom:12px; min-width:0}
+  button,select,input{font:inherit; font-size:.86rem; padding:7px 11px; border-radius:8px; border:1px solid var(--borde); background:var(--panel); color:var(--texto); max-width:100%; min-width:0}
+  button{cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--acento)}
+  button:disabled{opacity:.4; cursor:not-allowed}
+  button.prim{background:var(--acento); color:#fff; border-color:var(--acento); font-weight:650}
+  input[type=range]{padding:0; width:100%}
+  label{font-size:.82rem; color:var(--suave); display:flex; flex-direction:column; gap:3px; min-width:0; max-width:100%}
+  .datos{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+  @media (max-width:820px){ .datos{grid-template-columns:1fr 1fr} }
+  @media (max-width:460px){ .datos{grid-template-columns:1fr} }
+  .barra{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px}
+  .contador{margin-left:auto; color:var(--suave); font-size:.88rem}
+  .grilla{display:grid; grid-template-columns:1.25fr 1fr; gap:12px}
+  @media (max-width:900px){ .grilla{grid-template-columns:1fr} }
+  .papel{font:700 1.4rem ui-monospace,Consolas,monospace; letter-spacing:.25em; border:2px dashed var(--borde); border-radius:10px; padding:8px 12px; min-height:52px; display:flex; align-items:center}
+  .papel span.nuevo{background:var(--hl); color:#000; border-radius:4px}
+  .celdas{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:10px}
+  .celda{border:2px solid var(--borde); border-radius:10px; padding:6px 10px; min-width:0}
+  .celda small{color:var(--suave); display:block}
+  .celda b{font:700 1.05rem ui-monospace,Consolas,monospace}
+  .celda.cambio{outline:3px solid var(--hl); outline-offset:1px}
+  .gantt{display:flex; gap:2px; margin-top:10px; flex-wrap:wrap}
+  .gantt div{height:22px; min-width:8px; flex:1; border-radius:3px}
+  .gantt div.act{outline:2px solid var(--texto); outline-offset:1px}
+  .leyenda{display:flex; gap:12px; flex-wrap:wrap; font-size:.8rem; color:var(--suave); margin-top:6px}
+  .leyenda i{display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-1px}
+  .codigo{font:13px/1.6 ui-monospace,Consolas,monospace; margin:8px 0 0; padding:0; list-style:none}
+  .codigo li{padding:2px 8px; border-radius:6px; white-space:pre-wrap}
+  .codigo li.ahora{background:var(--hl); color:#000}
+  .codigo li.sep{color:var(--suave); font-style:italic}
+  .actor{display:inline-block; padding:2px 10px; border-radius:99px; font-weight:800; font-size:.8rem; color:#fff}
+  .porque{border:1px solid var(--borde); border-left:5px solid var(--acento); border-radius:10px; padding:12px 14px; margin-top:10px}
+  .porque .tt{font-weight:700; margin:0 0 4px}
+  .marca{display:block; margin-top:8px; border-radius:8px; padding:7px 10px; font-size:.88rem}
+  .marca.ojo{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca.cer{background:var(--cer-bg); border:1px solid var(--cer)}
+  .estado{margin-top:10px; padding:8px 12px; border-radius:8px; font-weight:600}
+  .estado.ok{background:var(--ok-bg); border:1px solid var(--ok)}
+  .estado.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .estado.mal{background:var(--fal-bg); border:1px solid var(--fal)}
+  table{border-collapse:collapse; width:100%; font-size:.88rem}
+  td,th{border-bottom:1px solid var(--borde); padding:6px 8px; text-align:left}
+  th{font-size:.72rem; color:var(--suave); text-transform:uppercase}
+  td.mejor{font-weight:800; color:var(--ok)}
+  .tablas{overflow-x:auto}
+  .ideas li{margin-bottom:5px}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <h1>Las tres formas de hacer E/S</h1>
+  <p class="sub">El ejemplo del libro: un proceso imprime la cadena «ABCDEFGH» (figs. 5-7 a 5-10). Elegí la forma, ajustá la impresora y avanzá: mirá qué hace la CPU en cada momento, la línea de código que se ejecuta y cuántas interrupciones hay. Tanenbaum 5.2.2–5.2.4, págs. 344–348.</p>
+
+  <div class="tarjeta">
+    <div class="datos">
+      <label>Forma de E/S
+        <select id="modo">
+          <option value="prog">E/S programada (sondeo)</option>
+          <option value="int">E/S controlada por interrupciones</option>
+          <option value="dma">E/S con DMA</option>
+        </select>
+      </label>
+      <label>Cadena a imprimir
+        <input type="text" id="cad" value="ABCDEFGH" maxlength="16">
+      </label>
+      <label>Impresora: <span id="velT"></span> caracteres/s
+        <input type="range" id="vel" min="10" max="1000" step="10" value="100">
+      </label>
+      <label>Costo de una interrupción: <span id="intT"></span> µs
+        <input type="range" id="tint" min="1" max="100" value="20">
+      </label>
+    </div>
+    <div class="barra">
+      <button class="prim" id="sig">Siguiente paso ▶</button>
+      <button id="fin">Ir al final</button>
+      <button id="rei">Reiniciar</button>
+      <button id="ej">Ejemplo resuelto: 500 caracteres</button>
+      <span class="contador" id="cont"></span>
+    </div>
+  </div>
+
+  <div class="grilla">
+    <div class="tarjeta">
+      <h2>Página impresa</h2>
+      <div class="papel" id="papel"></div>
+      <div class="celdas">
+        <div class="celda" id="cEst"><small>registro de estado</small><b id="vEst"></b></div>
+        <div class="celda" id="cDat"><small>registro de datos</small><b id="vDat"></b></div>
+        <div class="celda" id="cProc"><small>proceso que pidió imprimir</small><b id="vProc"></b></div>
+      </div>
+      <h2 style="margin-top:12px">Qué hace la CPU (un cuadro por paso)</h2>
+      <div class="gantt" id="gantt"></div>
+      <div class="leyenda">
+        <span><i style="background:var(--c-sys)"></i>llamada al sistema</span>
+        <span><i style="background:var(--c-sondeo)"></i>sondeo (ocupado en espera)</span>
+        <span><i style="background:var(--c-isr)"></i>rutina de interrupción</span>
+        <span><i style="background:var(--c-otro)"></i>otro proceso (CPU libre)</span>
+      </div>
+      <div id="estado"></div>
+    </div>
+    <div class="tarjeta">
+      <span class="actor" id="actor">—</span>
+      <ol class="codigo" id="cod"></ol>
+      <div class="porque" id="pq"></div>
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Comparación con los datos actuales</h2>
+    <div class="tablas" id="tabla"></div>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Ideas clave</h2>
+    <ul class="ideas">
+      <li>🧠 <b>Programada:</b> la CPU hace todo y <b>sondea</b> (ocupado en espera): 0 interrupciones, pero la CPU no hace nada más. Sirve si la espera es cortísima o en un sistema incrustado.</li>
+      <li>🧠 <b>Por interrupciones:</b> el proceso queda <b>BLOQUEADO</b> y la CPU ejecuta otro; <b>una interrupción por carácter</b>.</li>
+      <li>🧠 <b>DMA:</b> es «E/S programada hecha por el controlador de DMA»: <b>una interrupción por búfer</b>.</li>
+      <li>⚠️ El tiempo total de impresión es <b>el mismo</b> en las tres: lo pone la impresora. Lo que cambia es <b>cuánta CPU se desperdicia</b>.</li>
+    </ul>
+  </div>
+</div>
+
+<script id="motor">
+// ---------- motor puro ----------
+const CODIGO = {
+  prog: ["copiar_del_usuario(bufer, p, cuenta);", "for (i = 0; i < cuenta; i++) {", "    while (*reg_estado_impresora != READY) ;", "    *registro_datos_impresora = p[i];", "}", "regresar_al_usuario();"],
+  int: ["(a) llamada al sistema:", "copiar_del_usuario(bufer, p, cuenta);", "habilitar_interrupciones();", "while (*reg_estado_impresora != READY) ;", "*registro_datos_impresora = p[0];", "planificador();", "(b) rutina de interrupción:", "if (cuenta == 0) { desbloquear_usuario(); }", "else { *registro_datos_impresora = p[i]; cuenta--; i++; }", "reconocer_interrupcion();", "regresar_de_interrupcion();"],
+  dma: ["(a) llamada al sistema:", "copiar_del_usuario(bufer, p, cuenta);", "establecer_controlador_DMA();", "planificador();", "(b) rutina de interrupción:", "reconocer_interrupcion();", "desbloquear_usuario();", "regresar_de_interrupcion();"]
+};
+// Devuelve los pasos y los totales
+function simular(modo, cad, velocidad, tIntUs){
+  const n = cad.length, tChar = 1000 / velocidad; // ms por carácter
+  const P = []; let impreso = "", ints = 0;
+  const paso = (cpu, linea, txt, por, extra) => P.push({cpu, linea, txt, por, impreso, ints, ...extra});
+  if(modo === "prog"){
+    paso("sys", 0, "El SO copia la cadena del usuario a un búfer p del kernel", "El kernel trabaja con su propia copia.", {estado:"READY", dato:"—", proc:"en la llamada al sistema"});
+    for(let i = 0; i < n; i++){
+      paso("sondeo", 2, `Espera a que la impresora esté lista (sondeo)`, i === 0 ? "La CPU pregunta una y otra vez por el registro de estado." : `La CPU gira ${tChar.toFixed(1)} ms hasta que la impresora termina el carácter anterior.`, {estado: i === 0 ? "READY" : "BUSY", dato: i ? cad[i - 1] : "—", proc:"en la llamada al sistema"});
+      impreso += cad[i];
+      paso("sondeo", 3, `Escribe «${cad[i]}» en el registro de datos`, "Escribir en el registro de datos pone el estado en «no está lista».", {estado:"BUSY", dato:cad[i], proc:"en la llamada al sistema", nuevo:i});
+    }
+    paso("sys", 5, "Devuelve el control al proceso de usuario", "Recién ahora la CPU queda libre.", {estado:"READY", dato:"—", proc:"sigue ejecutando"});
+  } else if(modo === "int"){
+    paso("sys", 1, "El SO copia la cadena al kernel", "Igual que antes.", {estado:"READY", dato:"—", proc:"en la llamada al sistema"});
+    paso("sys", 2, "Habilita las interrupciones", "La impresora va a avisar cuando termine cada carácter.", {estado:"READY", dato:"—", proc:"en la llamada al sistema"});
+    impreso += cad[0];
+    paso("sys", 4, `Escribe el primer carácter «${cad[0]}»`, "Arranca la impresión.", {estado:"BUSY", dato:cad[0], proc:"en la llamada al sistema", nuevo:0});
+    paso("otro", 5, "Llama al planificador: el proceso queda BLOQUEADO y se ejecuta otro", `Durante los ${tChar.toFixed(1)} ms que tarda el carácter, la CPU trabaja para otro proceso.`, {estado:"BUSY", dato:cad[0], proc:"BLOQUEADO"});
+    for(let i = 1; i <= n; i++){
+      ints++;
+      if(i < n){
+        impreso += cad[i];
+        paso("isr", 8, `Interrupción: la rutina escribe «${cad[i]}»`, `La impresora terminó y avisa. La rutina cuesta ${tIntUs} µs de CPU.`, {estado:"BUSY", dato:cad[i], proc:"BLOQUEADO", nuevo:i});
+        paso("otro", 10, "Reconoce la interrupción y vuelve al otro proceso", "La CPU sigue con lo que estaba haciendo.", {estado:"BUSY", dato:cad[i], proc:"BLOQUEADO"});
+      } else {
+        paso("isr", 7, "Interrupción con cuenta = 0: desbloquea al usuario", "Se imprimió todo. El proceso pasa de BLOQUEADO a LISTO.", {estado:"READY", dato:"—", proc:"LISTO"});
+      }
+    }
+  } else {
+    paso("sys", 1, "El SO copia la cadena al kernel", "Igual que antes.", {estado:"READY", dato:"—", proc:"en la llamada al sistema"});
+    paso("sys", 2, "Programa el controlador de DMA (dirección de p, cuenta, impresora)", "El DMA va a hacer la E/S programada en lugar de la CPU.", {estado:"READY", dato:"—", proc:"en la llamada al sistema"});
+    paso("otro", 3, "Llama al planificador: el proceso queda BLOQUEADO", "La CPU queda libre todo el tiempo de impresión.", {estado:"READY", dato:"—", proc:"BLOQUEADO"});
+    for(let i = 0; i < n; i++){
+      impreso += cad[i];
+      paso("otro", 3, `El DMA le pasa «${cad[i]}» a la impresora`, "Sin la CPU (solo le roba algún ciclo de bus).", {estado:"BUSY", dato:cad[i], proc:"BLOQUEADO", nuevo:i});
+    }
+    ints++;
+    paso("isr", 6, "UNA interrupción al final: desbloquea al usuario", "Una sola interrupción por todo el búfer.", {estado:"READY", dato:"—", proc:"LISTO"});
+  }
+  const totalMs = n * tChar;
+  const cpuMs = modo === "prog" ? totalMs : (modo === "int" ? n * tIntUs / 1000 : tIntUs / 1000);
+  return {P, totales:{ints: modo === "prog" ? 0 : (modo === "int" ? n : 1), totalMs, cpuMs, porc: cpuMs / totalMs * 100}};
+}
+if(typeof module !== "undefined") module.exports = {simular, CODIGO};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const COL = {sys:"var(--c-sys)", sondeo:"var(--c-sondeo)", isr:"var(--c-isr)", otro:"var(--c-otro)"};
+const ACT = {sys:["SO (llamada)","var(--c-sys)"], sondeo:["CPU sondeando","var(--c-sondeo)"], isr:["Rutina de interrupción","var(--c-isr)"], otro:["Otro proceso","var(--c-otro)"]};
+let R = null, I = 0;
+function ini(){
+  $("velT").textContent = $("vel").value; $("intT").textContent = $("tint").value;
+  const cad = $("cad").value || "A";
+  R = simular($("modo").value, cad, Number($("vel").value), Number($("tint").value)); I = 0; dib(); tabla();
+}
+$("modo").onchange = $("cad").oninput = $("vel").oninput = $("tint").oninput = ini;
+$("sig").onclick = () => { if(I < R.P.length - 1){ I++; dib(); } };
+$("fin").onclick = () => { I = R.P.length - 1; dib(); };
+$("rei").onclick = () => { I = 0; dib(); };
+$("ej").onclick = () => { $("vel").value = 100; $("tint").value = 20; $("cad").value = "ABCDEFGH"; ini(); tabla(500); };
+function dib(){
+  const s = R.P[I], prev = I ? R.P[I - 1] : null, modo = $("modo").value;
+  $("papel").innerHTML = s.impreso.split("").map((c, k) => `<span class="${s.nuevo === k ? "nuevo" : ""}">${c}</span>`).join("") || "&nbsp;";
+  $("vEst").textContent = s.estado; $("vDat").textContent = s.dato; $("vProc").textContent = s.proc;
+  $("cEst").classList.toggle("cambio", !!prev && prev.estado !== s.estado);
+  $("cDat").classList.toggle("cambio", !!prev && prev.dato !== s.dato);
+  $("cProc").classList.toggle("cambio", !!prev && prev.proc !== s.proc);
+  $("gantt").innerHTML = R.P.map((x, k) => `<div class="${k === I ? "act" : ""}" style="background:${k <= I ? COL[x.cpu] : "var(--borde)"}" title="${x.txt}"></div>`).join("");
+  $("actor").textContent = ACT[s.cpu][0]; $("actor").style.background = ACT[s.cpu][1];
+  $("cod").innerHTML = CODIGO[modo].map((c, k) => `<li class="${k === s.linea ? "ahora" : ""} ${c.startsWith("(") ? "sep" : ""}">${c}</li>`).join("");
+  $("cont").textContent = `Paso ${I + 1} de ${R.P.length} · interrupciones: ${s.ints}`;
+  $("sig").disabled = $("fin").disabled = I >= R.P.length - 1;
+  let marca = "";
+  if(s.cpu === "sondeo" && s.linea === 2) marca = `<span class="marca ojo">⚠️ <b>Ocupado en espera:</b> la CPU no puede hacer otra cosa. Con una impresora de ${$("vel").value} car/s, son ${(1000 / $("vel").value).toFixed(1)} ms perdidos por carácter.</span>`;
+  if(s.proc === "BLOQUEADO" && prev && prev.proc !== "BLOQUEADO") marca = `<span class="marca cer">🧠 🔗 U2: el proceso pasa a <b>BLOQUEADO</b>, sin gastar CPU. El SO hace que una E/S asíncrona <b>parezca de bloqueo</b> para el usuario.</span>`;
+  $("pq").innerHTML = `<p class="tt">${s.txt}</p>${s.por}${marca}`;
+  if(I === R.P.length - 1){
+    const t = R.totales;
+    const cls = modo === "prog" ? "mal" : modo === "int" ? "lim" : "ok";
+    $("estado").innerHTML = `<div class="estado ${cls}">Imprimir tarda ${t.totalMs.toFixed(1)} ms en las tres formas. Acá la CPU estuvo ocupada ${t.cpuMs.toFixed(3)} ms (${t.porc.toFixed(2)} %) con ${t.ints} interrupción(es).</div>`;
+  } else $("estado").innerHTML = "";
+}
+function tabla(nForzado){
+  const n = nForzado || ($("cad").value || "A").length, v = Number($("vel").value), ti = Number($("tint").value);
+  const cad = "x".repeat(n);
+  const filas = ["prog", "int", "dma"].map(m => [m, simular(m, cad, v, ti).totales]);
+  const nom = {prog:"Programada", int:"Por interrupciones", dma:"Con DMA"};
+  const min = Math.min(...filas.map(f => f[1].cpuMs));
+  $("tabla").innerHTML = `<p class="sub" style="margin:0 0 6px">${n} caracteres, impresora de ${v} car/s, interrupción de ${ti} µs${nForzado ? " (ejemplo resuelto del documento)" : ""}</p><table><tr><th>Forma</th><th>Tiempo de impresión</th><th>Interrupciones</th><th>CPU ocupada</th><th>% de CPU</th></tr>` +
+    filas.map(([m, t]) => `<tr><td>${nom[m]}</td><td>${t.totalMs.toFixed(1)} ms</td><td>${t.ints}</td><td class="${t.cpuMs === min ? "mejor" : ""}">${t.cpuMs.toFixed(3)} ms</td><td>${t.porc.toFixed(2)} %</td></tr>`).join("") + `</table>`;
+}
+ini();
+</script>
+</body>
+</html>

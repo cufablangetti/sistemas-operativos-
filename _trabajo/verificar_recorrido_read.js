@@ -1,0 +1,54 @@
+// Verifica recorrido_read.html: recorrido de la fig. 5-17, CHS, reintentos y esquemas de búfer
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const F = path.resolve(__dirname, '../unidades/u05-entrada-salida/visuales/recorrido_read.html');
+const src = fs.readFileSync(F, 'utf8').match(/<script id="motor">([\s\S]*?)<\/script>/)[1];
+const ctx = {module:{exports:{}}}; vm.createContext(ctx); vm.runInContext(src, ctx);
+const M = ctx.module.exports;
+let ok = 0, mal = 0; const t = (n, c) => { c ? ok++ : mal++; console.log(c ? 'OK  ' : 'FALLA', n); };
+const g = M.chs(1234);
+t('CHS 1234 → c9 h2 s18', g.cil === 9 && g.cab === 2 && g.sec === 18);
+t('CHS 127 → c0 h3 s31', JSON.stringify(M.chs(127)) === '{"cil":0,"cab":3,"sec":31}');
+t('CHS 128 → c1 h0 s0', JSON.stringify(M.chs(128)) === '{"cil":1,"cab":0,"sec":0}');
+const miss = M.recorrido('miss', 1234);
+const orden = miss.P.map(p => p.capa).filter((c, i, a) => c !== a[i - 1]).join('>');
+t('miss: orden de capas de la fig. 5-17', orden === 'usr>ind>drv>hw>man>drv>ind>usr');
+t('miss: 1 interrupción y 1 intento', miss.ints === 1 && miss.intentos === 1);
+t('miss: queda BLOQUEADO tras el down', miss.P.find(p => p.linea === 11).proc === 'BLOQUEADO');
+t('miss: termina EJECUTANDO con el bloque en caché', miss.P.at(-1).proc === 'EJECUTANDO' && miss.P.at(-1).cache.includes('✓'));
+const hit = M.recorrido('hit', 1234);
+t('hit: nunca llega al driver ni al hardware', !hit.P.some(p => ['drv', 'hw', 'man'].includes(p.capa)));
+t('hit: nunca se bloquea', hit.P.every(p => p.proc === 'EJECUTANDO') && hit.ints === 0);
+const polvo = M.recorrido('polvo', 1234);
+t('polvo: 2 intentos, 2 interrupciones, termina bien', polvo.intentos === 2 && polvo.ints === 2 && polvo.fin.tipo === 'lim');
+t('polvo: el error no llega al usuario', polvo.P.at(-1).txt.includes('1024'));
+const dan = M.recorrido('danado', 1234);
+t('dañado: 3 intentos y error al usuario', dan.intentos === 3 && dan.ints === 3 && dan.P.at(-1).txt.includes('−1'));
+t('dañado: no guarda en la caché', !dan.P.at(-1).cache.includes('✓'));
+const pr = M.recorrido('prog', 1234);
+t('programación: sin driver ni hardware, −1', !pr.P.some(p => ['drv', 'hw', 'man'].includes(p.capa)) && pr.P.at(-1).txt.includes('−1'));
+t('el semáforo vuelve a 0 tras despertarse', miss.P.at(-1).sem === 0 && miss.P.find(p => p.linea === 16).sem === 1);
+const b = M.buferes(1000, 100);
+t('búfer a: 1000 activaciones', b.a.activaciones === 1000);
+t('búfer b/c/d: 10 activaciones', b.b.activaciones === 10 && b.c.activaciones === 10 && b.d.activaciones === 10);
+t('solo c puede perder datos', b.c.pierde && !b.d.pierde && !b.a.pierde && !b.b.pierde);
+t('búfer 1050/100 → 11 activaciones', M.buferes(1050, 100).b.activaciones === 11);
+(async () => {
+  const { chromium } = require(path.join(process.env.APPDATA, 'npm/node_modules/@playwright/mcp/node_modules/playwright-core'));
+  const br = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
+  const errs = [];
+  for (const w of [1200, 380]) {
+    const p = await br.newPage({ viewport: { width: w, height: 900 } });
+    p.on('pageerror', e => errs.push(e.message));
+    await p.goto('file:///' + F.split(path.sep).join('/'));
+    await p.click('#fin');
+    t(`${w}: miss termina con 1 interrupción`, (await p.textContent('#estado')).includes('1 interrupción'));
+    await p.selectOption('#esc', 'danado'); await p.click('#fin');
+    t(`${w}: dañado avisa 3 intentos`, (await p.textContent('#estado')).includes('3 intentos'));
+    await p.click('#t2');
+    t(`${w}: 4 paneles de búfer`, (await p.$$('.pan')).length === 4);
+    const sw = await p.evaluate(() => document.documentElement.scrollWidth);
+    t(`${w}: sin scroll horizontal (${sw})`, sw <= w);
+  }
+  t('sin errores JS', errs.length === 0); if (errs.length) console.log(errs);
+  await br.close(); console.log(`\n${ok} OK, ${mal} fallos`);
+})();

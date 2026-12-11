@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trayectorias de recursos</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --panel:#fff; --borde:#d6dae2; --texto:#1b1f24; --suave:#5b6572; --acento:#3d63c9;
+    --ok:#15803d; --ok-bg:#e9f8ee; --fal:#dc2626; --fal-bg:#fdecec; --lim:#b45309; --lim-bg:#fff6e0;
+    --cer:#7c3aed; --cer-bg:#f3edff; --hl:#facc15;
+    
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+      --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+      --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+      
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+    --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+    --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+    
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--texto); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .envoltura{max-width:1150px; margin:0 auto; padding:18px 16px 48px}
+  h1{font-size:1.35rem; margin:0 0 4px}
+  h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); margin:0 0 8px}
+  .sub{color:var(--suave); margin:0 0 14px; font-size:.92rem}
+  .tarjeta{background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:14px 16px; margin-bottom:12px; min-width:0}
+  button,select,input{font:inherit; font-size:.86rem; padding:7px 11px; border-radius:8px; border:1px solid var(--borde); background:var(--panel); color:var(--texto); max-width:100%; min-width:0}
+  button{cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--acento)}
+  button.prim{background:var(--acento); color:#fff; border-color:var(--acento); font-weight:650}
+  input[type=range]{padding:0; width:100%}
+  label{font-size:.82rem; color:var(--suave); display:flex; flex-direction:column; gap:3px; min-width:0; max-width:100%}
+  label b{color:var(--texto)}
+  .pestanas{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px}
+  .pestanas button.on{background:var(--acento); color:#fff; border-color:var(--acento)}
+  .datos{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+  @media (max-width:760px){ .datos{grid-template-columns:1fr 1fr} }
+  @media (max-width:460px){ .datos{grid-template-columns:1fr} }
+  .barra{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px}
+  .total{font-size:2rem; font-weight:800}
+  .apilada{display:flex; height:30px; border-radius:8px; overflow:hidden; margin-top:8px; background:var(--borde)}
+  .apilada div{height:100%; min-width:2px}
+  .leyenda{display:flex; gap:12px; flex-wrap:wrap; font-size:.8rem; color:var(--suave); margin-top:6px}
+  .leyenda i{display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-1px}
+  .cuentas{font:14px/1.7 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:10px 12px; white-space:pre-wrap; overflow-wrap:anywhere; margin-top:10px}
+  .estado{margin-top:10px; padding:8px 12px; border-radius:8px; font-weight:600}
+  .estado.ok{background:var(--ok-bg); border:1px solid var(--ok)}
+  .estado.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .estado.mal{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca{display:block; margin-top:8px; border-radius:8px; padding:7px 10px; font-size:.88rem}
+  .marca.ojo{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca.cer{background:var(--cer-bg); border:1px solid var(--cer)}
+  .pistas{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:10px}
+  @media (max-width:700px){ .pistas{grid-template-columns:1fr} }
+  .pista{border:2px solid var(--borde); border-radius:12px; padding:10px; text-align:center; min-width:0}
+  .pista.on{border-color:var(--acento)}
+  .pista svg{width:100%; max-width:190px; height:auto}
+  .ideas li{margin-bottom:5px}
+  .reloj{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+  @media (max-width:640px){ .reloj{grid-template-columns:1fr 1fr} }
+  .celda{border:2px solid var(--borde); border-radius:10px; padding:8px 10px; text-align:center; min-width:0}
+  .celda small{display:block; color:var(--suave); font-size:.76rem}
+  .celda b{font-size:1.35rem}
+  .celda.hl{border-color:var(--hl); background:var(--lim-bg)}
+  .lista{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px}
+  .nodo{border:2px solid var(--acento); border-radius:10px; padding:6px 10px; text-align:center; min-width:64px}
+  .nodo small{display:block; color:var(--suave); font-size:.74rem}
+  .nodo.nuevo{border-color:var(--ok); background:var(--ok-bg)}
+  .nodo.cambia{border-color:var(--lim); background:var(--lim-bg)}
+  .nodo.cab{border-color:var(--cer); background:var(--cer-bg)}
+  .flecha{color:var(--suave); font-weight:700}
+  .porque{margin-top:10px; padding:10px 12px; border-left:4px solid var(--acento); background:var(--bg); border-radius:6px; font-size:.92rem}
+  .tareas{margin:8px 0 0; padding-left:20px; font-size:.9rem}
+  .tareas li.on{font-weight:700}
+  .paneles{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  @media (max-width:760px){ .paneles{grid-template-columns:1fr} }
+  .panel.lin{border-top:4px solid var(--ok)} .panel.win{border-top:4px solid var(--acento)}
+  .caja{border:2px solid var(--borde); border-radius:10px; padding:8px 10px; font-size:.88rem; min-width:0; overflow-wrap:anywhere}
+  .caja.usr{border-color:var(--cer); background:var(--cer-bg)}
+  .caja.ind{border-color:var(--acento)}
+  .caja.drv{border-color:var(--lim); background:var(--lim-bg)}
+  .caja.hw{border-color:var(--suave); text-align:center}
+  .caja.otro{margin-top:10px; border-style:dashed}
+  .dos{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  @media (max-width:460px){ .dos{grid-template-columns:1fr} }
+  .fl{text-align:center; color:var(--suave); font-weight:700; line-height:1.2}
+  .masmenos{list-style:none; padding:0; margin:12px 0 0; font-size:.88rem}
+  .masmenos li{padding:3px 0 3px 22px; position:relative}
+  .masmenos li.mas::before{content:"+"; position:absolute; left:4px; color:var(--ok); font-weight:800}
+  .masmenos li.menos::before{content:"−"; position:absolute; left:4px; color:var(--fal); font-weight:800}
+  .pila{display:flex; flex-direction:column; gap:4px; margin-top:12px}
+  .nivel{border:2px solid var(--borde); border-radius:8px; padding:6px 10px; font-size:.9rem}
+  .nivel.act{border-color:var(--hl); background:var(--lim-bg); font-weight:700}
+  .celdas{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+  .celdas .celda b{font-size:1rem}
+  code{font-family:ui-monospace,Consolas,monospace; font-size:.9em}
+  .dos-col{display:grid; grid-template-columns:1.2fr 1fr; gap:12px}
+  @media (max-width:820px){ .dos-col{grid-template-columns:1fr} }
+  .codigos{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  @media (max-width:460px){ .codigos{grid-template-columns:1fr} }
+  .cod{font:13px/1.6 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:8px; margin:6px 0; white-space:pre-wrap; overflow-wrap:anywhere}
+  .cod .ln{display:block; padding:1px 4px; border-radius:4px}
+  .cod .ln.act{background:var(--hl); color:#111; font-weight:700}
+  .cod .ln.bl{background:var(--fal-bg); outline:2px solid var(--fal); font-weight:700}
+  .cod .ln.hecha{color:var(--suave)}
+  .est{font-size:.85rem}
+  .chip{display:inline-block; padding:1px 8px; border-radius:20px; font-size:.78rem; font-weight:700; margin-right:4px}
+  .chip.ok{background:var(--ok-bg); border:1px solid var(--ok)} .chip.mal{background:var(--fal-bg); border:1px solid var(--fal)} .chip.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .celda.cero{border-color:var(--fal)}
+  #grafo{width:100%; max-width:420px; height:auto; display:block; margin:6px auto 0}
+  .tabla{border-collapse:collapse; margin:4px 0 8px; font-size:.86rem}
+  .tabla th,.tabla td{border:1px solid var(--borde); padding:3px 6px; text-align:center}
+  .tabla th{background:var(--bg)}
+  .tabla input{padding:3px 4px; text-align:center}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <h1>Trayectorias de recursos y estados seguros</h1>
+  <p class="sub">El eje horizontal cuenta las instrucciones que ejecutó <b>A</b> y el vertical, las de <b>B</b>. Cada punto es un estado conjunto. Con una sola CPU solo se avanza a la <b>derecha</b> (corre A) o <b>arriba</b> (corre B). Las zonas rayadas son imposibles por exclusión mutua, y el cuadro rojo es la <b>zona insegura</b>: si entrás, el interbloqueo es inevitable. Tanenbaum 6.5.1, fig. 6-8, págs. 449–450.</p>
+
+  <div class="tarjeta">
+    <div class="barra" style="margin-top:0">
+      <button class="prim" id="pA">▶ Corre A (una instrucción)</button>
+      <button class="prim" id="pB">▲ Corre B (una instrucción)</button>
+      <button id="libro">Ruta del libro hasta t</button>
+      <button id="reini">Reiniciar</button>
+      <label style="flex-direction:row; align-items:center; gap:6px"><input type="checkbox" id="evitar"> El SO evita estados inseguros</label>
+    </div>
+  </div>
+
+  <div class="dos-col">
+    <div class="tarjeta">
+      <h2>Espacio de estados (A → , B ↑)</h2>
+      <svg id="plano" viewBox="0 0 340 340" style="width:100%; max-width:440px; display:block; margin:auto" role="img" aria-label="Trayectorias"></svg>
+      <div class="leyenda"><span><i style="background:#c9a227"></i>los dos con la impresora (imposible)</span><span><i style="background:#3a7bd5"></i>los dos con el trazador (imposible)</span><span><i style="background:var(--fal)"></i>zona insegura</span></div>
+    </div>
+    <div class="tarjeta">
+      <h2>Programas (la línea amarilla es el próximo evento)</h2>
+      <div class="codigos">
+        <div><b>Proceso A</b><pre class="cod" id="cA"></pre></div>
+        <div><b>Proceso B</b><pre class="cod" id="cB"></pre></div>
+      </div>
+      <h2 style="margin-top:8px">Recursos</h2>
+      <div class="celdas" id="recs"></div>
+      <div id="estado" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <div class="porque" id="porque"></div>
+    <span class="marca ojo">⚠️ <b>Inseguro ≠ interbloqueado.</b> Dentro del cuadro rojo todavía se puede avanzar unas instrucciones; lo que ya no existe es <b>ningún camino</b> que llegue a u (los dos terminados).</span>
+    <span class="marca cer">🧠 En el punto t, B pide el trazador. Dárselo lleva al cuadro inseguro: el SO tiene que <b>suspender a B</b> hasta que A pida y libere el trazador (I4).</span>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Ideas clave</h2>
+    <ul class="ideas">
+      <li>🧠 Las trayectorias son solo horizontales o verticales (una CPU) y siempre hacia el norte o el este (nadie se ejecuta para atrás).</li>
+      <li>⚠️ El cuadro entre <b>I1–I2</b> (A tiene la impresora y no el trazador) e <b>I5–I6</b> (B tiene el trazador y no la impresora) es inseguro: termina en interbloqueo en la esquina I2 × I6.</li>
+      <li>🧠 <b>Estado seguro</b>: existe un orden en que todos terminan, aunque pidan su máximo de golpe. Evitar es <b>no entrar nunca</b> en un estado inseguro.</li>
+      <li>⚠️ El método gráfico <b>no escala</b> (n procesos = n dimensiones): sirve como intuición para el banquero.</li>
+    </ul>
+  </div>
+</div>
+
+<script id="motor">
+// Motor puro: dos procesos, impresora y trazador. x = instrucciones de A, y = de B
+const I = {I1: 2, I2: 4, I3: 6, I4: 8, I5: 2, I6: 4, I7: 6, I8: 8, finA: 10, finB: 10};
+function tieneA(x){ return {imp: x >= I.I1 && x < I.I3, traz: x >= I.I2 && x < I.I4}; }
+function tieneB(y){ return {traz: y >= I.I5 && y < I.I7, imp: y >= I.I6 && y < I.I8}; }
+function valido(x, y){ const a = tieneA(x), b = tieneB(y); return !(a.imp && b.imp) && !(a.traz && b.traz); }
+function puede(x, y, p){ return p === "A" ? x < I.finA && valido(x + 1, y) : y < I.finB && valido(x, y + 1); }
+function interbloqueado(x, y){ return !(x === I.finA && y === I.finB) && !puede(x, y, "A") && !puede(x, y, "B"); }
+const memo = {};
+function seguro(x, y){
+  const k = x + "," + y; if (k in memo) return memo[k];
+  if (x === I.finA && y === I.finB) return memo[k] = true;
+  return memo[k] = (puede(x, y, "A") && seguro(x + 1, y)) || (puede(x, y, "B") && seguro(x, y + 1));
+}
+// Que evento ocurre al pasar de la instruccion n a n+1
+function evento(p, n){
+  const m = p === "A" ? {[I.I1]: "pide la impresora", [I.I2]: "pide el trazador", [I.I3]: "libera la impresora", [I.I4]: "libera el trazador", [I.finA]: "termina"}
+                      : {[I.I5]: "pide el trazador", [I.I6]: "pide la impresora", [I.I7]: "libera el trazador", [I.I8]: "libera la impresora", [I.finB]: "termina"};
+  return m[n + 1] || null;
+}
+function paso(x, y, p, evitar){
+  const nx = p === "A" ? x + 1 : x, ny = p === "B" ? y + 1 : y, ev = evento(p, p === "A" ? x : y);
+  if (!puede(x, y, p)){
+    const quiere = p === "A" ? (tieneA(x + 1).imp && tieneB(y).imp ? "la impresora" : "el trazador") : (tieneB(y + 1).imp && tieneA(x).imp ? "la impresora" : "el trazador");
+    return {x, y, ok: false, msg: `${p} pide ${quiere}, pero lo tiene el otro proceso: ${p} queda BLOQUEADO.`};
+  }
+  if (evitar && !seguro(nx, ny) && seguro(x, y))
+    return {x, y, ok: false, negado: true, msg: `${p} ${ev || "quiere avanzar"}, pero eso lleva a un estado INSEGURO: el SO no se lo otorga y suspende a ${p}. Corré al otro proceso.`};
+  return {x: nx, y: ny, ok: true, msg: `${p} ejecuta una instrucción${ev ? " y " + ev : ""}.`};
+}
+if (typeof module !== "undefined") module.exports = {I, valido, puede, interbloqueado, seguro, paso, tieneA, tieneB};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+let X, Y, ruta;
+const S = 28, O = 40, px = x => O + x * S, py = y => 300 - y * S;
+function reiniciar(){ X = 0; Y = 0; ruta = [[0, 0]]; dibujar("Estado p: ninguno ejecutó nada. Elegí a quién correr."); }
+function dibujar(msg){
+  let g = `<defs><pattern id="hi" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#c9a227" stroke-width="3"/></pattern>
+    <pattern id="ht" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#3a7bd5" stroke-width="3"/></pattern></defs>`;
+  const rect = (x1, x2, y1, y2, f, extra) => `<rect x="${px(x1)}" y="${py(y2)}" width="${(x2 - x1) * S}" height="${(y2 - y1) * S}" fill="${f}" ${extra || ""}/>`;
+  g += rect(I.I1, I.I3, I.I6, I.I8, "url(#hi)", 'opacity=".75"') + rect(I.I2, I.I4, I.I5, I.I7, "url(#ht)", 'opacity=".75"');
+  g += rect(I.I1, I.I2, I.I5, I.I6, "var(--fal-bg)", 'stroke="var(--fal)" stroke-width="2" stroke-dasharray="5 3" opacity=".9"');
+  for (let i = 0; i <= 10; i++) g += `<line x1="${px(i)}" y1="${py(0)}" x2="${px(i)}" y2="${py(10)}" stroke="var(--borde)" stroke-width=".5"/><line x1="${px(0)}" y1="${py(i)}" x2="${px(10)}" y2="${py(i)}" stroke="var(--borde)" stroke-width=".5"/>`;
+  [["I1", I.I1], ["I2", I.I2], ["I3", I.I3], ["I4", I.I4]].forEach(([t, v]) => g += `<text x="${px(v)}" y="${py(0) + 14}" text-anchor="middle" font-size="10" fill="var(--texto)">${t}</text>`);
+  [["I5", I.I5], ["I6", I.I6], ["I7", I.I7], ["I8", I.I8]].forEach(([t, v]) => g += `<text x="${px(0) - 6}" y="${py(v) + 4}" text-anchor="end" font-size="10" fill="var(--texto)">${t}</text>`);
+  g += `<text x="${px(10)}" y="${py(0) + 28}" text-anchor="end" font-size="11" font-weight="700" fill="var(--texto)">A →</text><text x="${px(0) - 30}" y="${py(10) - 6}" font-size="11" font-weight="700" fill="var(--texto)">B ↑</text>`;
+  g += `<text x="${px(10) + 4}" y="${py(10) - 4}" font-size="11" font-weight="700" fill="var(--ok)">u</text><text x="${px(0) - 12}" y="${py(0) + 14}" font-size="11" fill="var(--texto)">p</text>`;
+  g += `<polyline points="${ruta.map(([a, b]) => px(a) + "," + py(b)).join(" ")}" fill="none" stroke="var(--acento)" stroke-width="3"/>`;
+  const ib = interbloqueado(X, Y), seg = seguro(X, Y);
+  g += `<circle cx="${px(X)}" cy="${py(Y)}" r="7" fill="${ib ? "var(--fal)" : seg ? "var(--ok)" : "var(--lim)"}" stroke="var(--texto)" stroke-width="1.5"/>`;
+  $("plano").innerHTML = g;
+  const prog = (p, n, evs) => evs.map(([v, t]) => `<span class="ln ${n < v && evs.find(e => n < e[0])[0] === v ? "act" : n >= v ? "hecha" : ""}">${t}</span>`).join("");
+  $("cA").innerHTML = prog("A", X, [[I.I1, "I1: pedir(impresora)"], [I.I2, "I2: pedir(trazador)"], [I.I3, "I3: liberar(impresora)"], [I.I4, "I4: liberar(trazador)"], [I.finA, "fin"]]);
+  $("cB").innerHTML = prog("B", Y, [[I.I5, "I5: pedir(trazador)"], [I.I6, "I6: pedir(impresora)"], [I.I7, "I7: liberar(trazador)"], [I.I8, "I8: liberar(impresora)"], [I.finB, "fin"]]);
+  const a = tieneA(X), b = tieneB(Y), due = r => a[r] ? "A" : b[r] ? "B" : "libre";
+  $("recs").innerHTML = [["imp", "Impresora"], ["traz", "Trazador"]].map(([r, t]) => `<div class="celda"><small>${t}</small><b>${due(r)}</b></div>`).join("") + `<div class="celda"><small>Punto</small><b>(${X}, ${Y})</b></div>`;
+  const fin = X === I.finA && Y === I.finB;
+  $("estado").innerHTML = fin ? `<div class="estado ok">Llegaste a u: los dos terminaron.</div>`
+    : ib ? `<div class="estado mal">💀 INTERBLOQUEO: A espera el trazador (lo tiene B) y B espera la impresora (la tiene A).</div>`
+    : seg ? `<div class="estado ok">Estado SEGURO: existe al menos un orden que lleva a u.</div>`
+    : `<div class="estado lim">⚠️ Estado INSEGURO: todavía se puede avanzar, pero ningún camino llega a u. El interbloqueo es inevitable.</div>`;
+  $("porque").innerHTML = msg;
+  $("pA").disabled = X === I.finA || ib; $("pB").disabled = Y === I.finB || ib;
+}
+function correr(p){ const r = paso(X, Y, p, $("evitar").checked); if (r.ok){ X = r.x; Y = r.y; ruta.push([X, Y]); } dibujar(r.msg); }
+$("pA").onclick = () => correr("A"); $("pB").onclick = () => correr("B");
+$("reini").onclick = reiniciar;
+$("libro").onclick = () => { reiniciar(); ["A", "B", "A", "A"].forEach(p => { const r = paso(X, Y, p, false); if (r.ok){ X = r.x; Y = r.y; ruta.push([X, Y]); } });
+  dibujar("Punto t: A ya tiene la impresora (pasó I1) y B está por pedir el trazador (I5). <b>Si se lo dan, entra al cuadro inseguro.</b> Probá «Corre B» con y sin la casilla «El SO evita estados inseguros»."); };
+reiniciar();
+</script>
+</body>
+</html>

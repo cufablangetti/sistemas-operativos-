@@ -1,0 +1,52 @@
+// Verifica brazo_disco.html contra el ejemplo del libro (figs. 5-28/5-29) y la fig. 5-31
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const F = path.resolve(__dirname, '../unidades/u05-entrada-salida/visuales/brazo_disco.html');
+const src = fs.readFileSync(F, 'utf8').match(/<script id="motor">([\s\S]*?)<\/script>/)[1];
+const ctx = {module:{exports:{}}}; vm.createContext(ctx); vm.runInContext(src, ctx);
+const M = ctx.module.exports;
+let ok = 0, mal = 0; const t = (n, c) => { c ? ok++ : mal++; console.log(c ? 'OK  ' : 'FALLA', n); };
+const P = [1, 36, 16, 34, 9, 12], run = (a, s = true, d = 'arriba') => M.planificar(a, 11, P, 40, d, s);
+const f = run('fcfs'); t('FCFS 111, orden de llegada', f.total === 111 && f.orden.join() === P.join());
+const s = run('ssf'); t('SSF 61: 12, 9, 16, 1, 34, 36', s.total === 61 && s.orden.join() === '12,9,16,1,34,36');
+const l = run('look'); t('elevador 60: 12, 16, 34, 36, 9, 1', l.total === 60 && l.orden.join() === '12,16,34,36,9,1');
+const sc = run('scan'); t('SCAN 66 (pasa por 39)', sc.total === 66 && sc.pasos.some(p => p.hacia === 39 && !p.atiende));
+const cl = run('clook'); t('C-LOOK 68 con salto: 12,16,34,36,1,9', cl.total === 68 && cl.orden.join() === '12,16,34,36,1,9');
+t('C-LOOK 33 sin contar el salto', run('clook', false).total === 33);
+const cs = run('cscan'); t('C-SCAN 76 con salto (39→0)', cs.total === 76);
+t('C-SCAN 37 sin salto', run('cscan', false).total === 37);
+t('elevador abajo: 9, 1, 12, 16, 34, 36 = 10 + 35 = 45', (() => { const r = run('look', true, 'abajo'); return r.orden.join() === '9,1,12,16,34,36' && r.total === 2 + 8 + 35; })());
+t('SCAN abajo: va al 0 y sube = 11 + 36 = 47', run('scan', true, 'abajo').total === 47);
+t('cota del elevador ≤ 2 × cilindros', [run('look'), run('scan')].every(r => r.total <= 80));
+t('todos atienden las 6 peticiones', ['fcfs','ssf','look','scan','cscan','clook'].every(a => run(a).orden.slice().sort((x, y) => x - y).join() === '1,9,12,16,34,36'));
+t('SCAN no va al extremo si no quedan peticiones del otro lado', M.planificar('scan', 5, [10, 20], 40, 'arriba').total === 15);
+t('el total acumulado del último paso = total', ['fcfs','ssf','look','scan','cscan','clook'].every(a => { const r = run(a); return r.pasos.at(-1).total === r.total; }));
+const E = c => M.estable(c);
+t('(a) queda el viejo sin cambios', E('a').resultado === 'viejo' && E('a').despues.join() === 'V,V');
+t('(b) restaura 1 con el 2 → viejo', E('b').resultado === 'viejo' && E('b').antes.join() === 'X,V');
+t('(c) copia 1 → 2 → nuevo', E('c').resultado === 'nuevo' && E('c').antes.join() === 'N,V');
+t('(d) pisa el malo → nuevo', E('d').resultado === 'nuevo' && E('d').despues.join() === 'N,N');
+t('(e) nuevo sin cambios', E('e').resultado === 'nuevo' && E('e').accion.includes('no se hace nada'));
+(async () => {
+  const { chromium } = require(path.join(process.env.APPDATA, 'npm/node_modules/@playwright/mcp/node_modules/playwright-core'));
+  const b = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
+  const errs = [];
+  for (const w of [1200, 380]) {
+    const p = await b.newPage({ viewport: { width: w, height: 900 } });
+    p.on('pageerror', e => errs.push(e.message));
+    await p.goto('file:///' + F.split(path.sep).join('/'));
+    await p.click('#fin');
+    t(`${w}: elevador termina en 60`, (await p.textContent('#estado')).includes('60 cilindros'));
+    await p.selectOption('#alg', 'fcfs'); await p.click('#fin');
+    t(`${w}: FCFS 111 es el mayor`, (await p.textContent('#estado')).includes('111 cilindros') && (await p.textContent('#estado')).includes('mayor'));
+    t(`${w}: tabla con los 6`, (await p.$$('#tabla tr')).length === 7);
+    await p.fill('#ped', '1, 99');
+    t(`${w}: avisa dato inválido`, (await p.textContent('#error')).includes('Revisá'));
+    await p.click('#ej');
+    await p.click('#t2'); for (let i = 0; i < 4; i++) await p.click('#eSig');
+    t(`${w}: estable (c) queda nuevo`, (await p.textContent('#eEstado')).includes('nuevo'));
+    const sw = await p.evaluate(() => document.documentElement.scrollWidth);
+    t(`${w}: sin scroll horizontal (${sw})`, sw <= w);
+  }
+  t('sin errores JS', errs.length === 0); if (errs.length) console.log(errs);
+  await b.close(); console.log(`\n${ok} OK, ${mal} fallos`);
+})();

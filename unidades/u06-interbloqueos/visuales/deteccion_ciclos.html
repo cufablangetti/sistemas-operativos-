@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detección de ciclos</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --panel:#fff; --borde:#d6dae2; --texto:#1b1f24; --suave:#5b6572; --acento:#3d63c9;
+    --ok:#15803d; --ok-bg:#e9f8ee; --fal:#dc2626; --fal-bg:#fdecec; --lim:#b45309; --lim-bg:#fff6e0;
+    --cer:#7c3aed; --cer-bg:#f3edff; --hl:#facc15;
+    
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+      --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+      --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+      
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+    --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+    --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+    
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--texto); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .envoltura{max-width:1150px; margin:0 auto; padding:18px 16px 48px}
+  h1{font-size:1.35rem; margin:0 0 4px}
+  h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); margin:0 0 8px}
+  .sub{color:var(--suave); margin:0 0 14px; font-size:.92rem}
+  .tarjeta{background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:14px 16px; margin-bottom:12px; min-width:0}
+  button,select,input{font:inherit; font-size:.86rem; padding:7px 11px; border-radius:8px; border:1px solid var(--borde); background:var(--panel); color:var(--texto); max-width:100%; min-width:0}
+  button{cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--acento)}
+  button.prim{background:var(--acento); color:#fff; border-color:var(--acento); font-weight:650}
+  input[type=range]{padding:0; width:100%}
+  label{font-size:.82rem; color:var(--suave); display:flex; flex-direction:column; gap:3px; min-width:0; max-width:100%}
+  label b{color:var(--texto)}
+  .pestanas{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px}
+  .pestanas button.on{background:var(--acento); color:#fff; border-color:var(--acento)}
+  .datos{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+  @media (max-width:760px){ .datos{grid-template-columns:1fr 1fr} }
+  @media (max-width:460px){ .datos{grid-template-columns:1fr} }
+  .barra{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px}
+  .total{font-size:2rem; font-weight:800}
+  .apilada{display:flex; height:30px; border-radius:8px; overflow:hidden; margin-top:8px; background:var(--borde)}
+  .apilada div{height:100%; min-width:2px}
+  .leyenda{display:flex; gap:12px; flex-wrap:wrap; font-size:.8rem; color:var(--suave); margin-top:6px}
+  .leyenda i{display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-1px}
+  .cuentas{font:14px/1.7 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:10px 12px; white-space:pre-wrap; overflow-wrap:anywhere; margin-top:10px}
+  .estado{margin-top:10px; padding:8px 12px; border-radius:8px; font-weight:600}
+  .estado.ok{background:var(--ok-bg); border:1px solid var(--ok)}
+  .estado.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .estado.mal{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca{display:block; margin-top:8px; border-radius:8px; padding:7px 10px; font-size:.88rem}
+  .marca.ojo{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca.cer{background:var(--cer-bg); border:1px solid var(--cer)}
+  .pistas{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:10px}
+  @media (max-width:700px){ .pistas{grid-template-columns:1fr} }
+  .pista{border:2px solid var(--borde); border-radius:12px; padding:10px; text-align:center; min-width:0}
+  .pista.on{border-color:var(--acento)}
+  .pista svg{width:100%; max-width:190px; height:auto}
+  .ideas li{margin-bottom:5px}
+  .reloj{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+  @media (max-width:640px){ .reloj{grid-template-columns:1fr 1fr} }
+  .celda{border:2px solid var(--borde); border-radius:10px; padding:8px 10px; text-align:center; min-width:0}
+  .celda small{display:block; color:var(--suave); font-size:.76rem}
+  .celda b{font-size:1.35rem}
+  .celda.hl{border-color:var(--hl); background:var(--lim-bg)}
+  .lista{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px}
+  .nodo{border:2px solid var(--acento); border-radius:10px; padding:6px 10px; text-align:center; min-width:64px}
+  .nodo small{display:block; color:var(--suave); font-size:.74rem}
+  .nodo.nuevo{border-color:var(--ok); background:var(--ok-bg)}
+  .nodo.cambia{border-color:var(--lim); background:var(--lim-bg)}
+  .nodo.cab{border-color:var(--cer); background:var(--cer-bg)}
+  .flecha{color:var(--suave); font-weight:700}
+  .porque{margin-top:10px; padding:10px 12px; border-left:4px solid var(--acento); background:var(--bg); border-radius:6px; font-size:.92rem}
+  .tareas{margin:8px 0 0; padding-left:20px; font-size:.9rem}
+  .tareas li.on{font-weight:700}
+  .paneles{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  @media (max-width:760px){ .paneles{grid-template-columns:1fr} }
+  .panel.lin{border-top:4px solid var(--ok)} .panel.win{border-top:4px solid var(--acento)}
+  .caja{border:2px solid var(--borde); border-radius:10px; padding:8px 10px; font-size:.88rem; min-width:0; overflow-wrap:anywhere}
+  .caja.usr{border-color:var(--cer); background:var(--cer-bg)}
+  .caja.ind{border-color:var(--acento)}
+  .caja.drv{border-color:var(--lim); background:var(--lim-bg)}
+  .caja.hw{border-color:var(--suave); text-align:center}
+  .caja.otro{margin-top:10px; border-style:dashed}
+  .dos{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  @media (max-width:460px){ .dos{grid-template-columns:1fr} }
+  .fl{text-align:center; color:var(--suave); font-weight:700; line-height:1.2}
+  .masmenos{list-style:none; padding:0; margin:12px 0 0; font-size:.88rem}
+  .masmenos li{padding:3px 0 3px 22px; position:relative}
+  .masmenos li.mas::before{content:"+"; position:absolute; left:4px; color:var(--ok); font-weight:800}
+  .masmenos li.menos::before{content:"−"; position:absolute; left:4px; color:var(--fal); font-weight:800}
+  .pila{display:flex; flex-direction:column; gap:4px; margin-top:12px}
+  .nivel{border:2px solid var(--borde); border-radius:8px; padding:6px 10px; font-size:.9rem}
+  .nivel.act{border-color:var(--hl); background:var(--lim-bg); font-weight:700}
+  .celdas{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+  .celdas .celda b{font-size:1rem}
+  code{font-family:ui-monospace,Consolas,monospace; font-size:.9em}
+  .dos-col{display:grid; grid-template-columns:1.2fr 1fr; gap:12px}
+  @media (max-width:820px){ .dos-col{grid-template-columns:1fr} }
+  .codigos{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  @media (max-width:460px){ .codigos{grid-template-columns:1fr} }
+  .cod{font:13px/1.6 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:8px; margin:6px 0; white-space:pre-wrap; overflow-wrap:anywhere}
+  .cod .ln{display:block; padding:1px 4px; border-radius:4px}
+  .cod .ln.act{background:var(--hl); color:#111; font-weight:700}
+  .cod .ln.bl{background:var(--fal-bg); outline:2px solid var(--fal); font-weight:700}
+  .cod .ln.hecha{color:var(--suave)}
+  .est{font-size:.85rem}
+  .chip{display:inline-block; padding:1px 8px; border-radius:20px; font-size:.78rem; font-weight:700; margin-right:4px}
+  .chip.ok{background:var(--ok-bg); border:1px solid var(--ok)} .chip.mal{background:var(--fal-bg); border:1px solid var(--fal)} .chip.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .celda.cero{border-color:var(--fal)}
+  #grafo{width:100%; max-width:420px; height:auto; display:block; margin:6px auto 0}
+  .celda.ciclo{border-color:var(--fal); background:var(--fal-bg)}
+  .celda.act{outline:2px solid var(--hl)}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <h1>Detección de interbloqueos: un recurso de cada tipo</h1>
+  <p class="sub">El SO arma el <b>grafo de recursos</b> y busca un <b>ciclo</b> con una búsqueda en profundidad (DFS). Avanzá con «Siguiente paso»: vas a ver la lista <b>L</b>, el nodo actual, los arcos que se van marcando y la línea del algoritmo que se ejecuta. Tanenbaum 6.4.1, págs. 442–444.</p>
+
+  <div class="tarjeta">
+    <div class="barra" style="margin-top:0">
+      <label style="flex-direction:row; align-items:center; gap:6px">Escenario
+        <select id="esc">
+          <option value="fig65">Fig. 6-5 del libro: 7 procesos, 6 recursos</option>
+          <option value="ciclo3">Ciclo de 3: A pide R1→R2, B pide R2→R3, C pide R3→R1</option>
+          <option value="arreglado">Ciclo de 3 arreglado: C pide R1→R3 (orden creciente)</option>
+        </select></label>
+    </div>
+    <div class="barra">
+      <button class="prim" id="sig">▶ Siguiente paso</button>
+      <button id="fin">Ir al final</button>
+      <button id="reini">Reiniciar</button>
+      <span class="est" id="cuenta"></span>
+    </div>
+  </div>
+
+  <div class="dos-col">
+    <div class="tarjeta">
+      <h2>Grafo de recursos</h2>
+      <svg id="grafo" viewBox="0 0 420 320" style="max-width:520px" role="img" aria-label="Grafo de recursos"></svg>
+      <div class="leyenda"><span><i style="background:var(--suave)"></i>arco sin revisar</span><span><i style="background:var(--acento)"></i>arco marcado (ya seguido)</span><span><i style="background:var(--fal)"></i>ciclo encontrado</span></div>
+      <div class="leyenda"><span>○ proceso</span><span>□ recurso</span><span>recurso → proceso: lo tiene</span><span>proceso → recurso: lo espera</span></div>
+    </div>
+    <div class="tarjeta">
+      <h2>Algoritmo (la línea amarilla es la que se ejecuta)</h2>
+      <pre class="cod" id="cod"></pre>
+      <h2 style="margin-top:10px">Lista L (memoria del algoritmo)</h2>
+      <div class="celdas" id="lista"></div>
+      <div class="est" id="info" style="margin-top:6px"></div>
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <div class="porque" id="porque"></div>
+    <div id="estado"></div>
+    <span class="marca ojo">⚠️ <b>Ciclo ⇒ interbloqueo SOLO si hay una instancia de cada recurso.</b> Con varias instancias, el ciclo es necesario pero no alcanza: hay que usar las matrices del tema 4.</span>
+    <span class="marca cer">🧠 En la fig. 6-5, A, C y F <b>no</b> están interbloqueados: esperan S, que está libre. Cuando uno lo obtiene, termina y lo devuelve. Solo los del ciclo (D, E, G) quedan trabados.</span>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Ideas clave</h2>
+    <ul class="ideas">
+      <li>🧠 Se toma <b>cada nodo como raíz</b> y se hace una DFS. Si un nodo aparece <b>dos veces en L</b>, hay ciclo.</li>
+      <li>🧠 Punto muerto (un nodo sin arcos salientes desmarcados): se lo saca de L y se vuelve al anterior. Si volvés a la raíz sin arcos, no hay ciclo <b>desde esa raíz</b>.</li>
+      <li>⚠️ Los procesos interbloqueados son <b>los procesos del ciclo</b>, no todos los que esperan.</li>
+      <li>🧠 El libro aclara que el algoritmo está lejos de ser óptimo: sirve para mostrar que la detección <b>se puede hacer</b>.</li>
+    </ul>
+  </div>
+</div>
+
+<script id="motor">
+// Motor puro: DFS de Tanenbaum 6.4.1 sobre un grafo de recursos
+const ESCENARIOS = {
+  fig65: {
+    procesos: "ABCDEFG",
+    orden: ["R", "A", "B", "C", "S", "D", "T", "E", "F", "U", "V", "W", "G"],
+    arcos: {R: ["A"], A: ["S"], B: ["T"], C: ["S"], D: ["S", "T"], U: ["D"], T: ["E"], E: ["V"], F: ["S"], W: ["F"], V: ["G"], G: ["U"]},
+    pos: {R: [40, 30], A: [40, 115], S: [150, 115], C: [150, 30], W: [260, 30], F: [260, 115], B: [370, 115],
+          D: [150, 200], T: [260, 200], E: [370, 200], V: [370, 285], G: [260, 285], U: [150, 285]}
+  },
+  ciclo3: {
+    procesos: "ABC",
+    orden: ["R1", "A", "R2", "B", "R3", "C"],
+    arcos: {R1: ["A"], A: ["R2"], R2: ["B"], B: ["R3"], R3: ["C"], C: ["R1"]},
+    pos: {A: [210, 40], R2: [340, 120], B: [340, 230], R3: [210, 290], C: [80, 230], R1: [80, 120]}
+  },
+  arreglado: {
+    procesos: "ABC",
+    orden: ["R1", "A", "R2", "B", "R3", "C"],
+    arcos: {R1: ["A"], A: ["R2"], R2: ["B"], R3: ["B"], C: ["R1"]},
+    pos: {A: [210, 40], R2: [340, 120], B: [340, 230], R3: [210, 290], C: [80, 230], R1: [80, 120]}
+  }
+};
+function esProceso(esc, n){ return ESCENARIOS[esc].procesos.includes(n) && n.length === 1; }
+// Devuelve la traza completa: cada paso tiene L, actual, raiz, marcados, linea (1-6) y msg
+function traza(esc){
+  const G = ESCENARIOS[esc], T = [];
+  const foto = (o) => T.push(Object.assign({L: L.slice(), marc: [...marc], act, raiz: N}, o));
+  let L = [], marc = new Set(), act = null, N = null;
+  for (N of G.orden){
+    L = [N]; marc = new Set(); act = N;
+    foto({linea: 2, msg: `Nuevo nodo inicial <b>${N}</b>: L vacía y todos los arcos desmarcados. Agrego ${N} a L.`});
+    for (;;){
+      const sal = (G.arcos[act] || []).filter(m => !marc.has(act + ">" + m));
+      if (sal.length){
+        const m = sal[0], de = act; marc.add(de + ">" + m); act = m; L.push(m);
+        const i = L.indexOf(m);
+        if (i !== L.length - 1){
+          const ciclo = L.slice(i);
+          foto({linea: 3, ciclo, msg: `Sigo el arco ${de} → ${m} y agrego ${m} a L. <b>${m} ya estaba en L</b>: ¡hay un ciclo! ${ciclo.join(" → ")}. El algoritmo termina.`});
+          return {T, ciclo, interbloqueados: ciclo.filter(x => esProceso(esc, x)).filter((x, k, a) => a.indexOf(x) === k).sort()};
+        }
+        foto({linea: 5, msg: `Desde ${de} hay un arco desmarcado hacia ${m}: lo marco, lo sigo y agrego ${m} a L. No aparece dos veces, así que sigo.`});
+      } else if (L.length === 1){
+        foto({linea: 6, fin: true, msg: `Volví a la raíz ${N} y no le quedan arcos desmarcados: <b>desde ${N} no hay ciclo</b>. Paso al siguiente nodo inicial.`});
+        break;
+      } else {
+        const muerto = L.pop(); act = L[L.length - 1];
+        foto({linea: 6, msg: `${muerto} no tiene arcos salientes desmarcados: es un <b>punto muerto</b>. Lo saco de L y vuelvo a ${act}.`});
+      }
+    }
+  }
+  return {T, ciclo: null, interbloqueados: []};
+}
+if (typeof module !== "undefined") module.exports = {ESCENARIOS, traza};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const LINEAS = ["1. Para cada nodo N del grafo, hacer 2–6 con N como inicial.",
+  "2. L = [ ]; desmarcar todos los arcos.",
+  "3. Agregar el nodo actual a L. ¿Aparece dos veces? → CICLO, fin.",
+  "4. ¿Hay arcos salientes desmarcados? Sí → 5; no → 6.",
+  "5. Elegir uno, marcarlo, seguirlo → nuevo nodo actual; ir a 3.",
+  "6. Si es el nodo inicial → no hay ciclo desde N. Si no: punto muerto, sacarlo de L y volver al anterior."];
+let R, k;
+function reiniciar(){ R = traza($("esc").value); k = -1; dibujar(); }
+function dibujar(){
+  const esc = $("esc").value, G = ESCENARIOS[esc], p = k >= 0 ? R.T[k] : null;
+  const marc = new Set(p ? p.marc : []), ciclo = p && p.ciclo ? p.ciclo : null;
+  const enCiclo = new Set(); if (ciclo) for (let i = 0; i < ciclo.length - 1; i++) enCiclo.add(ciclo[i] + ">" + ciclo[i + 1]);
+  let g = `<defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="context-stroke"/></marker></defs>`;
+  for (const a in G.arcos) for (const b of G.arcos[a]){
+    const [x1, y1] = G.pos[a], [x2, y2] = G.pos[b], dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
+    const key = a + ">" + b, col = enCiclo.has(key) ? "var(--fal)" : marc.has(key) ? "var(--acento)" : "var(--suave)";
+    g += `<line class="arco" data-k="${key}" x1="${x1 + ux * 21}" y1="${y1 + uy * 21}" x2="${x2 - ux * 22}" y2="${y2 - uy * 22}" stroke="${col}" stroke-width="${enCiclo.has(key) ? 3.5 : 2.2}" ${marc.has(key) || enCiclo.has(key) ? "" : 'stroke-dasharray="5 4"'} marker-end="url(#fl)"/>`;
+  }
+  for (const n in G.pos){
+    const [x, y] = G.pos[n], act = p && p.act === n, enL = p && p.L.includes(n), cic = ciclo && ciclo.includes(n);
+    const borde = cic ? "var(--fal)" : act ? "var(--hl)" : enL ? "var(--acento)" : "var(--texto)", w = act || cic ? 4 : 2;
+    g += esProceso(esc, n) ? `<circle cx="${x}" cy="${y}" r="18" fill="var(--panel)" stroke="${borde}" stroke-width="${w}"/>`
+      : `<rect x="${x - 18}" y="${y - 16}" width="36" height="32" rx="3" fill="var(--panel)" stroke="${borde}" stroke-width="${w}"/>`;
+    g += `<text x="${x}" y="${y + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--texto)">${n}</text>`;
+  }
+  $("grafo").innerHTML = g;
+  $("cod").innerHTML = LINEAS.map((t, i) => `<span class="ln ${p && p.linea === i + 1 ? "act" : ""}">${t}</span>`).join("");
+  $("lista").innerHTML = p ? p.L.map((n, i) => `<div class="celda ${ciclo && i >= p.L.indexOf(p.L[p.L.length - 1]) ? "ciclo" : ""} ${i === p.L.length - 1 ? "act" : ""}"><small>L[${i}]</small><b>${n}</b></div>`).join("") || "<i>vacía</i>" : "<i>vacía</i>";
+  $("info").innerHTML = p ? `Nodo inicial: <b>${p.raiz}</b> · nodo actual: <b>${p.act}</b> · arcos marcados: ${p.marc.length}` : "";
+  $("cuenta").textContent = `paso ${k + 1} de ${R.T.length}`;
+  $("porque").innerHTML = p ? p.msg : "Apretá «Siguiente paso». El orden de las raíces es el del libro: de izquierda a derecha y de arriba hacia abajo.";
+  const ultimo = k === R.T.length - 1;
+  $("estado").innerHTML = !ultimo ? "" : R.ciclo
+    ? `<div class="estado mal">💀 INTERBLOQUEO. Ciclo: ${R.ciclo.join(" → ")}. Procesos interbloqueados: <b>${R.interbloqueados.join(", ")}</b>.</div>`
+    : `<div class="estado ok">Ninguna raíz encontró un ciclo: el grafo no tiene ciclos y <b>no hay interbloqueo</b>.${esc === "arreglado" ? " C espera R1 sin tener nada, y B ya tiene R2 y R3: B termina, libera R2 → A sigue y libera R1 → C sigue. La flecha C → R1 no puede cerrar la vuelta porque C no retiene ningún recurso «alto»." : ""}</div>`;
+  $("sig").disabled = ultimo; $("fin").disabled = ultimo;
+}
+$("sig").onclick = () => { k++; dibujar(); };
+$("fin").onclick = () => { k = R.T.length - 1; dibujar(); };
+$("reini").onclick = reiniciar; $("esc").onchange = reiniciar;
+reiniciar();
+</script>
+</body>
+</html>

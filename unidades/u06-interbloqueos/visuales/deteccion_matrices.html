@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detección con matrices</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --panel:#fff; --borde:#d6dae2; --texto:#1b1f24; --suave:#5b6572; --acento:#3d63c9;
+    --ok:#15803d; --ok-bg:#e9f8ee; --fal:#dc2626; --fal-bg:#fdecec; --lim:#b45309; --lim-bg:#fff6e0;
+    --cer:#7c3aed; --cer-bg:#f3edff; --hl:#facc15;
+    
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+      --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+      --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+      
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+    --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+    --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+    
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--texto); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .envoltura{max-width:1150px; margin:0 auto; padding:18px 16px 48px}
+  h1{font-size:1.35rem; margin:0 0 4px}
+  h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); margin:0 0 8px}
+  .sub{color:var(--suave); margin:0 0 14px; font-size:.92rem}
+  .tarjeta{background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:14px 16px; margin-bottom:12px; min-width:0}
+  button,select,input{font:inherit; font-size:.86rem; padding:7px 11px; border-radius:8px; border:1px solid var(--borde); background:var(--panel); color:var(--texto); max-width:100%; min-width:0}
+  button{cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--acento)}
+  button.prim{background:var(--acento); color:#fff; border-color:var(--acento); font-weight:650}
+  input[type=range]{padding:0; width:100%}
+  label{font-size:.82rem; color:var(--suave); display:flex; flex-direction:column; gap:3px; min-width:0; max-width:100%}
+  label b{color:var(--texto)}
+  .pestanas{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px}
+  .pestanas button.on{background:var(--acento); color:#fff; border-color:var(--acento)}
+  .datos{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+  @media (max-width:760px){ .datos{grid-template-columns:1fr 1fr} }
+  @media (max-width:460px){ .datos{grid-template-columns:1fr} }
+  .barra{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px}
+  .total{font-size:2rem; font-weight:800}
+  .apilada{display:flex; height:30px; border-radius:8px; overflow:hidden; margin-top:8px; background:var(--borde)}
+  .apilada div{height:100%; min-width:2px}
+  .leyenda{display:flex; gap:12px; flex-wrap:wrap; font-size:.8rem; color:var(--suave); margin-top:6px}
+  .leyenda i{display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-1px}
+  .cuentas{font:14px/1.7 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:10px 12px; white-space:pre-wrap; overflow-wrap:anywhere; margin-top:10px}
+  .estado{margin-top:10px; padding:8px 12px; border-radius:8px; font-weight:600}
+  .estado.ok{background:var(--ok-bg); border:1px solid var(--ok)}
+  .estado.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .estado.mal{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca{display:block; margin-top:8px; border-radius:8px; padding:7px 10px; font-size:.88rem}
+  .marca.ojo{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca.cer{background:var(--cer-bg); border:1px solid var(--cer)}
+  .pistas{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:10px}
+  @media (max-width:700px){ .pistas{grid-template-columns:1fr} }
+  .pista{border:2px solid var(--borde); border-radius:12px; padding:10px; text-align:center; min-width:0}
+  .pista.on{border-color:var(--acento)}
+  .pista svg{width:100%; max-width:190px; height:auto}
+  .ideas li{margin-bottom:5px}
+  .reloj{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+  @media (max-width:640px){ .reloj{grid-template-columns:1fr 1fr} }
+  .celda{border:2px solid var(--borde); border-radius:10px; padding:8px 10px; text-align:center; min-width:0}
+  .celda small{display:block; color:var(--suave); font-size:.76rem}
+  .celda b{font-size:1.35rem}
+  .celda.hl{border-color:var(--hl); background:var(--lim-bg)}
+  .lista{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px}
+  .nodo{border:2px solid var(--acento); border-radius:10px; padding:6px 10px; text-align:center; min-width:64px}
+  .nodo small{display:block; color:var(--suave); font-size:.74rem}
+  .nodo.nuevo{border-color:var(--ok); background:var(--ok-bg)}
+  .nodo.cambia{border-color:var(--lim); background:var(--lim-bg)}
+  .nodo.cab{border-color:var(--cer); background:var(--cer-bg)}
+  .flecha{color:var(--suave); font-weight:700}
+  .porque{margin-top:10px; padding:10px 12px; border-left:4px solid var(--acento); background:var(--bg); border-radius:6px; font-size:.92rem}
+  .tareas{margin:8px 0 0; padding-left:20px; font-size:.9rem}
+  .tareas li.on{font-weight:700}
+  .paneles{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  @media (max-width:760px){ .paneles{grid-template-columns:1fr} }
+  .panel.lin{border-top:4px solid var(--ok)} .panel.win{border-top:4px solid var(--acento)}
+  .caja{border:2px solid var(--borde); border-radius:10px; padding:8px 10px; font-size:.88rem; min-width:0; overflow-wrap:anywhere}
+  .caja.usr{border-color:var(--cer); background:var(--cer-bg)}
+  .caja.ind{border-color:var(--acento)}
+  .caja.drv{border-color:var(--lim); background:var(--lim-bg)}
+  .caja.hw{border-color:var(--suave); text-align:center}
+  .caja.otro{margin-top:10px; border-style:dashed}
+  .dos{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  @media (max-width:460px){ .dos{grid-template-columns:1fr} }
+  .fl{text-align:center; color:var(--suave); font-weight:700; line-height:1.2}
+  .masmenos{list-style:none; padding:0; margin:12px 0 0; font-size:.88rem}
+  .masmenos li{padding:3px 0 3px 22px; position:relative}
+  .masmenos li.mas::before{content:"+"; position:absolute; left:4px; color:var(--ok); font-weight:800}
+  .masmenos li.menos::before{content:"−"; position:absolute; left:4px; color:var(--fal); font-weight:800}
+  .pila{display:flex; flex-direction:column; gap:4px; margin-top:12px}
+  .nivel{border:2px solid var(--borde); border-radius:8px; padding:6px 10px; font-size:.9rem}
+  .nivel.act{border-color:var(--hl); background:var(--lim-bg); font-weight:700}
+  .celdas{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+  .celdas .celda b{font-size:1rem}
+  code{font-family:ui-monospace,Consolas,monospace; font-size:.9em}
+  .dos-col{display:grid; grid-template-columns:1.2fr 1fr; gap:12px}
+  @media (max-width:820px){ .dos-col{grid-template-columns:1fr} }
+  .codigos{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  @media (max-width:460px){ .codigos{grid-template-columns:1fr} }
+  .cod{font:13px/1.6 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:8px; margin:6px 0; white-space:pre-wrap; overflow-wrap:anywhere}
+  .cod .ln{display:block; padding:1px 4px; border-radius:4px}
+  .cod .ln.act{background:var(--hl); color:#111; font-weight:700}
+  .cod .ln.bl{background:var(--fal-bg); outline:2px solid var(--fal); font-weight:700}
+  .cod .ln.hecha{color:var(--suave)}
+  .est{font-size:.85rem}
+  .chip{display:inline-block; padding:1px 8px; border-radius:20px; font-size:.78rem; font-weight:700; margin-right:4px}
+  .chip.ok{background:var(--ok-bg); border:1px solid var(--ok)} .chip.mal{background:var(--fal-bg); border:1px solid var(--fal)} .chip.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .celda.cero{border-color:var(--fal)}
+  #grafo{width:100%; max-width:420px; height:auto; display:block; margin:6px auto 0}
+  .tabla{border-collapse:collapse; margin:4px 0 8px; font-size:.86rem}
+  .tabla th,.tabla td{border:1px solid var(--borde); padding:3px 6px; text-align:center}
+  .tabla th{background:var(--bg)}
+  .tabla input{padding:3px 4px; text-align:center}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <h1>Detección con varios recursos de cada tipo (matrices)</h1>
+  <p class="sub">Cargá el vector de recursos existentes <b>E</b>, la matriz de asignación actual <b>C</b> y la matriz de peticiones <b>R</b>. El simulador calcula los disponibles <b>A</b> y ejecuta el algoritmo paso a paso: busca un proceso cuya petición entre en A, lo deja terminar y le suma lo que devuelve. Los que quedan sin marcar están <b>interbloqueados</b>. Tanenbaum 6.4.2, págs. 444–447.</p>
+
+  <div class="tarjeta">
+    <div class="barra" style="margin-top:0">
+      <button id="ej67">Cargar fig. 6-7 (libro)</button>
+      <button id="ej67v">Cargar variante: P3 también pide un CD-ROM</button>
+      <button id="ej612">Banquero fig. 6-12 (R = Necesita)</button>
+      <button id="ej612e">Fig. 6-12 tras B y E pedir impresora</button>
+      <label style="flex-direction:row; align-items:center; gap:6px">Procesos <select id="n"></select></label>
+      <label style="flex-direction:row; align-items:center; gap:6px">Recursos <select id="m"></select></label>
+    </div>
+    <div class="barra"><label style="flex-direction:row; align-items:center; gap:6px"><input type="checkbox" id="modoB"> Modo banquero (R = Necesita = Máx − C; el resultado se lee como seguro / inseguro)</label></div>
+    <div id="editor"></div>
+    <div id="error"></div>
+  </div>
+
+  <div class="tarjeta">
+    <div class="barra" style="margin-top:0">
+      <button class="prim" id="sig">▶ Siguiente paso</button>
+      <button id="fin">Ir al final</button>
+      <button id="reini">Reiniciar</button>
+      <span class="est" id="cuenta"></span>
+    </div>
+    <div class="dos-col">
+      <div>
+        <h2>Disponibles A (memoria del algoritmo)</h2>
+        <div class="celdas" id="vecA"></div>
+        <h2 style="margin-top:10px">Procesos</h2>
+        <div id="filas"></div>
+      </div>
+      <div>
+        <h2>Algoritmo (la línea amarilla es la que se ejecuta)</h2>
+        <pre class="cod" id="cod"></pre>
+        <div class="est">Cálculo inicial: <b>A = E − (suma de cada columna de C)</b>. Invariante: lo asignado más lo disponible siempre suma E.</div>
+      </div>
+    </div>
+    <div class="porque" id="porque"></div>
+    <div id="estado"></div>
+    <span class="marca ojo">⚠️ Comparar <b>R<sub>i</sub> ≤ A componente a componente</b>: alcanza con que <b>un solo</b> recurso falte para que el proceso no pueda correr.</span>
+    <span class="marca cer">🧠 Al terminar, un proceso devuelve lo que <b>tenía asignado (fila de C)</b>, no lo que pedía. Por eso A crece con la fila de C.</span>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Ideas clave</h2>
+    <ul class="ideas">
+      <li>🧠 Cuatro estructuras: <b>E</b> (existentes), <b>A</b> (disponibles), <b>C</b> (asignación actual, fila = proceso) y <b>R</b> (peticiones pendientes).</li>
+      <li>🧠 Supuesto optimista: si un proceso puede obtener lo que pide, <b>termina y devuelve todo</b>.</li>
+      <li>⚠️ El orden en que se marcan los procesos no cambia el resultado: interbloqueados son los que <b>nunca</b> se pueden marcar.</li>
+      <li>🧠 <b>Banquero de varios recursos</b> = este mismo algoritmo, pero <b>antes</b> de asignar y con R = <b>Máx − C</b> (lo que le falta a cada uno). Si nadie queda interbloqueado, el estado es <b>seguro</b>.</li>
+      <li>🧠 ¿Cuándo correrlo? En cada petición (caro), cada k minutos, o cuando el uso de la CPU cae (por ejemplo, por debajo del 40 %).</li>
+    </ul>
+  </div>
+</div>
+
+<script id="motor">
+// Motor puro: algoritmo de deteccion de Tanenbaum 6.4.2
+const EJEMPLOS = {
+  fig67: {nombres: ["Cintas", "Plotters", "Escáneres", "CD-ROM"], E: [4, 2, 3, 1],
+    C: [[0, 0, 1, 0], [2, 0, 0, 1], [0, 1, 2, 0]], R: [[2, 0, 0, 1], [1, 0, 1, 0], [2, 1, 0, 0]]},
+  fig67v: {nombres: ["Cintas", "Plotters", "Escáneres", "CD-ROM"], E: [4, 2, 3, 1],
+    C: [[0, 0, 1, 0], [2, 0, 0, 1], [0, 1, 2, 0]], R: [[2, 0, 0, 1], [1, 0, 1, 0], [2, 1, 0, 1]]},
+  // banquero de varios recursos: R = lo que todavia NECESITA cada proceso (Max - C)
+  fig612: {nombres: ["Cintas", "Plotters", "Impresoras", "CD-ROM"], E: [6, 3, 4, 2],
+    C: [[3, 0, 1, 1], [0, 1, 0, 0], [1, 1, 1, 0], [1, 1, 0, 1], [0, 0, 0, 0]], R: [[1, 1, 0, 0], [0, 1, 1, 2], [3, 1, 0, 0], [0, 0, 1, 0], [2, 1, 1, 0]]},
+  fig612e: {nombres: ["Cintas", "Plotters", "Impresoras", "CD-ROM"], E: [6, 3, 4, 2],
+    C: [[3, 0, 1, 1], [0, 1, 1, 0], [1, 1, 1, 0], [1, 1, 0, 1], [0, 0, 1, 0]], R: [[1, 1, 0, 0], [0, 1, 0, 2], [3, 1, 0, 0], [0, 0, 1, 0], [2, 1, 0, 0]]}
+};
+function disponibles(E, C){ return E.map((e, j) => e - C.reduce((s, f) => s + f[j], 0)); }
+function cabe(fila, A){ return fila.every((r, j) => r <= A[j]); }
+function falta(fila, A, nombres){ return fila.map((r, j) => r > A[j] ? `${nombres[j]} (pide ${r}, hay ${A[j]})` : null).filter(Boolean); }
+// Traza: cada paso {A, marcados, revisa, linea, msg}; resultado {interbloqueados, orden}
+function detectar(E, C, R, nombres){
+  nombres = nombres || E.map((_, j) => "R" + (j + 1));
+  let A = disponibles(E, C);
+  if (A.some(x => x < 0)) return {error: "La matriz C asigna más de lo que existe en E: revisá los datos."};
+  const n = C.length, marc = Array(n).fill(false), orden = [], T = [];
+  T.push({A: A.slice(), marc: marc.slice(), revisa: null, linea: 0, msg: `A = E − asignados = (${A.join(" ")}).`});
+  for (;;){
+    let elegido = -1; const motivos = [];
+    for (let i = 0; i < n; i++){
+      if (marc[i]) continue;
+      if (cabe(R[i], A)){ elegido = i; break; }
+      motivos.push(`P${i + 1} no: le falta ${falta(R[i], A, nombres).join(", ")}`);
+    }
+    if (elegido < 0){
+      const quedan = marc.map((m, i) => m ? null : "P" + (i + 1)).filter(Boolean);
+      T.push({A: A.slice(), marc: marc.slice(), revisa: null, linea: 3,
+        msg: quedan.length ? `Ningún proceso sin marcar puede satisfacer su petición. ${motivos.join(". ")}. <b>Interbloqueados: ${quedan.join(", ")}</b>.`
+                           : `Todos los procesos quedaron marcados: <b>no hay interbloqueo</b>. Orden: ${orden.map(i => "P" + (i + 1)).join(", ")}.`});
+      return {T, orden, interbloqueados: quedan, A0: T[0].A};
+    }
+    T.push({A: A.slice(), marc: marc.slice(), revisa: elegido, linea: 1,
+      msg: (motivos.length ? motivos.join(". ") + ". " : "") + `<b>P${elegido + 1} sí</b>: pide (${R[elegido].join(" ")}) ≤ A = (${A.join(" ")}).`});
+    const antes = A.slice(); A = A.map((a, j) => a + C[elegido][j]); marc[elegido] = true; orden.push(elegido);
+    T.push({A: A.slice(), marc: marc.slice(), revisa: elegido, linea: 2,
+      msg: `P${elegido + 1} corre, termina y devuelve lo que tenía asignado (${C[elegido].join(" ")}): A = (${antes.join(" ")}) + (${C[elegido].join(" ")}) = <b>(${A.join(" ")})</b>. Lo marco y vuelvo al paso 1.`});
+  }
+}
+if (typeof module !== "undefined") module.exports = {EJEMPLOS, disponibles, detectar};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const LINEAS = ["0. A = E − Σ columnas de C; todos los procesos sin marcar.",
+  "1. Buscar un proceso Pi sin marcar con su fila Ri ≤ A.",
+  "2. Si existe: A = A + Ci (fila de C), marcar Pi, volver a 1.",
+  "3. Si no existe: fin. Los no marcados están INTERBLOQUEADOS."];
+let D = JSON.parse(JSON.stringify(EJEMPLOS.fig67)), RES, k;
+for (let i = 1; i <= 6; i++) $("n").innerHTML += `<option ${i === 3 ? "selected" : ""}>${i}</option>`;
+for (let j = 1; j <= 5; j++) $("m").innerHTML += `<option ${j === 4 ? "selected" : ""}>${j}</option>`;
+function ajustar(){
+  const n = +$("n").value, m = +$("m").value;
+  const fit = (fila, def) => Array.from({length: m}, (_, j) => fila && fila[j] != null ? fila[j] : def);
+  D.nombres = Array.from({length: m}, (_, j) => D.nombres[j] || "R" + (j + 1));
+  D.E = fit(D.E, 1); D.C = Array.from({length: n}, (_, i) => fit(D.C[i], 0)); D.R = Array.from({length: n}, (_, i) => fit(D.R[i], 0));
+}
+function editor(){
+  const m = D.E.length, cab = `<tr><th></th>${D.nombres.map(x => `<th>${x}</th>`).join("")}</tr>`;
+  const inp = (v, id) => `<input type="number" min="0" max="20" value="${v}" data-id="${id}" style="width:3.2em">`;
+  const tabla = (tit, M, key) => `<div><b>${tit}</b><table class="tabla">${cab}${M.map((f, i) => `<tr><th>P${i + 1}</th>${f.map((v, j) => `<td>${inp(v, key + "," + i + "," + j)}</td>`).join("")}</tr>`).join("")}</table></div>`;
+  $("editor").innerHTML = `<div style="overflow-x:auto"><b>E (existentes)</b><table class="tabla">${cab}<tr><th>E</th>${D.E.map((v, j) => `<td>${inp(v, "E,0," + j)}</td>`).join("")}</tr></table></div>
+    <div class="codigos" style="overflow-x:auto">${tabla("C (asignación actual)", D.C, "C")}${tabla("R (peticiones)", D.R, "R")}</div>`;
+  $("editor").querySelectorAll("input").forEach(el => el.oninput = () => {
+    const [key, i, j] = el.dataset.id.split(","), v = Math.max(0, parseInt(el.value) || 0);
+    if (key === "E") D.E[+j] = v; else D[key][+i][+j] = v; reiniciar();
+  });
+}
+function reiniciar(){
+  RES = detectar(D.E, D.C, D.R, D.nombres); k = 0;
+  $("error").innerHTML = RES.error ? `<div class="estado mal">${RES.error}</div>` : "";
+  dibujar();
+}
+function dibujar(){
+  if (RES.error){ ["vecA", "filas", "porque", "estado", "cod"].forEach(x => $(x).innerHTML = ""); $("sig").disabled = $("fin").disabled = true; return; }
+  const p = RES.T[k], ultimo = k === RES.T.length - 1;
+  $("vecA").innerHTML = p.A.map((a, j) => `<div class="celda ${a === 0 ? "cero" : ""}"><small>${D.nombres[j]}</small><b>${a}</b></div>`).join("");
+  $("filas").innerHTML = `<table class="tabla"><tr><th></th><th>C (tiene)</th><th>R (pide)</th><th>Estado</th></tr>` + D.C.map((f, i) => {
+    const chip = p.marc[i] ? `<span class="chip ok">terminó ✔</span>` : ultimo && RES.interbloqueados.includes("P" + (i + 1)) ? `<span class="chip mal">INTERBLOQUEADO</span>` : `<span class="chip lim">sin marcar</span>`;
+    return `<tr ${p.revisa === i ? 'style="background:var(--hl);color:#111"' : ""}><th>P${i + 1}</th><td>(${f.join(" ")})</td><td>(${D.R[i].join(" ")})</td><td>${chip}</td></tr>`;
+  }).join("") + `</table>`;
+  $("cod").innerHTML = LINEAS.map((t, i) => `<span class="ln ${p.linea === i ? "act" : ""}">${t}</span>`).join("");
+  $("porque").innerHTML = p.msg;
+  $("cuenta").textContent = `paso ${k + 1} de ${RES.T.length}`;
+  const B = $("modoB").checked;
+  $("estado").innerHTML = !ultimo ? "" : RES.interbloqueados.length
+    ? (B ? `<div class="estado mal">Estado INSEGURO: ${RES.interbloqueados.join(", ")} podrían no completar su máximo. No es (todavía) un interbloqueo: el banquero no debe entrar acá.</div>`
+         : `<div class="estado mal">💀 INTERBLOQUEO: ${RES.interbloqueados.join(", ")} nunca pueden obtener lo que piden.</div>`)
+    : `<div class="estado ok">${B ? "Estado SEGURO" : "Sin interbloqueo"}: todos pueden terminar (orden ${RES.orden.map(i => "P" + (i + 1)).join(", ")}).</div>`;
+  if (B) $("porque").innerHTML = p.msg.replace("<b>Interbloqueados:", "<b>Estado inseguro; no pueden completar:");
+  $("sig").disabled = $("fin").disabled = ultimo;
+}
+function cargar(ej){ D = JSON.parse(JSON.stringify(EJEMPLOS[ej])); $("n").value = D.C.length; $("m").value = D.E.length; editor(); reiniciar(); }
+$("ej67").onclick = () => { $("modoB").checked = false; cargar("fig67"); }; $("ej67v").onclick = () => { $("modoB").checked = false; cargar("fig67v"); };
+$("ej612").onclick = () => { $("modoB").checked = true; cargar("fig612"); }; $("ej612e").onclick = () => { $("modoB").checked = true; cargar("fig612e"); };
+$("modoB").onchange = dibujar;
+$("n").onchange = $("m").onchange = () => { ajustar(); editor(); reiniciar(); };
+$("sig").onclick = () => { k++; dibujar(); }; $("fin").onclick = () => { k = RES.T.length - 1; dibujar(); };
+$("reini").onclick = reiniciar;
+cargar("fig67");
+</script>
+</body>
+</html>

@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planificación del brazo</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --panel:#fff; --borde:#d6dae2; --texto:#1b1f24; --suave:#5b6572; --acento:#3d63c9;
+    --ok:#15803d; --ok-bg:#e9f8ee; --fal:#dc2626; --fal-bg:#fdecec; --lim:#b45309; --lim-bg:#fff6e0;
+    --cer:#7c3aed; --cer-bg:#f3edff; --hl:#facc15; --linea:#3d63c9; --pend:#c2410c;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+      --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+      --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308; --linea:#6f8ff0; --pend:#fb923c;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+    --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+    --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308; --linea:#6f8ff0; --pend:#fb923c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--texto); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .envoltura{max-width:1150px; margin:0 auto; padding:18px 16px 48px}
+  h1{font-size:1.35rem; margin:0 0 4px}
+  h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); margin:0 0 8px}
+  .sub{color:var(--suave); margin:0 0 14px; font-size:.92rem}
+  .tarjeta{background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:14px 16px; margin-bottom:12px; min-width:0}
+  button,select,input{font:inherit; font-size:.86rem; padding:7px 11px; border-radius:8px; border:1px solid var(--borde); background:var(--panel); color:var(--texto); max-width:100%; min-width:0}
+  button{cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--acento)}
+  button:disabled{opacity:.4; cursor:not-allowed}
+  button.prim{background:var(--acento); color:#fff; border-color:var(--acento); font-weight:650}
+  label{font-size:.82rem; color:var(--suave); display:flex; flex-direction:column; gap:3px; min-width:0; max-width:100%}
+  .pestanas{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px}
+  .pestanas button.on{background:var(--acento); color:#fff; border-color:var(--acento)}
+  .datos{display:grid; grid-template-columns:1.2fr 2fr .8fr .8fr 1fr; gap:10px; align-items:end}
+  @media (max-width:900px){ .datos{grid-template-columns:1fr 1fr} }
+  @media (max-width:460px){ .datos{grid-template-columns:1fr} }
+  .chk{flex-direction:row; align-items:center; gap:6px}
+  .barra{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px}
+  .contador{margin-left:auto; color:var(--suave); font-size:.88rem}
+  .grilla{display:grid; grid-template-columns:1.4fr 1fr; gap:12px}
+  @media (max-width:900px){ .grilla{grid-template-columns:1fr} }
+  svg.graf{width:100%; height:auto; display:block}
+  .celdas{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:10px}
+  .celda{border:2px solid var(--borde); border-radius:10px; padding:6px 10px; min-width:0}
+  .celda small{color:var(--suave); display:block}
+  .celda b{font:700 1rem ui-monospace,Consolas,monospace; overflow-wrap:anywhere}
+  .celda.cambio{outline:3px solid var(--hl); outline-offset:1px}
+  .porque{border:1px solid var(--borde); border-left:5px solid var(--acento); border-radius:10px; padding:12px 14px; margin-top:10px}
+  .porque .tt{font-weight:700; margin:0 0 4px}
+  .marca{display:block; margin-top:8px; border-radius:8px; padding:7px 10px; font-size:.88rem}
+  .marca.ojo{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca.cer{background:var(--cer-bg); border:1px solid var(--cer)}
+  .estado{margin-top:10px; padding:8px 12px; border-radius:8px; font-weight:600}
+  .estado.ok{background:var(--ok-bg); border:1px solid var(--ok)}
+  .estado.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .estado.mal{background:var(--fal-bg); border:1px solid var(--fal)}
+  .tablas{overflow-x:auto}
+  table{border-collapse:collapse; width:100%; font-size:.86rem}
+  td,th{border-bottom:1px solid var(--borde); padding:6px 8px; text-align:left; vertical-align:top}
+  th{font-size:.72rem; color:var(--suave); text-transform:uppercase}
+  tr.sel td{background:var(--cer-bg)}
+  td.mejor{font-weight:800; color:var(--ok)}
+  .pares{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:10px; max-width:460px}
+  .bloque{border:3px solid var(--borde); border-radius:12px; padding:10px; text-align:center}
+  .bloque small{display:block; color:var(--suave)}
+  .bloque b{font-size:1.2rem}
+  .bloque.V{border-color:var(--suave)} .bloque.N{border-color:var(--ok); background:var(--ok-bg)} .bloque.X{border-color:var(--fal); background:var(--fal-bg)}
+  .linea{display:flex; gap:4px; flex-wrap:wrap; margin-top:10px}
+  .linea span{padding:4px 8px; border-radius:6px; border:1px solid var(--borde); font-size:.8rem}
+  .linea span.ahora{background:var(--hl); color:#000; border-color:var(--hl)}
+  .linea span.caida{background:var(--fal); color:#fff; border-color:var(--fal)}
+  .ideas li{margin-bottom:5px}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <h1>Planificación del brazo del disco</h1>
+  <p class="sub">El tiempo de búsqueda domina el acceso, así que el driver elige en qué orden atender las peticiones pendientes. Cargá cilindros, elegí el algoritmo y avanzá paso a paso: el gráfico muestra el recorrido del brazo (cilindro en horizontal, tiempo hacia abajo) como las figs. 5-28 y 5-29. En la segunda pestaña, el almacenamiento estable (fig. 5-31). Tanenbaum 5.4.3–5.4.5, págs. 379–388.</p>
+
+  <div class="pestanas">
+    <button id="t1" class="on">1 · Algoritmos del brazo</button>
+    <button id="t2">2 · Almacenamiento estable</button>
+  </div>
+
+  <section id="s1">
+    <div class="tarjeta">
+      <div class="datos">
+        <label>Algoritmo
+          <select id="alg">
+            <option value="fcfs">FCFS (orden de llegada)</option>
+            <option value="ssf">SSF / SSTF (más cercano)</option>
+            <option value="look" selected>Elevador del libro (LOOK)</option>
+            <option value="scan">SCAN (hasta el extremo)</option>
+            <option value="cscan">C-SCAN (extremo y vuelve al 0)</option>
+            <option value="clook">C-LOOK (salta a la primera petición)</option>
+          </select>
+        </label>
+        <label>Peticiones (en orden de llegada)
+          <input id="ped" value="1, 36, 16, 34, 9, 12">
+        </label>
+        <label>Brazo en
+          <input type="number" id="ini" value="11" min="0">
+        </label>
+        <label>Cilindros
+          <input type="number" id="ncil" value="40" min="2" max="10000">
+        </label>
+        <label>Dirección inicial
+          <select id="dir"><option value="arriba">ARRIBA (hacia mayores)</option><option value="abajo">ABAJO (hacia menores)</option></select>
+        </label>
+      </div>
+      <div class="barra">
+        <label class="chk"><input type="checkbox" id="salto" checked> contar el salto de vuelta de C-SCAN / C-LOOK como movimiento</label>
+      </div>
+      <div class="barra">
+        <button class="prim" id="sig">Siguiente paso ▶</button>
+        <button id="fin">Ir al final</button>
+        <button id="rei">Reiniciar</button>
+        <button id="ej">Ejemplo del libro (11; 1, 36, 16, 34, 9, 12)</button>
+        <span class="contador" id="cont"></span>
+      </div>
+      <div id="error"></div>
+    </div>
+
+    <div class="grilla">
+      <div class="tarjeta">
+        <h2>Recorrido del brazo</h2>
+        <svg class="graf" id="graf"></svg>
+        <div class="celdas">
+          <div class="celda" id="cPos"><small>brazo en el cilindro</small><b id="vPos"></b></div>
+          <div class="celda" id="cDir"><small>bit de dirección</small><b id="vDir"></b></div>
+          <div class="celda" id="cTot"><small>cilindros recorridos</small><b id="vTot"></b></div>
+        </div>
+        <div class="celda" style="margin-top:8px"><small>peticiones pendientes</small><b id="vPend"></b></div>
+      </div>
+      <div class="tarjeta">
+        <h2>Por qué este paso</h2>
+        <div class="porque" id="pq"></div>
+        <div id="estado"></div>
+      </div>
+    </div>
+
+    <div class="tarjeta">
+      <h2>Los seis algoritmos con estos datos</h2>
+      <div class="tablas" id="tabla"></div>
+    </div>
+  </section>
+
+  <section id="s2" hidden>
+    <div class="tarjeta">
+      <div class="datos" style="grid-template-columns:2fr 1fr">
+        <label>¿Cuándo se cae la CPU durante la escritura estable?
+          <select id="caso">
+            <option value="a">(a) antes de escribir ninguna copia</option>
+            <option value="b">(b) mientras escribe la unidad 1</option>
+            <option value="c" selected>(c) después de la unidad 1, antes de la 2</option>
+            <option value="d">(d) mientras escribe la unidad 2</option>
+            <option value="e">(e) después de escribir las dos</option>
+          </select>
+        </label>
+        <div class="barra" style="margin:0"><button class="prim" id="eSig">Siguiente paso ▶</button><button id="eRei">Reiniciar</button></div>
+      </div>
+      <div class="linea" id="eLinea"></div>
+      <div class="pares">
+        <div class="bloque" id="b1"></div>
+        <div class="bloque" id="b2"></div>
+      </div>
+      <div class="porque" id="ePq"></div>
+      <div id="eEstado"></div>
+      <span class="marca cer">🧠 Reglas de recuperación: iguales y buenos → nada; uno con ECC malo → se pisa con el bueno; buenos pero distintos → se copia la unidad 1 sobre la 2.</span>
+      <span class="marca ojo">⚠️ El resultado es siempre el valor <b>viejo completo</b> o el <b>nuevo completo</b>, nunca una mezcla. El punto sin retorno es terminar la unidad 1.</span>
+    </div>
+  </section>
+
+  <div class="tarjeta">
+    <h2>Ideas clave</h2>
+    <ul class="ideas">
+      <li>🧠 Ejemplo del libro: <b>FCFS 111</b>, <b>SSF 61</b>, <b>elevador 60</b>. Con SCAN hasta el 39: 66; C-LOOK con el salto: 68 (33 sin contarlo).</li>
+      <li>⚠️ <b>SSF = el SJF del disco</b> (🔗 U2): minimiza el recorrido pero provoca <b>inanición</b> de los extremos con el disco cargado.</li>
+      <li>🧠 El <b>elevador</b> usa un solo bit (ARRIBA/ABAJO), acota el movimiento a <b>2 × cilindros</b> y no tiene inanición. C-SCAN/C-LOOK dan tiempos de respuesta más parejos.</li>
+      <li>⚠️ Todo esto supone que la geometría virtual = la real. Si no, lo planifica el controlador internamente.</li>
+    </ul>
+  </div>
+</div>
+
+<script id="motor">
+// ---------- motor puro ----------
+// Devuelve {pasos:[{desde,hacia,dist,cuenta,tipo,atiende,pend,dir,motivo}], orden, total, ok}
+function planificar(alg, inicio, pedidos, nCil, dir, contarSalto){
+  dir = dir || "arriba"; if(contarSalto === undefined) contarSalto = true;
+  const max = nCil - 1, pend = pedidos.slice(), pasos = [], orden = [];
+  let pos = inicio, d = dir, total = 0;
+  const mover = (hacia, tipo, motivo, atiende) => {
+    const dist = Math.abs(hacia - pos), cuenta = tipo === "salto" && !contarSalto ? 0 : dist;
+    total += cuenta;
+    if(atiende){ pend.splice(pend.indexOf(hacia), 1); orden.push(hacia); }
+    pasos.push({desde:pos, hacia, dist, cuenta, tipo, atiende, pend:pend.slice(), dir:d, total, motivo});
+    pos = hacia;
+  };
+  const mayores = () => pend.filter(c => c >= pos), menores = () => pend.filter(c => c <= pos);
+  while(pend.length){
+    if(alg === "fcfs"){
+      const c = pend[0]; mover(c, "pet", `FCFS atiende en orden de llegada: la siguiente es la del cilindro ${c}, esté donde esté.`, true);
+    } else if(alg === "ssf"){
+      let mejor = pend[0];
+      for(const c of pend) if(Math.abs(c - pos) < Math.abs(mejor - pos) || (Math.abs(c - pos) === Math.abs(mejor - pos) && c < mejor)) mejor = c;
+      const otras = pend.filter(c => c !== mejor).map(c => `${c} (${Math.abs(c - pos)})`).join(", ");
+      mover(mejor, "pet", `SSF elige la más cercana: ${mejor} está a ${Math.abs(mejor - pos)}${otras ? `; las demás: ${otras}` : ""}.`, true);
+    } else {
+      const sube = d === "arriba";
+      const enDir = sube ? mayores() : menores();
+      if(enDir.length){
+        const c = sube ? Math.min(...enDir) : Math.max(...enDir);
+        mover(c, "pet", `Bit en ${d.toUpperCase()}: la próxima petición en ese sentido es la ${c}.`, true);
+        continue;
+      }
+      // no quedan peticiones en esta dirección
+      const extremo = sube ? max : 0, otroExt = sube ? 0 : max;
+      if(alg === "look"){
+        d = sube ? "abajo" : "arriba";
+        pasos.push({desde:pos, hacia:pos, dist:0, cuenta:0, tipo:"giro", atiende:false, pend:pend.slice(), dir:d, total, motivo:`No quedan peticiones hacia ${sube ? "arriba" : "abajo"}: se invierte el bit a ${d.toUpperCase()} (sin ir hasta el extremo).`});
+      } else if(alg === "scan"){
+        if(pos !== extremo) mover(extremo, "ext", `SCAN sigue hasta el último cilindro (${extremo}) antes de dar la vuelta.`, false);
+        d = sube ? "abajo" : "arriba";
+      } else if(alg === "cscan"){
+        if(pos !== extremo) mover(extremo, "ext", `C-SCAN llega hasta el extremo (${extremo})…`, false);
+        mover(otroExt, "salto", `…y salta al otro extremo (${otroExt}) para seguir siempre en el mismo sentido${contarSalto ? "" : " (el salto no se cuenta)"}.`, false);
+      } else if(alg === "clook"){
+        const c = sube ? Math.min(...pend) : Math.max(...pend);
+        mover(c, "salto", `C-LOOK salta directo a la petición ${sube ? "más baja" : "más alta"} (${c}) y sigue en el mismo sentido${contarSalto ? "" : " (el salto no se cuenta)"}.`, true);
+      }
+    }
+  }
+  return {pasos, orden, total};
+}
+// Almacenamiento estable: V viejo, N nuevo, X ECC incorrecto
+const EVENTOS = [
+  {txt:"Inicio: los dos bloques tienen el valor viejo", b:["V","V"]},
+  {txt:"Escribiendo la unidad 1", b:["X","V"]},
+  {txt:"Unidad 1 escrita y verificada", b:["N","V"]},
+  {txt:"Escribiendo la unidad 2", b:["N","X"]},
+  {txt:"Unidad 2 escrita y verificada", b:["N","N"]}
+];
+const CAIDA = {a:0, b:1, c:2, d:3, e:4};
+function recuperar(b){
+  const [x, y] = b;
+  if(x !== "X" && y !== "X" && x === y) return {b:[x, y], accion:"Los dos son buenos e iguales: no se hace nada."};
+  if(x === "X") return {b:[y, y], accion:"El bloque 1 tiene ECC malo: se sobrescribe con el 2."};
+  if(y === "X") return {b:[x, x], accion:"El bloque 2 tiene ECC malo: se sobrescribe con el 1."};
+  return {b:[x, x], accion:"Los dos son buenos pero distintos: se copia la unidad 1 sobre la 2."};
+}
+function estable(caso){
+  const k = CAIDA[caso], antes = EVENTOS[k].b, r = recuperar(antes);
+  return {k, antes, despues:r.b, accion:r.accion, resultado: r.b[0] === "N" ? "nuevo" : "viejo"};
+}
+if(typeof module !== "undefined") module.exports = {planificar, estable, recuperar, EVENTOS};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const NOM = {fcfs:"FCFS", ssf:"SSF / SSTF", look:"Elevador (LOOK)", scan:"SCAN", cscan:"C-SCAN", clook:"C-LOOK"};
+let R = null, I = 0, D = null;
+function leer(){
+  const ped = $("ped").value.split(/[\s,;]+/).filter(Boolean).map(Number);
+  const ini = Math.floor(+$("ini").value), n = Math.floor(+$("ncil").value);
+  if(!(n >= 2) || ped.some(x => !Number.isInteger(x) || x < 0 || x >= n) || !Number.isInteger(ini) || ini < 0 || ini >= n || !ped.length) return null;
+  return {ped, ini, n, dir:$("dir").value, salto:$("salto").checked};
+}
+function ini(){
+  D = leer();
+  if(!D){ $("error").innerHTML = `<div class="estado mal">Revisá los datos: las peticiones y el brazo tienen que ser cilindros entre 0 y ${+$("ncil").value - 1}.</div>`; return; }
+  $("error").innerHTML = "";
+  R = planificar($("alg").value, D.ini, D.ped, D.n, D.dir, D.salto); I = 0; dib(); tabla();
+}
+["alg","ped","ini","ncil","dir","salto"].forEach(id => { $(id).oninput = ini; $(id).onchange = ini; });
+$("sig").onclick = () => { if(R && I < R.pasos.length){ I++; dib(); } };
+$("fin").onclick = () => { if(R){ I = R.pasos.length; dib(); } };
+$("rei").onclick = () => { I = 0; dib(); };
+$("ej").onclick = () => { $("ped").value = "1, 36, 16, 34, 9, 12"; $("ini").value = 11; $("ncil").value = 40; $("dir").value = "arriba"; ini(); };
+function dib(){
+  const P = R.pasos.slice(0, I), s = I ? R.pasos[I - 1] : null;
+  const W = 640, padX = 26, filas = R.pasos.length + 1, H = 46 + filas * 30;
+  const x = c => padX + c / (D.n - 1) * (W - 2 * padX), y = k => 34 + k * 30;
+  let g = `<rect x="0" y="0" width="${W}" height="${H}" fill="none"/>`;
+  const marcas = [0, D.n - 1, ...new Set([D.ini, ...D.ped])].sort((a, b) => a - b);
+  marcas.forEach(c => { g += `<line x1="${x(c)}" y1="22" x2="${x(c)}" y2="${H - 6}" stroke="var(--borde)" stroke-dasharray="2 4"/><text x="${x(c)}" y="14" text-anchor="middle" font-size="10" fill="var(--suave)">${c}</text>`; });
+  const pendSet = s ? s.pend : D.ped;
+  D.ped.forEach(c => { if(pendSet.includes(c)) g += `<circle cx="${x(c)}" cy="22" r="5" fill="var(--pend)"/>`; });
+  g += `<circle cx="${x(D.ini)}" cy="${y(0)}" r="5" fill="var(--linea)"/>`;
+  P.forEach((p, k) => {
+    const salto = p.tipo === "salto";
+    g += `<line x1="${x(p.desde)}" y1="${y(k)}" x2="${x(p.hacia)}" y2="${y(k + 1)}" stroke="var(--linea)" stroke-width="2.5" ${salto ? 'stroke-dasharray="6 5"' : ""}/>`;
+    g += `<circle cx="${x(p.hacia)}" cy="${y(k + 1)}" r="${p.atiende ? 5 : 3}" fill="${p.atiende ? "var(--linea)" : "var(--suave)"}" ${k === I - 1 ? 'stroke="var(--hl)" stroke-width="4"' : ""}/>`;
+    if(p.dist) g += `<text x="${(x(p.desde) + x(p.hacia)) / 2 + 4}" y="${(y(k) + y(k + 1)) / 2 - 3}" font-size="10" fill="var(--suave)">${p.cuenta === p.dist ? p.dist : `(${p.dist})`}</text>`;
+  });
+  $("graf").setAttribute("viewBox", `0 0 ${W} ${H}`); $("graf").innerHTML = g;
+  const pos = s ? s.hacia : D.ini, prev = I > 1 ? R.pasos[I - 2] : null;
+  $("vPos").textContent = pos; $("vDir").textContent = ["fcfs","ssf"].includes($("alg").value) ? "— (no usa)" : (s ? s.dir : D.dir).toUpperCase();
+  $("vTot").textContent = s ? s.total : 0; $("vPend").textContent = (s ? s.pend : D.ped).join(", ") || "ninguna";
+  $("cPos").classList.toggle("cambio", !!s); $("cDir").classList.toggle("cambio", !!s && (prev ? prev.dir : D.dir) !== s.dir); $("cTot").classList.toggle("cambio", !!s && s.cuenta > 0);
+  let marca = "";
+  const alg = $("alg").value;
+  if(s && alg === "ssf" && s.pend.length && Math.max(...s.pend.map(c => Math.abs(c - s.hacia))) > D.n / 2) marca = '<span class="marca ojo">⚠️ Inanición: las peticiones lejanas esperan mientras sigan llegando cercanas. SSF es el SJF del disco (🔗 U2).</span>';
+  if(s && s.tipo === "giro") marca = '<span class="marca cer">🧠 El elevador del libro gira donde ya no hay peticiones (en otros textos esto se llama LOOK).</span>';
+  if(s && s.tipo === "salto") marca = '<span class="marca cer">🧠 El salto (línea punteada) es lo que hace parejos los tiempos de respuesta. Hay docentes que no lo cuentan: preguntá cómo lo toma tu cátedra.</span>';
+  $("pq").innerHTML = s ? `<p class="tt">${s.desde === s.hacia ? `Cambio de dirección en ${s.hacia}` : `${s.desde} → ${s.hacia}: ${s.dist} cilindro(s)${s.cuenta !== s.dist ? " (no se cuenta)" : ""}`}</p>${s.motivo}${marca}` : `<p class="tt">El brazo está en el cilindro ${D.ini}</p>Pendientes: ${D.ped.join(", ")}. Apretá «Siguiente paso».`;
+  $("cont").textContent = `Paso ${I} de ${R.pasos.length}`;
+  $("sig").disabled = $("fin").disabled = I >= R.pasos.length;
+  if(I === R.pasos.length){
+    const tot = ["fcfs","ssf","look","scan","cscan","clook"].map(a => planificar(a, D.ini, D.ped, D.n, D.dir, D.salto).total);
+    const mn = Math.min(...tot), mx = Math.max(...tot);
+    const cls = R.total === mn ? "ok" : R.total === mx ? "mal" : "lim";
+    $("estado").innerHTML = `<div class="estado ${cls}">${NOM[alg]}: orden ${R.orden.join(", ")} → <b>${R.total} cilindros</b>. ${cls === "ok" ? "Es el menor recorrido con estos datos." : cls === "mal" ? "Es el mayor recorrido con estos datos." : `El mínimo con estos datos es ${mn}.`}</div>`;
+  } else $("estado").innerHTML = "";
+}
+function tabla(){
+  const filas = ["fcfs","ssf","look","scan","cscan","clook"].map(a => [a, planificar(a, D.ini, D.ped, D.n, D.dir, D.salto)]);
+  const mn = Math.min(...filas.map(f => f[1].total));
+  $("tabla").innerHTML = `<table><tr><th>Algoritmo</th><th>Orden de atención</th><th>Movimientos</th><th>Total</th></tr>` + filas.map(([a, r]) => `<tr class="${a === $("alg").value ? "sel" : ""}"><td>${NOM[a]}</td><td>${r.orden.join(", ")}</td><td>${r.pasos.filter(p => p.dist).map(p => p.cuenta === p.dist ? p.dist : `(${p.dist})`).join(" + ")}</td><td class="${r.total === mn ? "mejor" : ""}">${r.total}</td></tr>`).join("") + `</table><p class="sub" style="margin:6px 0 0">Entre paréntesis, movimientos que no se cuentan (el salto, si destildás la casilla). Desempate de SSF: el cilindro menor.</p>`;
+}
+// almacenamiento estable
+let E = 0;
+const ROT = {V:"valor viejo", N:"valor nuevo", X:"ECC incorrecto"};
+function eDib(){
+  const caso = $("caso").value, r = estable(caso), fase = E; // 0..k = escritura, k+1 = caída, k+2 = recuperación
+  const k = r.k;
+  let b, txt, por, est = "";
+  if(fase <= k){ b = EVENTOS[fase].b; txt = EVENTOS[fase].txt; por = fase === 0 ? "Se va a hacer una escritura estable: primero la unidad 1 (escribir y releer), recién después la 2." : "Cada escritura se relee para verificarla antes de seguir."; }
+  else if(fase === k + 1){ b = r.antes; txt = "💥 Se cae la CPU"; por = "Después de reiniciar, corre el programa de recuperación y compara los dos bloques."; }
+  else { b = r.despues; txt = "Recuperación"; por = r.accion; est = `<div class="estado ${r.resultado === "nuevo" ? "ok" : "lim"}">Queda el valor <b>${r.resultado}</b> completo en los dos discos.${r.resultado === "viejo" ? " Está permitido: la escritura «no se hizo»." : " La escritura tuvo éxito."}</div>`; }
+  ["b1","b2"].forEach((id, i) => { $(id).className = `bloque ${b[i]}`; $(id).innerHTML = `<small>unidad ${i + 1}</small><b>${ROT[b[i]]}</b>`; });
+  const etiquetas = EVENTOS.slice(0, k + 1).map(e => e.txt.replace("Inicio: los dos bloques tienen el valor viejo", "inicio")).concat(["💥 caída", "recuperación"]);
+  $("eLinea").innerHTML = etiquetas.map((t, j) => `<span class="${j === fase ? (j === k + 1 ? "caida" : "ahora") : ""}">${t}</span>`).join("");
+  $("ePq").innerHTML = `<p class="tt">${txt}</p>${por}`;
+  $("eEstado").innerHTML = est;
+  $("eSig").disabled = fase >= k + 2;
+}
+$("caso").onchange = () => { E = 0; eDib(); };
+$("eSig").onclick = () => { E++; eDib(); };
+$("eRei").onclick = () => { E = 0; eDib(); };
+const T = ["1","2"];
+T.forEach(k => $("t" + k).onclick = () => T.forEach(j => { $("s" + j).hidden = j !== k; $("t" + j).classList.toggle("on", j === k); }));
+ini(); eDib();
+</script>
+</body>
+</html>

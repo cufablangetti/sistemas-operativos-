@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiempo de acceso a disco</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --panel:#fff; --borde:#d6dae2; --texto:#1b1f24; --suave:#5b6572; --acento:#3d63c9;
+    --ok:#15803d; --ok-bg:#e9f8ee; --fal:#dc2626; --fal-bg:#fdecec; --lim:#b45309; --lim-bg:#fff6e0;
+    --cer:#7c3aed; --cer-bg:#f3edff; --hl:#facc15;
+    --c-bus:#dc2626; --c-rot:#c2410c; --c-tra:#15803d; --c-ctl:#3d63c9;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+      --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+      --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+      --c-bus:#f87171; --c-rot:#fb923c; --c-tra:#4ade80; --c-ctl:#6f8ff0;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+    --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+    --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+    --c-bus:#f87171; --c-rot:#fb923c; --c-tra:#4ade80; --c-ctl:#6f8ff0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--texto); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .envoltura{max-width:1150px; margin:0 auto; padding:18px 16px 48px}
+  h1{font-size:1.35rem; margin:0 0 4px}
+  h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); margin:0 0 8px}
+  .sub{color:var(--suave); margin:0 0 14px; font-size:.92rem}
+  .tarjeta{background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:14px 16px; margin-bottom:12px; min-width:0}
+  button,select,input{font:inherit; font-size:.86rem; padding:7px 11px; border-radius:8px; border:1px solid var(--borde); background:var(--panel); color:var(--texto); max-width:100%; min-width:0}
+  button{cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--acento)}
+  button.prim{background:var(--acento); color:#fff; border-color:var(--acento); font-weight:650}
+  input[type=range]{padding:0; width:100%}
+  label{font-size:.82rem; color:var(--suave); display:flex; flex-direction:column; gap:3px; min-width:0; max-width:100%}
+  label b{color:var(--texto)}
+  .pestanas{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px}
+  .pestanas button.on{background:var(--acento); color:#fff; border-color:var(--acento)}
+  .datos{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+  @media (max-width:760px){ .datos{grid-template-columns:1fr 1fr} }
+  @media (max-width:460px){ .datos{grid-template-columns:1fr} }
+  .barra{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px}
+  .total{font-size:2rem; font-weight:800}
+  .apilada{display:flex; height:30px; border-radius:8px; overflow:hidden; margin-top:8px; background:var(--borde)}
+  .apilada div{height:100%; min-width:2px}
+  .leyenda{display:flex; gap:12px; flex-wrap:wrap; font-size:.8rem; color:var(--suave); margin-top:6px}
+  .leyenda i{display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-1px}
+  .cuentas{font:14px/1.7 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:10px 12px; white-space:pre-wrap; overflow-wrap:anywhere; margin-top:10px}
+  .estado{margin-top:10px; padding:8px 12px; border-radius:8px; font-weight:600}
+  .estado.ok{background:var(--ok-bg); border:1px solid var(--ok)}
+  .estado.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .estado.mal{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca{display:block; margin-top:8px; border-radius:8px; padding:7px 10px; font-size:.88rem}
+  .marca.ojo{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca.cer{background:var(--cer-bg); border:1px solid var(--cer)}
+  .pistas{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:10px}
+  @media (max-width:700px){ .pistas{grid-template-columns:1fr} }
+  .pista{border:2px solid var(--borde); border-radius:12px; padding:10px; text-align:center; min-width:0}
+  .pista.on{border-color:var(--acento)}
+  .pista svg{width:100%; max-width:190px; height:auto}
+  .ideas li{margin-bottom:5px}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <h1>Tiempo de acceso a disco</h1>
+  <p class="sub">Búsqueda + retardo rotacional + transferencia (+ sobrecarga del controlador, en la práctica de la cátedra). Mové los deslizadores y mirá qué componente domina. En las otras pestañas: el desajuste de cilindros, la velocidad máxima de una pista, el entrelazado y la confusión de los gigabytes. Tanenbaum 5.4.2–5.4.3, págs. 375–379.</p>
+
+  <div class="pestanas">
+    <button id="t1" class="on">1 · Tiempo de acceso (TmLW)</button>
+    <button id="t2">2 · Desajuste y velocidad de pista</button>
+    <button id="t3">3 · Entrelazado</button>
+    <button id="t4">4 · ¿Cuántos GB?</button>
+  </div>
+
+  <section id="s1">
+    <div class="tarjeta">
+      <div class="datos">
+        <label>Velocidad: <b><span id="rpmT"></span> RPM</b><input type="range" id="rpm" min="3600" max="15000" step="100" value="7200"></label>
+        <label>Búsqueda media: <b><span id="busT"></span> ms</b><input type="range" id="bus" min="0" max="20" step="0.1" value="6.8"></label>
+        <label>Velocidad de transferencia: <b><span id="mbsT"></span> MB/s</b><input type="range" id="mbs" min="1" max="200" step="1" value="19"></label>
+        <label>Tamaño del sector o bloque: <b><span id="tamT"></span> bytes</b><input type="range" id="tam" min="9" max="20" step="1" value="9"></label>
+        <label>Sobrecarga del controlador: <b><span id="ctlT"></span> ms</b><input type="range" id="ctl" min="0" max="5" step="0.1" value="2"></label>
+      </div>
+      <div class="barra">
+        <button class="prim" id="ejP">Ejemplo de la práctica (12,99 ms)</button>
+        <button id="ejV">Variante: 10.000 RPM, 4 KB (8,08 ms)</button>
+      </div>
+    </div>
+    <div class="tarjeta">
+      <h2>Resultado</h2>
+      <div><span class="total" id="tot"></span> <small>tiempo medio de lectura/escritura</small></div>
+      <div class="apilada" id="apil"></div>
+      <div class="leyenda">
+        <span><i style="background:var(--c-bus)"></i>búsqueda</span>
+        <span><i style="background:var(--c-rot)"></i>retardo rotacional</span>
+        <span><i style="background:var(--c-tra)"></i>transferencia</span>
+        <span><i style="background:var(--c-ctl)"></i>controlador</span>
+      </div>
+      <div class="cuentas" id="cuentas"></div>
+      <div id="estado"></div>
+      <span class="marca ojo">⚠️ Retardo rotacional <b>medio = media vuelta</b>, no una vuelta entera. Y la transferencia usa MB = 10⁶ (velocidad), como en la práctica.</span>
+    </div>
+  </section>
+
+  <section id="s2" hidden>
+    <div class="tarjeta">
+      <div class="datos">
+        <label>Velocidad: <b><span id="r2T"></span> RPM</b><input type="range" id="r2" min="3600" max="15000" step="100" value="10000"></label>
+        <label>Sectores por pista: <b><span id="spT"></span></b><input type="range" id="sp" min="16" max="600" step="4" value="300"></label>
+        <label>Búsqueda de una pista a la siguiente: <b><span id="b2T"></span> µs</b><input type="range" id="b2" min="100" max="3000" step="50" value="800"></label>
+      </div>
+      <div class="barra"><button class="prim" id="ejS">Ejemplo del libro (40 sectores, 24,4 MB/s)</button></div>
+      <div class="cuentas" id="cuentas2"></div>
+      <span class="marca cer">🧠 Si el sector 0 de la pista siguiente no estuviera corrido, al llegar la cabeza ya habría pasado y habría que esperar casi una vuelta.</span>
+      <span class="marca ojo">⚠️ La velocidad máxima la pone el formato (una pista por vuelta), no la interfaz: aunque SCSI dé 160 MB/s, el disco no lee más rápido que eso.</span>
+    </div>
+  </section>
+
+  <section id="s3" hidden>
+    <div class="tarjeta">
+      <div class="datos" style="grid-template-columns:1fr 1fr">
+        <label>Lo que tarda el controlador en copiar su búfer: <b><span id="cpT"></span> sector(es)</b><input type="range" id="cp" min="0" max="3" step="1" value="1"></label>
+        <label>Leer 8 sectores consecutivos de una pista de 8</label>
+      </div>
+      <div class="pistas" id="pistas"></div>
+      <div id="estado3"></div>
+      <span class="marca cer">🧠 Si el controlador guarda una <b>pista entera</b> en su búfer, no hace falta entrelazar (los modernos lo hacen).</span>
+    </div>
+  </section>
+
+  <section id="s4" hidden>
+    <div class="tarjeta">
+      <div class="datos" style="grid-template-columns:1fr 1fr">
+        <label>Capacidad que dice la caja: <b><span id="gbT"></span> GB (× 10⁹ bytes)</b><input type="range" id="gb" min="10" max="4000" step="10" value="200"></label>
+        <label>Lo que se pierde con el formato: <b><span id="fmT"></span> %</b><input type="range" id="fm" min="0" max="30" step="1" value="15"></label>
+      </div>
+      <div class="barra"><button class="prim" id="ejG">Ejemplo del libro (200 → 170 → 158 GB)</button></div>
+      <div class="cuentas" id="cuentas4"></div>
+      <span class="marca ojo">⚠️ Solo en memorias y discos el software usa 1 GB = 2³⁰. En comunicaciones, 1 Gbps = 10⁹ bits/s.</span>
+    </div>
+  </section>
+
+  <div class="tarjeta">
+    <h2>Ideas clave</h2>
+    <ul class="ideas">
+      <li>🧠 <b>TmLW = búsqueda + media vuelta + transferencia + controlador.</b> Media vuelta = 30.000 / RPM ms.</li>
+      <li>⚠️ La transferencia de un sector es <b>despreciable</b>: domina la <b>búsqueda</b>. Por eso conviene leer bloques grandes y <b>planificar el brazo</b> (tema 8).</li>
+      <li>🧠 Desajuste de cilindros = búsqueda de pista a pista ÷ tiempo de un sector. Entrelazado = huecos para que el controlador copie su búfer.</li>
+      <li>⚠️ El formato se come ~20 % (preámbulo, ECC, huecos, repuestos) y el SO divide por 2³⁰: por eso «200 GB» aparecen como 158.</li>
+    </ul>
+  </div>
+</div>
+
+<script id="motor">
+// ---------- motor puro ----------
+// tiempos en ms; MB = 10^6 bytes
+function tmlw(rpm, busMs, mbs, bytes, ctlMs){
+  const vuelta = 60000 / rpm, rot = vuelta / 2, tra = bytes / (mbs * 1e6) * 1000;
+  return {vuelta, bus:busMs, rot, tra, ctl:ctlMs, total: busMs + rot + tra + ctlMs};
+}
+function desajuste(rpm, sectores, busUs){
+  const vueltaMs = 60000 / rpm, sectorUs = vueltaMs * 1000 / sectores;
+  return {vueltaMs, sectorUs, skew: Math.ceil(busUs / sectorUs - 1e-9)};
+}
+function velPista(rpm, sectores, bytes){
+  const vueltaS = 60 / rpm, bps = sectores * bytes / vueltaS;
+  return {bps, mibs: bps / 1048576};
+}
+// posiciones físicas de los sectores lógicos con entrelazado f (0 = sin, 1 = simple, 2 = doble)
+function entrelazar(n, f){
+  const slot = Array(n).fill(null), pos = Array(n); let p = 0;
+  for(let i = 0; i < n; i++){
+    while(slot[p] !== null) p = (p + 1) % n;
+    slot[p] = i; pos[i] = p; p = (p + f + 1) % n;
+  }
+  return {slot, pos};
+}
+// tiempo (en tiempos de sector) para leer los n sectores seguidos con un búfer de un sector
+function leerPista(n, f, copia){
+  const {pos} = entrelazar(n, f); let t = 0;
+  for(let i = 0; i < n; i++){
+    while(((t % n) + n) % n !== pos[i]) t++;
+    t += 1;                // lee el sector
+    if(i < n - 1) t += copia; // copia el búfer antes de poder leer el siguiente
+  }
+  return {sectores: t, vueltas: t / n};
+}
+function gigas(gbVenta, perdida){
+  const bytes = gbVenta * 1e9 * (1 - perdida / 100);
+  return {bytes, informado: bytes / 2 ** 30};
+}
+if(typeof module !== "undefined") module.exports = {tmlw, desajuste, velPista, entrelazar, leerPista, gigas};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const f2 = (x, d = 3) => Number(x.toFixed(d)).toLocaleString("es-AR", {maximumFractionDigits:d});
+function c1(){
+  const rpm = +$("rpm").value, bus = +$("bus").value, mbs = +$("mbs").value, tam = 2 ** +$("tam").value, ctl = +$("ctl").value;
+  $("rpmT").textContent = rpm; $("busT").textContent = f2(bus, 1); $("mbsT").textContent = mbs; $("tamT").textContent = tam; $("ctlT").textContent = f2(ctl, 1);
+  const r = tmlw(rpm, bus, mbs, tam, ctl);
+  $("tot").textContent = f2(r.total, 2) + " ms";
+  $("apil").innerHTML = [["bus","--c-bus"],["rot","--c-rot"],["tra","--c-tra"],["ctl","--c-ctl"]].map(([k, c]) => `<div style="width:${r[k] / r.total * 100}%; background:var(${c})" title="${k}: ${f2(r[k])} ms"></div>`).join("");
+  $("cuentas").textContent =
+`1) Una vuelta = 60.000 / ${rpm} = ${f2(r.vuelta)} ms
+2) Retardo rotacional medio = media vuelta = ${f2(r.rot)} ms
+3) Transferencia = ${tam} B / (${mbs} × 10⁶ B/s) = ${f2(r.tra, 4)} ms
+4) TmLW = ${f2(bus, 1)} + ${f2(r.rot)} + ${f2(r.tra, 4)} + ${f2(ctl, 1)} = ${f2(r.total, 2)} ms
+   Rendimiento efectivo: ${f2(tam / (r.total / 1000) / 1e6, 3)} MB/s (contra ${mbs} MB/s nominales)`;
+  const partes = {búsqueda:r.bus, "retardo rotacional":r.rot, transferencia:r.tra, controlador:r.ctl};
+  const [mk, mv] = Object.entries(partes).sort((a, b) => b[1] - a[1])[0];
+  const pt = r.tra / r.total * 100;
+  const cls = pt < 5 ? "mal" : pt < 40 ? "lim" : "ok";
+  $("estado").innerHTML = `<div class="estado ${cls}">Domina: <b>${mk}</b> (${f2(mv / r.total * 100, 1)} %). La transferencia útil es solo el ${f2(pt, 2)} % del tiempo${cls === "mal" ? ": el disco pasa casi todo el tiempo moviéndose y esperando." : cls === "lim" ? ": bloques más grandes aprovechan mejor cada acceso." : ": el bloque es grande y el acceso se aprovecha."}</div>`;
+}
+["rpm","bus","mbs","tam","ctl"].forEach(id => $(id).oninput = c1);
+const set = o => Object.entries(o).forEach(([k, v]) => $(k).value = v);
+$("ejP").onclick = () => { set({rpm:7200, bus:6.8, mbs:19, tam:9, ctl:2}); c1(); };
+$("ejV").onclick = () => { set({rpm:10000, bus:5, mbs:50, tam:12, ctl:0}); c1(); };
+function c2(){
+  const rpm = +$("r2").value, sp = +$("sp").value, b = +$("b2").value;
+  $("r2T").textContent = rpm; $("spT").textContent = sp; $("b2T").textContent = b;
+  const d = desajuste(rpm, sp, b), v = velPista(rpm, sp, 512);
+  $("cuentas2").textContent =
+`Desajuste de cilindros
+1) Una vuelta = 60.000 / ${rpm} = ${f2(d.vueltaMs)} ms
+2) Un sector pasa cada ${f2(d.vueltaMs)} ms / ${sp} = ${f2(d.sectorUs, 2)} µs
+3) Durante la búsqueda de ${b} µs pasan ${b} / ${f2(d.sectorUs, 2)} = ${f2(b / d.sectorUs, 2)} sectores
+   → desajuste necesario: ${d.skew} sectores
+
+Velocidad máxima (una pista por vuelta, sectores de 512 B)
+${sp} × 512 = ${(sp * 512).toLocaleString("es-AR")} B en ${f2(d.vueltaMs)} ms = ${Math.round(v.bps).toLocaleString("es-AR")} B/s ≈ ${f2(v.mibs, 1)} MB/s`;
+}
+["r2","sp","b2"].forEach(id => $(id).oninput = c2);
+$("ejS").onclick = () => { set({r2:10000, sp:300, b2:800}); c2(); };
+function c3(){
+  const cp = +$("cp").value; $("cpT").textContent = cp;
+  const nombres = ["(a) sin entrelazado", "(b) entrelazado simple", "(c) entrelazado doble"];
+  const res = [0, 1, 2].map(f => ({f, e: entrelazar(8, f), l: leerPista(8, f, cp)}));
+  const mejor = Math.min(...res.map(r => r.l.sectores));
+  $("pistas").innerHTML = res.map(({f, e, l}) => {
+    const pts = e.slot.map((s, k) => { const a = -Math.PI / 2 + k * 2 * Math.PI / 8; return `<circle cx="${80 + 58 * Math.cos(a)}" cy="${80 + 58 * Math.sin(a)}" r="15" fill="var(--panel)" stroke="var(--acento)" stroke-width="2"/><text x="${80 + 58 * Math.cos(a)}" y="${85 + 58 * Math.sin(a)}" text-anchor="middle" font-weight="700" font-size="14" fill="var(--texto)">${s}</text>`; }).join("");
+    return `<div class="pista ${l.sectores === mejor ? "on" : ""}"><b>${nombres[f]}</b><svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="58" fill="none" stroke="var(--borde)" stroke-width="10"/>${pts}<text x="80" y="85" text-anchor="middle" font-size="11" fill="var(--suave)">gira →</text></svg><div>orden: ${e.slot.join(" ")}</div><div><b>${f2(l.vueltas, 2)} vueltas</b> para leer 0–7</div></div>`;
+  }).join("");
+  const r0 = res[0].l.vueltas, rb = res.find(r => r.l.sectores === mejor);
+  $("estado3").innerHTML = `<div class="estado ${cp === 0 ? "ok" : "lim"}">${cp === 0 ? "Copia instantánea: sin entrelazado ya se lee la pista en una vuelta." : `Sin entrelazar, cada sector siguiente ya pasó: ${f2(r0, 2)} vueltas. Lo mejor acá: ${["sin entrelazado", "entrelazado simple", "entrelazado doble"][rb.f]} (${f2(rb.l.vueltas, 2)} vueltas).`}</div>`;
+}
+$("cp").oninput = c3;
+function c4(){
+  const gb = +$("gb").value, fm = +$("fm").value; $("gbT").textContent = gb; $("fmT").textContent = fm;
+  const g = gigas(gb, fm);
+  $("cuentas4").textContent =
+`1) Sin formato: ${gb} × 10⁹ = ${(gb * 1e9).toLocaleString("es-AR")} bytes («${gb} GB» en la caja)
+2) Con formato (−${fm} %): ${Math.round(g.bytes).toLocaleString("es-AR")} bytes
+3) El SO divide por 2³⁰ = 1.073.741.824 → informa ${f2(g.informado, 1)} GB`;
+}
+$("gb").oninput = $("fm").oninput = c4;
+$("ejG").onclick = () => { set({gb:200, fm:15}); c4(); };
+const T = ["1","2","3","4"];
+T.forEach(k => $("t" + k).onclick = () => T.forEach(j => { $("s" + j).hidden = j !== k; $("t" + j).classList.toggle("on", j === k); }));
+c1(); $("ejS").click(); c3(); c4();
+</script>
+</body>
+</html>

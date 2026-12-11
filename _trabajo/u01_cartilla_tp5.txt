@@ -1,0 +1,1273 @@
+                                                            Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                                 Cartilla de Interrupciones
+
+U.T.N.
+
+Interrupción 10h: (I/O de Video)
+
+         AH                Propósito                                           Entradas                                                           Observaciones
+
+00h          Inicializa el modo de Video                    AH : 00h                                   Sin retorno.
+01h                                                         AL : Modo de Video                         Registros destruidos: AX, SP, BP, SI, DI.
+02h
+             Ajusta el tamaño del cursor inicializando las  AH : 01h                                   Sin retorno.
+03h          líneas de comienzo y final                     CH :Línea inicial del cursor <bits 4 a 0>  Registros destruidos: AX, SP, BP, SI, DI.
+                                                            CL : Línea final del cursor <bits 4 a 0>
+             Inicializar la posición del cursor (fila y                                                Sin retorno.
+             columna) para una página determinada           AH : 02h                                   Registros destruidos: AX, SP, BP, SI, DI.
+                                                            BH : Número de página                      Este servicio puede posicionar el cursor en una página activa o en una inactiva.
+             Obtener posición (fila y columna) y tamaño     DH : Fila
+             del cursor                                     DL : Columna                               Retorno:
+                                                            AH : 03h                                   CH : Línea inicial
+                                                            BH : Número de página                      CL : Línea final
+                                                                                                       DH : Fila
+04h          Lee la posición y el estado del lápiz óptico AH : 04h                                     DL : Columna
+                                                                                                       Registros destruidos: AX, SP, BP, SI, DI.
+05h          Establece la página activa                     AH : 05h                                   Retorno:
+                                                                                                       AH : Estado (0 = no iniciado, 1 = iniciado)
+                                                            AL : Número de página a mostrar            BX : Nro. de columna del píxel (0-639)
+                                                                                                       CH : Nro. de línea del píxel (0-199)
+                                                                                                       CX : Nro. de línea del píxel para los modos 0Fh-10h (0-nnn)
+                                                                                                       DH : Nro. de fila del carácter (0-24)
+                                                                                                       DL : Nro. de columna del carácter (0-39, 0-79)
+                                                                                                       Registros destruidos: AX, SP, BP, SI, DI.
+                                                                                                       Las coordenadas de los píxeles no son precisas, la coordenada "Y" es siempre múltiplo de 2, mientras que la coordenada
+                                                                                                       "X" es un múltiplo de 4 para el modo gráfico de 320x200 y un múltiplo de 8 para el modo gráfico de 640x200
+                                                                                                       Sin retorno
+                                                                                                       Registros destruidos: AX, SP, BP, SI, DI
+                                                                                                       El contenido de la página mostrada no es destruido cuando la página activa es cambiada por otra.
+                                                                        Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                                             Cartilla de Interrupciones
+
+U.T.N.
+
+     AH  Propósito                                         Entradas                                                                                  Observaciones
+
+06h      Desplaza una ventana            AH : 06h                                                  Sin retorno
+                                                                                                   Registros destruidos: AX, SP, BP, SI, DI
+07h      específica hacia arriba un      AL : Nro. de líneas a desplazar (si es 0, limpia toda la  Las líneas son insertadas al final a medida que las actuales son desplazadas hacia arriba. Las nuevas líneas son rellenadas con el
+                                                                                                   carácter blanco especificado en BH.
+08h      número especifico de líneas     ventana)                                                  Las líneas que desaparecen hacia arriba se eliminan.
+09h                                                                                                Este servicio solo afecta a la página activa
+0Ah                                      BH : Mostrar atributos para las líneas en blanco
+                                                                                                   Sin retorno
+                                         CH : Nro. de línea de la esquina superior izquierda       Registros destruidos: AX, SP, BP, SI, DI
+                                                                                                   Las líneas son insertadas al principio a medida que las actuales son desplazadas hacia abajo. Las nuevas líneas son rellenadas con el
+                                         CL : Nro. de columna de la esquina superior izquierda     carácter blanco especificado en BH.
+                                                                                                   Las líneas que desaparecen hacia abajo se eliminan.
+                                         DH : Nro. de línea de la esquina inferior derecha         Este servicio solo afecta a la página activa
+                                         DL : Nro. de columna de la esquina inferior derecha
+                                                                                                   Retorno:
+         Desplaza una ventana            AH : 07h                                                  AH : Atributo del carácter (en modo texto)
+                                                                                                   AL : Valor ASCII del carácter
+         específica hacia abajo un       AL : Nro. de líneas a desplazar (si es 0, limpia toda la  Registros destruidos: AX, SP, BP, SI, DI
+                                                                                                   En modo gráfico, la página activa no necesita ser especificada, en este modo, el servicio retorna 00h en AL si el patrón del carácter
+         número especifico de líneas     ventana)                                                  no es reconocido.
+                                                                                                   Sin retorno
+                                         BH : Mostrar atributos para las líneas en blanco          Registros destruidos: AX, SP, BP, SI, DI
+                                                                                                   Muestra al comienzo de la posición actual del cursor, pero el cursor no es desplazado.
+                                         CH : Nro. de línea de la esquina superior izquierda       En modo texto, aquellos caracteres que excedan el limite derecho de la pantalla serán visualizados en la línea siguiente, no siendo
+                                                                                                   así en modo gráfico.
+                                         CL : Nro. de columna de la esquina superior izquierda     Sin retorno
+                                         DH : Nro. de línea de la esquina inferior derecha         Registros destruidos: AX, SP, BP, SI, DI
+                                                                                                   Muestra al comienzo de la posición actual del cursor, pero el cursor no es desplazado.
+                                         DL : Nro. de columna de la esquina inferior derecha       En modo texto, aquellos caracteres que excedan el limite derecho de la pantalla serán visualizados en la línea siguiente, no siendo
+                                                                                                   así en modo gráfico.
+         Devuelve el valor ASCII y (en AH : 08h
+
+         modo texto) el atributo del BH : Número de la página a mostrar (sólo en modo texto)
+
+         carácter de la posición actual
+
+         del cursor en la página activa
+
+         Muestra en la posición actual AH : 09h
+
+         del cursor un carácter          AL : Valor ASCII del carácter
+
+         especifico con un atributo      BH : Página a mostrar (sólo en modo texto)
+
+         determinado la cantidad de BL : Atributo / Color
+
+         veces que se designe            CX : Cantidad de veces que el carácter será mostrado
+
+         Muestra un carácter específico AH : 0Ah
+
+         la cantidad de veces que se AL : Valor ASCII del carácter
+
+         determine                       BH : Página a mostrar (sólo en modo texto)
+
+                                         CX : Cantidad de veces que el carácter será mostrado
+                                                   Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                        Cartilla de Interrupciones
+
+U.T.N.
+
+     AH         Propósito                          Entradas                                                                                               Observaciones
+
+0Bh      Selecciona una paleta de        AH : 0Bh                                                     Sin retorno
+         colores de distintos modos
+0Ch      gráficos                        BH : ID de la paleta de colores (0 ó 1)                      Registros destruidos: AX, SP, BP, SI, DI
+0Dh
+                                         BL : Valor de color o paleta a ser utilizado con ID de color (0- Paleta 0 (BL = 0)
+
+                                         31)                                                          Valor del píxel Color
+
+                                                                                                           0                 Color de fondo actual
+
+                                                                                                           1                 Verde
+
+                                                                                                           2                 Rojo
+
+                                                                                                           3                 Marrón
+
+                                                                                                      Paleta 0 (BL = 1)      Color
+                                                                                                      Valor del píxel        Color de Fondo actual
+                                                                                                                             Cyan
+                                                                                                             0               Magenta
+                                                                                                             1               Blanco
+                                                                                                             2
+                                                                                                             3
+
+         Escribe un punto de un píxel    AH : 0Ch                                                     Sin retorno
+         con un color específico en una  AL : Color del píxel
+         coordenada específica           CX : Posición horizontal del píxel                           Registros destruidos: AX, SP, BP, SI, DI
+                                         DX : Posición vertical del píxel
+                                         BH : Nro. de página a mostrar (en modos gráficos con más de  Valores Admitidos:
+                                         una página)
+                                                                                                      Modo CX (Horizontal) DX (Vertical) AL (Color del Píxel)    BH (Nro. de Página)
+
+                                                                                                      04h          0 ­ 319           0-199          0-3               0-7
+                                                                                                                                                                      0-3
+                                                                                                      05h          0 ­ 319           0-199          0-3               0-1
+                                                                                                                                                                      0-1
+                                                                                                      06h          0 ­ 639           0-199          0-1
+
+                                                                                                      0Dh       0 ­ 319              0-199          0-15
+
+                                                                                                      0Eh          0 ­ 639           0-199          0-15
+
+                                                                                                      0Fh          0 ­ 639           0-349          0-1
+
+                                                                                                      10h          0 ­ 639           0-349          0-15
+
+         Devuelve el color del píxel     AH : 0Dh                                                     Retorno:
+         para una coordenada             CX : Posición horizontal del píxel
+         determinada de pantalla         DX : Posición vertical del píxel                             AL : Color del píxel
+                                         BH : Nro. de página a mostrar (en modos gráficos con más de
+                                         una página)                                                  Registros destruidos: AX, SP, BP, SI, DI
+
+                                                                                                      Valores Admitidos: Ídem a la tabla de la función anterior
+                                                                   Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                                        Cartilla de Interrupciones
+
+U.T.N.
+
+     AH          Propósito                          Entradas                                                                                            Observaciones
+
+0Eh      Escribe un carácter en la        AH : 0Eh                                                    Sin retorno
+0Fh                                                                                                   En modo texto, el carácter es visualizado con los mismos atributos que el carácter previo. En modo gráfico, es necesario especificar
+10h      posición actual del cursor y AL : Carácter a ser escrito                                     el foreground color (en BL) cada vez que se utilice este servicio
+
+11h      avanza el cursor                 BL : Foreground Color (sólo en modos gráficos)              Retorna:
+12h                                                                                                   AL : Modo de video
+                                          BH : Número de página a mostrar (sólo en modo texto)        AH : Nro. de columnas por línea
+                                                                                                      BH : Número de página activa
+         Devuelve el modo de video, el AH : 0Fh                                                       Registros destruidos: AX, SP, BP, SI, DI
+                                                                                                      Registros destruidos: AX, SP, BP, SI, DI
+         nro. de caracteres por línea
+                                                                                                      Retorno:
+         para dicho modo y la página                                                                  (Solamente en el subservicio 30h ­ Retorno de Información de Fuente)
+
+         actual                                                                                              ES:BP Puntero a la tabla especificada en BH
+                                                                                                             CX Scan lines por carácter
+         Establece la paleta y el         AH : 10h                                                           DL líneas
+         registro de borde en sistemas    AL : Subservicio
+         PCjr y EGA                                                                                   (Solamente en el subservicio 10h)
+                                                0 ­ Establece el registro de paleta                   BH retorna el modo actual
+         Generador de caracteres                    BL Registro de paleta
+         Cambia la fuente predefinida               BH Valor a establecer                                    00h Modo Color (rango de dirección 3Dxh)
+         en EGA a las fuentes                                                                                01h Modo Monocromo (rango de dirección 3Bxh)
+         predefinidas o definidas por el        1 ­ Establece el registro de color de borde           BL memoria EGA
+         usuario tanto en modo texto                 BH Valor a establecer                                   00h 64k
+         como gráfico                                                                                        01h 128k
+         Devuelve la información en             2 ­ Establece los registros de paleta y de borde             02h 192k
+         modo EGA y permite la                        ES:DX Puntero a la lista de colores                    03h 256k
+         selección de una rutina EGA                                                                  CH Bits adaptadores
+         de pantalla alternativa                3 ­ Intensidad / BIT de parpadeo                      CL Establece intercambio
+                                                      BL 0 - Activar intensidad
+                                                      BL 1 - Activar parpadeo
+
+                                          AH : 11h
+                                          AL Subservicio (ver lista de subservicios)
+
+                                          AH : 12h
+                                          BL : Subservicio
+
+                                                10h - Retorna información EGA
+                                                20h - Selecciona una rutina de impresión de pantalla
+                                          EGA alternativa
+                                          Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                               Cartilla de Interrupciones
+
+U.T.N.
+
+     AH         Propósito                                       Entradas                                                                                     Observaciones
+
+13h      Escribe una cadena de            AH : 13h                                                         Sin retorno.
+14h      caracteres con atributo          AL : Subservicio (0-3)                                           Registros destruidos: AX, SP, BP, SI, DI
+         específico en cualquier página   BH : Nro. de página                                              Posee los cuatro servicios siguientes:
+15h                                       BL : Atributo (subservicios 0 y 1)                               AL = 00h : Asigna a todos los caracteres en atributo puesto en BL, no actualiza el cursor
+         Manejador LCD                    CX : Longitud de la cadena                                       AL = 01h : Asigna a todos los caracteres el atributo puesto en BL, actualiza el cursor
+         Permite el uso de fuentes        DH : línea donde la cadena será escrita                          AL = 02h : Usa los atributos de la cadena, no actualiza el cursor
+         definidas por el usuario y       DL : Columna donde la cadena será escrita                        AL = 03h : Usa los atributos de la cadena, actualiza el cursor
+         mapear los atributos de alta     ES:BP : Puntero a la cadena a ser escrita
+         intensidad para los diferentes   AH : 14h                                                         Sin Retorno
+         atributos de una pantalla LCD    AL : Subservicio
+
+                                           00h - Carga la fuente especificada por el usuario
+                                             ES:DI Puntero a la primer fuente de la tabla de fuentes
+                                             CX Nro. de caracteres a almacenar (1-256)
+                                             DX Offset de caract. en el buffer de fuentes de la RAM
+                                             BL Bloque de fuentes a cargar
+                                                    0 - Fuente principal (bloque 0)
+                                                    1 - Fuente alternativa (bloque 1)
+                                             BH Bytes por carácter (1-255)
+
+                                           01h - Carga el bloque de fuentes del sistema de la ROM
+                                             BL Bloque de fuentes a cargar
+                                                    0 - Fuente principal (bloque 0)
+                                                    1 - Fuente alternativa (bloque 1)
+
+         Devuelve las características      02h - Mapeo del atributo de alta intensidad LCD                 Retorna:
+         físicas del tipo de adaptador y     BL Esquema de mapeo                                           AX : Tipo de adaptador de video alternativo
+         la tabla descriptiva de las         0 - Ignorar atributo de alta intensidad
+         características de video            1 - Mapear alta intensidad al video reverso                         00h - Sin adaptador alternativo
+         actuales                            2 - Mapear alta intensidad al subrayado                             5140h - LCD
+                                             3 - Mapear alta intensidad al seleccionar fuente alternativa        5153h - Pantalla tipo CGA
+                                                                                                                 5151h - Pantalla tipo monocromo
+                                          AH : 15h                                                         ES:DI : Puntero a la tabla de adaptadores de video actuales
+                                        Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                             Cartilla de Interrupciones
+
+U.T.N.                 Modos de Video                                           Tabla de Valores Válidos de Páginas (AL) para el servicio 05h de la Int 10h
+
+      Modo     Tipo    Resolución   Adaptador        Colores      Dirección de  Modo de Video        Páginas Válidas
+                                                                     Buffer            00h                   0-7
+       00h    Texto      40 x 25   Todos excepto      16 gray        B8000             01h                   0-7
+                                        MDA                                            02h                   0-3
+       01h    Texto      40 x 25        Idem      16 fore/8 back     B8000             03h                   0-3
+       02h    Texto      80 x 25        Idem          16 gray        B8000             04h                    0
+       03h    Texto      80 x 25        Idem                         B8000             05h                    0
+       04h   Gráfico    320 x 200       Idem      16 fore/8 back     B8000             06h                    0
+       05h   Gráfico    320 x 200       Idem             4           B8000             07h                    0
+       06h   Gráfico    640 x 200       Idem                         B8000             08h                    0
+       07h    Texto      80 x 25        Idem          4 gray         B0000             09h                    0
+       08h   Gráfico    160 x 200       PCjr             2           B0000            0AH                     0
+       09h   Gráfico    320 x 200       PCjr                         B0000            0DH                    0-7
+       0Ah   Gráfico    640 x 200       PCjr            b/w          B0000            0EH                    0-3
+       0BH  Reservada                                    16                            0FH                   0-1
+       0CH  Reservada                                    16                            10H                   0-1
+       0DH   Gráfico                                     4
+       0EH   Gráfico
+       0FH   Gráfico   320 x 200   EGA            16              A0000
+       10H   Gráfico   640 x 200   EGA
+                       640 x 350   EGA            16              A0000
+                       640 x 350   EGA
+                                                  b/w             A0000
+
+                                                  16              A0000
+                                                   Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                        Cartilla de Interrupciones
+
+U.T.N.
+
+Interrupción 16h: (I/O por Teclado)
+
+     AH         Propósito                          Entradas                                                                                             Observaciones
+
+00h      Lee el teclado.                 AH : 00h                                                     Retorna:
+01h      Retorna el siguiente carácter   AH : 01h                                                     AL : El código ASCII del carácter
+02h      en buffer de teclado, si no                                                                  AH : Código de barrido
+         existe ningún carácter                                                                       El Código de barrido, son los nros. que representan la ubicación de la tecla en el teclado. Si se trata de un carácter especial, entonces
+03h      disponible, este servicio                                                                    AL puede ser 0 y el valor en AH puede ser el Código de barrido extendido para la tecla.
+         esperará hasta que reciba uno.
+         Estado del teclado.                                                                          Retorna:
+         Verifica se existe un carácter
+         disponible en el buffer de                                                                   ZF : 0 si existe un carácter disponible
+         teclado.
+                                                                                                      1 si ningún carácter se encuentra disponible
+
+                                                                                                      AL : El Código ASCII del carácter (si existe uno disponible)
+
+                                                                                                      AH : El Código de barrido del carácter (si existe uno disponible)
+
+         Retorna el estado Shift actual AH : 02h                                                      Retorna:
+         del teclado.
+                                                                                                      AL : El estado Shift
+
+                                                                                                      Estado SHIFT (AL)
+
+                                                                                                      76543210                                 Tecla Activa
+
+                                                                                                      1 . . . . . . . INSERT
+
+                                                                                                      . 1 . . . . . . MAYÚSCULAS
+
+                                                                                                      . . 1 . . . . . BLOQUEO NUMÉRICO
+
+                                                                                                      . . . 1 . . . . BLOQUEO DE DESPLAZAMIENTO
+
+                                                                                                      . . . .1              . . Tecla ALT presionada
+
+                                                                                                      . . . . . 1 . . Tecla CTRL presionada
+
+                                                                                                      . . . . . . 1 . Tecla SHIFT IZQ. presionada
+
+                                                                                                      . . . . . . . 1 Tecla SHIFT DER. presionada
+
+         Configurar la velocidad y el    AH : 03h                                                     Sin retorno:
+         retardo del teclado             AL : Subservicio                                             Los subservicios 0 al 4 sólo están disponibles para PCjr. El 5 sólo está disponible para AT fabricadas a partir del 11/11/85 y
+                                                                                                      posteriores.
+                                               0 - Retorna el estado por defecto del teclado
+                                               1 - Incrementa el retardo inicial
+                                               2 - Disminuye la lentitud en 1/2
+                                               3 - Ejecuta los subservicios 1 y 2
+                                               4 - Desactiva repetición de caracteres
+                                               5 - Configura la velocidad de repetición y el retardo
+
+                                                     BL : velocidad de repetición
+                                                     BH : Valor de retardo
+                                                      Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                           Cartilla de Interrupciones
+
+U.T.N.
+
+04h       Ajusta el click del teclado     AH : 04h                                Sin retorno.
+
+                                          AL : 0 - Desactiva el clic del teclado  Retorna:
+                                                                                  AL : 00h - Operación completada
+                                             0 - Activa el clic del teclado
+                                                                                        01h - Buffer lleno
+05h       Escribe en teclado              AH : 05h                                Este servicio se utiliza para simular un carácter ingresado por teclado
+                                                                                  Retorna:
+          Coloca una combinación de CH : Código de barrido                        AL : Código ASCII del carácter
+                                                                                  AH : Código de barrido
+          Código de Carácter / Barrido CL : Código ASCII del caracter
+                                                                                  Retorna:
+          en el buffer de teclado                                                 ZF : 0 si existe un carácter disponible
+
+10h       Lectura del teclado extendido. AH : 10h                                       1 si ningún carácter se encuentra disponible
+                                                                                  AX : Si encuentra un carácter disponible, inicializa este registro como en el servicio 10h
+          Posee la misma funcionalidad                                            Este servicio puede utilizarse para limpiar el buffer de teclado.
+                                                                                  Retorna:
+          que servicio 00h aplicada a                                             AL : El estado Shift
+                                                                                  AH : Estado Shift extendido
+          teclados extendidos
+
+11h       Estado del teclado extendido AH : 11h
+
+          Posee la misma funcionalidad
+
+          que el servicio 01h aplicada a
+
+          teclados extendidos
+
+12h       Retorna el estado Shift actual AH : 12h
+
+          del teclado.
+
+          Posee la misma funcionalidad
+
+          que el servicio 02h aplicada a
+
+          teclados extendidos
+
+Estado SHIFT (AL)                                                                 Estado SHIFT extendido (AH)
+
+76543210                                     Detalle                              76543210                         Detalle
+
+1 . . . . . . . INSERT Activo                                                     1 . . . . . . . Tecla SYS REQ presionada
+
+. 1 . . . . . . MAYÚSCULAS Activas                                                . 1 . . . . . . Tecla MAYÚSCULAS presionada
+
+. . 1 . . . . . BLOQUEO NUMÉRICO Activo                                           . . 1 . . . . . Tecla BLOQUEO NUMÉRICO presionada
+
+. . . 1 . . . . BLOQUEO DE DESPLAZAMIENTO activo                                  . . . 1 . . . . Tecla BLOQUEO DE DESPLAZAMIENTO presionada
+
+. . . .1           . . Tecla ALT presionada                                       . . . .1  . . Tecla ALT DERECHA presionada
+
+. . . . . 1 . . Tecla CTRL presionada                                             . . . . . 1 . . Tecla CTRL DERECHA presionada
+
+. . . . . . 1 . Tecla SHIFT IZQUIERDA presionada                                  . . . . . . 1 . Tecla ALT IZQUIERDA presionada
+
+. . . . . . . 1 Tecla SHIFT DERECHA presionada                                    . . . . . . . 1 Tecla CTRL DERECHA presionada
+                                                     Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                          Cartilla de Interrupciones
+
+U.T.N.
+
+Interrupción 17h: (I/O de la Impresora)
+
+     AH   Propósito                                  Entradas                                                                                        Observaciones
+
+00h       Envía un Byte a la impresora AH : 00h                                                    Retorna:
+                                                                                                   AH : Estado de la impresora (ver servicio 02h)
+01h       Envía un carácter al puerto AL : Carácter a imprimir                                     Para las AT en adelante, cuando la impresora está ocupada es invocada la Int 15h, servicio 90h (dispositivo ocupado). Esto notifica
+02h                                                                                                al Sistema Operativo, el cual inicia un bucle que finaliza por Time-Out
+          paralelo especificado y retorna DX : Nro. de Puerto Paralelo (0 ­ LPT1, 1 ­ LPT2, etc.)
+                                                                                                   Retorna:
+          el estado actual de la                                                                   AH : Estado de la impresora (ver servicio 02h)
+                                                                                                   Este servicio envía el valor hexadecimal08h y 0Ch al Control del Puerto de Impresora, inicializando la misma.
+          impresora                                                                                Retorna:
+                                                                                                   AH : Estado de la impresora
+          Inicializa la impresora.      AH : 01h
+
+                                        DX : Nro. de Puerto Paralelo (0 ­ LPT1, 1 ­ LPT2, etc.)
+
+          Retorna el estado de la       AH : 02h
+          Impresora                     DX : Nro. de Puerto Paralelo (0 ­ LPT1, 1 ­ LPT2, etc.)
+          Retorna la información del
+          estado de un Puerto Paralelo
+          Específico.
+
+Estado de la Impresora (AH)
+
+7654321 0                               Descripción
+
+X . . . . . . . IMPRESORA NO OCUPADA (0 = OCUPADA)
+
+. X . . . . . . ACK DE LA IMPRESORA
+
+. . X . . . . . IMPRESORA SIN PAPEL
+
+. . . X . . . . IMPRESORA SELECCIONADA
+
+. . . .X  . . ERROR I / O
+
+. . . . . 0 0 . NO UTILIZADO
+
+......    X. ERROR DE TIME-OUT
+                                                            Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                                 Cartilla de Interrupciones
+
+U.T.N.
+
+Interrupción 21h: (Llamadas a Funciones de DOS)
+
+     AH              Propósito                                    Entradas                                                                      Observaciones
+
+00h      Finaliza la ejecución de un programa.    AH : 00h                                    Sin retorno.
+01h                                               CS : Dirección del Segmento del PSP
+02h                                                                                           DOS finaliza el programa, limpia los archivos de buffer, restaura el terminador Ctrl.-Break y la dirección de salida de error
+03h
+04h                                                                                           crítico desde el PSP.
+05h
+06h                                                                                           Básicamente cumple la misma función que la Int 20h, también puede ser reemplazada por la función 4CH.
+
+07h      Permite leer un carácter del Teclado con AH : 01h                                    Retorna:
+08h      repetición en pantalla.
+                                                                                              AL : Caracter leído.
+
+                                                                                              En caso de que sea un carácter extendido, el registro AL contendrá el valor de 0 y será necesario llamar nuevamente a la
+
+                                                                                              función para obtener el código de este carácter.
+
+         Mostrar un carácter en pantalla.         AH : 02h                                    Sin retorno.
+                                                  DL : Valor ASCII del carácter a mostrar.
+                                                                                              Esta función muestra el carácter cuyo código ASCII corresponde al valor almacenado en DL, no se modifica ningún registro
+
+                                                                                              al utilizar este comando.
+
+                                                                                              Es recomendado el uso de la función 40h de la misma interrupción en lugar de esta función.
+
+         Entrada Auxiliar de un caracter.         AH : 03h                                    Retorna:
+         Espera un carácter proveniente de un
+         dispositivo Auxiliar estándar.           AH : 04h                                    AL: El carácter leído.
+                                                  DL : Valor ASCII del carácter a transmitir
+         Salida Auxiliar de un carácter.          AH: 05h                                     Esta función lee un carácter proveniente de una dispositivo auxiliar estándar (normalmente el puerto serial)
+         Envía un carácter a un dispositivo       DL : Valor ASCII del carácter a imprimir
+         Auxiliar estándar.                                                                   Es reemplazado por la interrupción 14h del BIOS.
+         Salida a la impresora
+                                                                                              Esta función envía un carácter cuyo código ASCII corresponde al valor almacenado en DL al dispositivo auxiliar estándar
+
+                                                                                              (normalmente el puerto serial). Si el dispositivo está ocupado, espera a que sea leído.
+
+                                                                                              Es reemplazado por la interrupción 14h del BIOS.
+
+                                                                                              Sin retorno
+
+                                                                                              Si el dispositivo está ocupado, espera a que sea leído.
+
+                                                                                              Debido a que esta función no verifica el estado de la impresora, es recomendable abrir primero el dispositivo LPT1 como un
+
+                                                                                              archivo.
+
+         Entrada y salida de Teclado y pantalla   AH : 06h                                    Retorno:
+         directos.                                Entrada
+                                                  AH : 06h     Salida                         Entrada                                                           Salida
+                                                  DL : FFh  AH : 06h
+                                                            DL : Caracter                     AL : Carácter
+
+                                                                                              ZF : 0 Si existe un caracter disponible                  Sin retorno
+
+                                                                                              1 Si no existe un caracter disponible
+
+                                                                                              En caso de que un carácter extendido sea ingresado, el registro AL contendrá el valor de 0 y será necesario llamar
+
+                                                                                              nuevamente a la función para obtener el código de este carácter.
+
+         Entrada de Teclado directo sin           AH : 07h                                    Retorno:
+         repetición en pantalla.                  AH : 08h
+         Entrada desde el teclado sin repetición                                              AL : Código ASCII del carácter leído, en el caso de un carácter especial, se comporta del mismo modo que la func. Anterior
+         en pantalla.
+                                                                                              Idem a la función anterior. La única diferencia radica en que esta función verifica que se haya presionado Ctrl.-Break, en este
+
+                                                                                              caso se efectúa un llamado al la Int 23h
+                                                            Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                                 Cartilla de Interrupciones
+
+U.T.N.  Imprime una cadena de caracteres en AH : 09h                                    Sin retorno.
+
+09h     pantalla.                         DS:DX : Puntero a la cadena de caracteres.    Esta función imprime los caracteres, uno a uno, desde la dirección indicada en el registro DS:DX hasta encontrar un carácter
+0Ah
+                                                                                        $, que es interpretado como el final de la cadena.
+0Bh
+0Ch     Lee caracteres del teclado y los  AH : 0Ah                                      Los caracteres son leídos y almacenados en un espacio predefinido de memoria. La estructura de este espacio le indica que en
+0Dh
+0Eh     almacena en buffer.               DS:DX = Puntero al buffer.                    el primer byte del mismo se indican cuantos caracteres serán leídos. En el segundo byte se almacena el número de caracteres
+0Fh
+10h                                       El primer byte del buffer especifica la máxima que ya se leyeron, y del tercer byte en adelante se escriben los caracteres leídos.
+11h
+12h                                       longitud del mismo. El segundo byte indica el Cuando se han almacenado todos los caracteres indicados menos uno la bocina suena y cualquier caracter adicional es
+
+                                          número de caracteres leídos                   ignorado. Para terminar la captura de la cadena es necesario presionar [ENTER].
+
+        Verificar estado del dispositivo estándar AH : 0Bh                              Retorno:
+
+        de entrada.                                                                     AL :
+
+                                                                                              FFh = Un carácter se encuentra disponible
+
+                                                                                              00h = Ningún carácter se encuentra disponible
+
+        Limpiar el búfer de entrada e invoca a AH : 0Ch                                 Retorna:
+
+        una función.                      AL : Función a ser invocada (únicamente       AL : Carácter de entrada (excepto que la función invocada sea 0Ah)
+
+                                          01h,06h,07h,08h ó 0Ah)
+
+        Restablecer unidad de disco       AH : 0Dh                                      Sin retorno.
+
+                                                                                        El propósito es limpiar todos los archivos de buffer pero no cierra los archivos. Para asegurarse que la totalidad de un archivo
+
+                                                                                        modificado es almacenado utilice una de las dos funciones de Cierre de Archivos (10h ó 3Eh).
+
+                                                                                        Se pierden los archivos que no han sido cerrados.
+
+        Selecciona unidad de disco por omisión AH : 0Eh                                 Retorna:
+
+        y retorna el número de disco lógico del DL : Número de disco (0=A, 1=B, etc.)   AL : Número de disco lógico del sistema.
+
+        sistema.                                                                        El disco flexible (en un sistema con un solo de estos dispositivos instalados), es contado como dos unidades lógicas A y B
+
+        Abre un archivo existente usando FCB AH : 0Fh                                   Retorna:
+
+        (File Control Block).             DS:DX = Puntero a un FCB cerrado              AL : 00h si el archivo fue abierto sin problemas
+
+                                                                                              FFh si el archivo no se encuentra
+
+        Cierra un archivo usando FCB.     AH : 10h                                      Retorna:
+
+                                          DS:DX = Puntero a un FCB abierto              AL : 00h si el archivo fue cerrado
+
+                                                                                              FFh si el archivo no se encuentra
+
+                                                                                        Cierra y actualiza el archivo.
+
+        Busca la primer entrada que coincida en AH : 11h                                Retorna:
+
+        un disco usando FCB.              DS:DX = Puntero a un FCB cerrado              AL : 00h si el archivo fue encontrado
+
+                                                                                              FFh en caso contrario
+
+                                                                                        La búsqueda se realiza en el directorio actual
+
+        Busca la siguiente entrada que coincida AH : 12h                                Retorna:
+
+        en un disco usando FCB.           DS:DX = Puntero al FCB cerrado especificado en AL : 00h si otra entrada fue hallada
+
+                                          una llamada previa a las funciones 11h ó 12h        FFh en caso contrario
+
+                                                                                        Después de haber encontrado el nombre del archivo, esta función continuará la búsqueda para la siguiente ocurrencia.
+                                                         Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                              Cartilla de Interrupciones
+
+U.T.N.
+
+13h     Borra un archivo usando FCB.        AH : 13h                                  Retorna:
+
+                                            DS:DX = Puntero a un FCB cerrado          AL : 00h si el archivo fue borrado
+
+                                                                                          FFh si el archivo no se encuentra
+
+                                                                                      Borra todas las entradas que señala el puntero DS:DX.
+
+                                                                                      Al trabajar en una red requiere derechos de creación.
+
+14h     Lee un registro secuencial usando FCB. AH : 14h                               Retorna:
+
+                                            DS:DX = Puntero a un FCB abierto.         AL
+
+                                                                                          00h si la lectura pudo ser realizada
+
+                                                                                          01h si la marca EOF fue encontrada y ningún dato fue leído
+
+                                                                                          02h si el DTA (Disk Transfer Address) es demasiado pequeño
+
+                                                                                          03h si la marca EOF fue encontrada y se produjo una lectura parcial del registro
+
+                                                                                      Lee el siguiente registro secuencial de un archivo e incrementa el bloque del FCB y el campo del registro
+
+                                                                                      Al trabajar en una red requiere derechos de lectura
+
+15h     Escribe un registro secuencial usando AH : 15h                                Retorna:
+
+        FCB.                                DS:DX = Puntero a un FCB abierto.         AL
+
+                                                                                          00h si la escritura pudo ser realizada
+
+                                                                                          01h si el disco está lleno
+
+                                                                                          02h si el DTA (Disk Transfer Address) es demasiado pequeño
+
+                                                                                      Al trabajar en una red requiere derechos de escritura. Si el archivo tiene atributo de sólo lectura la escritura no se realiza
+
+16h     Crea un archivo usando FCB.         AH : 16h                                  Retorna:
+
+                                            DS:DX = Puntero a un FCB cerrado          AL
+
+                                                                                          00h si el archivo fue creado
+
+                                                                                          FFh Si el archivo no fue creado
+
+                                                                                      Crea y abre un nuevo archivo, o abre un archivo existente y trunca su longitud a 0.
+
+                                                                                      Al trabajar en una red requiere derechos de creación
+
+17h     Renombra un archivo usando FCB.     AH : 17h                                  Retorna:
+
+                                            DS:DX = Puntero a un FCB que ha sido      AL
+
+                                            modificado y que contiene dos nombres de      00h si la operación tuvo éxito
+
+                                            archivos.                                     FFh si la operación no tuvo éxito
+
+                                                                                      Modifica todas las ocurrencias encontradas del primer nombre de archivo en el directorio actual por el segundo nombre (en
+
+                                                                                      DS:DX + 11). Al trabajar en una red requiere derechos de creación
+
+18h     Reservada
+
+19h     Retorna la unidad de disco actual.  AH : 19h                                  Retorna:
+
+                                                                                      AL : Número por defecto de la unidad (A=0, B=1, etc.)
+
+                                                                                      El número de unidad retornado por esta función es uno menos que el usado por muchas funciones, las cuales utilizan el 0
+
+                                                                                      para la unidad de discos por defecto y comienzan con A=1.
+                                                           Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                                Cartilla de Interrupciones
+
+U.T.N.  Coloca la DTA (Disk Transfer Address) AH : 1Ah                                   Sin retorno.
+                                                                                         Coloca la dirección de transferencia de disco en DS:DX
+1Ah     del disco                             DS:DX : Dirección del DTA                  Esta función es usada con las operaciones FCB de lectura y escritura.
+1Bh                                                                                      Retorna:
+        Retorna información de la FAT del     AH : 1Bh                                   AL : Número de sectores por cluster
+1Ch     disco actual                                                                     CX: Tamaño de Sector en bytes
+                                                                                         DX : Número total de cluster de disco
+1Dh     Retorna información de la FAT para    AH : 1Ch                                   DX:BX : Puntero al byte descriptor del medio (FAT ID byte)
+1Eh     una unidad de disco dada              DL : Número de disco (0=por defecto, 1=A,  Retorna:
+1Fh                                           2=B, etc.)                                 AL : Número de sectores por cluster
+20h                                                                                      CX: Tamaño de sector en bytes
+21h     Reservada                             AH : 21h                                   DX : Número total de clusters de disco
+        Reservada                             DS:DX : Puntero a un FCB abierto           DX:BX : Puntero al byte descriptor del medio (FAT ID byte)
+22h     Reservada
+        Reservada                                                                        Retorna:
+23h     Lectura aleatoria, usando FCB                                                    AL
+
+24h     Escritura aleatoria, usando FCB       AH : 22h                                       00h si la lectura pudo ser realizada
+                                              DS:DX : Puntero a un FCB abierto               01h si la marca EOF fue encontrada y ningún dato fue leído
+                                                                                             02h si el DTA (Disk Transfer Address) es demasiado pequeño
+        Retorna el tamaño el archivo, usando  AH : 23h                                       03h si la marca EOF fue encontrada y se produjo una lectura parcial del registro
+        FCB                                   DS:DX : Puntero a un FCB cerrado           Lee la grabación direccionada por el bloque actual y registra los campos en el área de memoria, correspondiente al DTA
+                                                                                         Al trabajar en una red requiere derechos de lectura
+        Establece el campo de registro relativo, AH : 24h                                Retorna:
+                                                                                         AL
+        usando FCB                            DS:DX : Puntero a un FCB abierto               00h si la escritura pudo ser realizada
+                                                                                             01h si el disco está lleno
+                                                                                             02h si el DTA (Disk Transfer Address) es demasiado pequeño
+                                                                                         Escribe el registro especificado en el FCB. El dato a ser escrito es tomado del DTA actual.
+                                                                                         Al trabajar en una red requiere derechos de escritura
+                                                                                         Retorna:
+                                                                                         AL :
+                                                                                              00h Si un archivo coincidente fue encontrado
+                                                                                              FFh En caso contrario
+                                                                                         Busca en el directorio una entrada coincidente, según DS:DX, y retorna el tamaño de un archivo como un número de
+                                                                                         registros (redondeados) en el offset 21h del FCB.
+                                                                                         Sin retorno
+                                                                                         Coloca el campo de registro relativo en la misma dirección que el bloque actual y los campos del registro
+                                               Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                    Cartilla de Interrupciones
+
+U.T.N.  Coloca el vector de interrupción       AH : 25h                                      Sin retorno
+                                               AL : Número de interrupción
+25h     Crea un nuevo Segmento de Programa     DS:DX : Dirección del vector de interrupción  Sin retorno
+26h                                            AH : 26h                                      Crea un nuevo PSP (Prefijo de Segmento de Programa).
+27h     Lectura de bloque aleatorio, usando    DX : Dirección de Segmento del nuevo PSP      Esta función nunca debe utilizarse
+        FCB                                    CS:0 : PSP para copiar la información         Retorna:
+28h                                            AH : 27h                                      AL
+                                               CX : Número de registros a ser leídos
+29h                                            DS:DX : Puntero a un FCB abierto                  00h si la lectura pudo ser realizada
+2Ah                                                                                              01h si la marca EOF fue encontrada y el último registro fue leído completamente
+2Bh     Escritura de bloque aleatorio, usando  AH : 28h                                          02h si el DTA (Disk Transfer Address) es demasiado pequeño
+        FCB                                    CX : Número de registros a escribir               03h si la marca EOF fue encontrada y se produjo una lectura parcial del último registro
+                                               DS:DX : Puntero a un FCB abierto              CX : Número de registros leídos
+                                                                                             Lee la cantidad de registros en CX, desde DS:DX, en DTA
+        Analiza el nombre del archivo          AH : 29h                                      Al trabajar en una red requiere derechos de lectura
+        Obtiene la fecha del sistema           AL : Bandera de análisis                      Retorna:
+                                               DS:SI : Puntero a la cadena a ser analizada   AL
+                                               ES:DI : Puntero al FCB                            00h si la escritura pudo ser realizada
+                                                                                                 01h si el disco está lleno
+                                               AH : 2Ah                                          02h si el DTA (Disk Transfer Address) es demasiado pequeño
+                                                                                             CX : Número de registros escritos
+        Establece la fecha del sistema         AH : 2Bh                                      Escribe uno o más registros desde el DTA actual a un archivo
+                                               CX : Año (1980 - 2099)                        Al trabajar en una red requiere derechos de escritura
+                                               DH : Mes (1 - 12)                             Retorna:
+                                               DL : Día (1 - 31)                             AL :
+                                                                                                  FFh Si la función no tuvo éxito
+                                                                                                  00h Si la función tuvo éxito y no se encontraron comodines
+                                                                                                  01h Si la función tuvo éxito y se encontraron comodines
+                                                                                             Retorna:
+                                                                                             AL : Día de la semana (0 ­ 6; 0 = Domingo)
+                                                                                             CX : Año (1980 - 2099)
+                                                                                             DH : Mes (1 - 12)
+                                                                                             DL : Día (1 ­ 31)
+                                                                                             Retorna:
+                                                                                             AL :
+                                                                                                  00h Si una fecha válida ha sido especificada
+                                                                                                  FFh Si una fecha no válida ha sido especificada
+                                           Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                Cartilla de Interrupciones
+
+U.T.N.  Obtiene la hora del sistema        AH : 2Ch                                         Retorna:
+                                                                                            CH : Hora (0 - 23)
+2Ch                                        AH : 2Dh                                         CL : Minutos (0 - 59)
+                                           CH : Hora (0 - 23)                               DH : Segundos (0 - 59)
+2Dh     Establece la hora del sistema      CL : Minutos (0 - 59)                            DL : Centésimas de segundo (0 - 99)
+                                           DH : Segundos (0 - 59)                           Retorna:
+2Eh     Activa / desactiva verificación    DL : Centésimas de segundo (0 - 99)              AL :
+                                           AH : 2Eh
+2Fh     Obtiene el DTA (Disk Transfer      AL :                                                  00h Si la operación tuvo éxito
+                                                                                                 FFh Si la operación no tuvo éxito
+        Address)                                00h Desactiva verificación
+                                                01h Activa verificación                     Sin retorno.
+30h     Obtiene la versión de DOS          DL : 00h                                         Cuando se encuentra activada, DOS realiza la verificación para cada operación de escritura en disco.
+                                           AH : 2Fh
+31h     Terminar el proceso / permanecer                                                    Retorna:
+                                           AH : 30h                                         ES:BX : Dirección del DTA.
+                                                                                            Retorna:
+                                           AH : 31h                                         AL : Número superior de la versión
+                                           AL : Código de retorno                           AH : Número inferior de la versión.
+                                           DX : Tamaño de la porción residente              Sin retorno.
+
+        residente
+
+32h     Reservada
+
+33h     Obtiene o Establece el estado      AH : 33h                                         Retorna:
+                                           AL :                                             DL :
+        Ctrl.-Break
+                                                00h Obtiene el estado BREAK                      00h BREAK desactivado
+                                                01h Establece el estado BREAK                    01h BREAK activado
+                                           DL :
+                                                00h Desactiva el estado BREAK
+                                                01h Activa el estado BREAK
+
+34h     Reservada
+
+35h     Obtiene el vector de Interrupción  AH : 35h                                         Retorna:
+                                           AL : Número de interrupción                      ES:BX : Puntero a la rutina de manejo de interrupción.
+36h     Retorna el espacio libre en disco                                                   Regresa en ES:BX el puntero para la interrupción especificada en AL.
+                                           AH : 36h                                         Retorna:
+                                           DL : Número de disco (0=default, 1=A, 2=B,etc.)  AX : Sectores por cluster (FFFFh si la unidad especificada no es válida)
+                                                                                            BX : Espacios (en cluster) disponibles
+                                                                                            CX : Bytes por sector
+                                                                                            DX : Número de cluster por unidad de disco.
+                                                          Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                               Cartilla de Interrupciones
+
+U.T.N.  Reservada                           AH : 38h                                             Retorna:
+        Obtiene o establece la información
+37h     dependiente del país                AL : Código de país (00h = país actual)              AX : Código de error, si el CF (Carry Flag) está activado
+38h     Crea Directorio (MKDIR)
+        Elimina Directorio (RMDIR)          BX : Código de país de 16-bits (si AL=FFh)           BX : Código de país
+39h
+3Ah     Cambio de directorio (CHDIR)        DS:DX : Puntero a un buffer de memoria               DS:DX : Información dependiente del país.
+        Crea archivo (CREATE)
+3Bh                                                                                              NOTA: Los parámetros varían de acuerdo a la versión de DOS, para mayor información referirse al Manual de Referencia
+3Ch     Abre un archivo
+                                                                                                 Técnica de DOS.
+3Dh
+                                            AH : 39h                                             Retorna:
+
+                                            DS:DX : Puntero a la cadena ASCIIZ, la cual          AX : Código de error, si el CF está activado
+
+                                            contiene la unidad de disco y la ruta del directorio 3 : Camino no encontrado
+
+                                            a ser creado                                         5 : Acceso denegado, o el directorio ya existe
+
+                                                                                                 Al trabajar en una red requiere derechos de escritura
+
+                                            AH : 3Ah                                             Retorna:
+
+                                            DS:DX : Puntero a la cadena ASCIIZ, la cual          AX : Código de error, si el CF está activado
+
+                                            contiene la unidad de disco y la ruta del directorio 3 : Camino no encontrado
+
+                                            a ser eliminado                                      5 : Acceso denegado (directorio no vacío)
+
+                                                                                                 16 : No se puede eliminar el directorio actual.
+
+                                                                                                 Al trabajar en una red requiere derechos de escritura.
+
+                                            AH : 3Bh                                             Retorna:
+
+                                            DS:DX : Puntero a la cadena ASCIIZ, la cual          AX : Código de error, si el CF está activado
+
+                                            contiene la unidad de disco y la ruta del directorio 3 : Camino no encontrado
+
+                                            a ser eliminado
+
+                                            AH : 3Ch                                             Retorna:
+
+                                            CX : Atributo del archivo                            AX: Handle del archivo, si CF está desactivado, o el código de error en caso contrario
+
+                                            DS:DX : Puntero a la cadena ASCIIZ, la cual          Códigos de error:
+
+                                            contiene la unidad de disco, la ruta del directorio  3 : Camino no encontrado
+
+                                            y el nombre del archivo a ser creado                 4 : No se encontró handle disponible
+
+                                                                                                 5 : Acceso denegado (El archivo es de sólo lectura, o el directorio raíz está lleno)
+
+                                                                                                 Al trabajar en una red requiere derechos de acceso.
+
+                                                                                                 Si el archivo no existe, se abre un nuevo archivo
+
+                                            AH : 3Dh                                             Retorna:
+
+                                            AL : Modo de apertura                                AX: Handle del archivo, si CF está desactivado, o el código de error en caso contrario
+
+                                            DS:DX : Puntero a la cadena ASCIIZ, la cual          Códigos de error:
+
+                                                      contiene el nombre del archivo             1 : Número de función inválido
+
+                                                                                                 2 : Archivo no encontrado
+
+                                                                                                 3 : Camino no encontrado
+
+                                                                                                 4 : No se encontró handle disponible
+
+                                                                                                 5 : Acceso denegado
+
+                                                                                                 6 : Modo de apertura inválido
+                                                           Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                                Cartilla de Interrupciones
+
+U.T.N.
+
+3Eh     Cerrar un handle (manejador de        AH : 3Eh                                     Retorna:
+
+        archivo)                              BX : Handle del archivo                      AX: Código de error, si CF está activado
+
+                                                                                           Código de error:
+
+                                                                                           6 : Handle inválido
+
+3Fh     Lectura de un archivo o dispositivo,  AH : 3Fh                                     Retorna:
+
+        usando un handle                      BX : Handle del archivo                      AX: Número de bytes leídos, si CF está desactivado, o el código de error en caso contrario
+
+                                              CX : Número de bytes a ser leídos            Códigos de error:
+
+                                              DS:DX : Dirección del buffer a ser cargado   5 : Acceso denegado
+
+                                                                                           6 : Handle inválido
+
+40h     Escribe un archivo o dispositivo, usando AH : 40h                                  Retorna:
+
+        un handle                             BX : Handle del archivo                      AX: Número de bytes escritos, si CF está desactivado, o el código de error en caso contrario
+
+                                              CX : Número de bytes a escribir              Códigos de error:
+
+                                              DS:DX : Dirección del buffer                 5 : Acceso denegado
+
+                                                                                           6 : Handle inválido
+
+41h     Borra un archivo                      AH : 41h                                     Retorna:
+
+                                              DS:DX : Puntero a la cadena ASCIIZ, la cual  AX: Código de Error, si CF está activado
+
+                                              contiene la especificación del archivo       Códigos de error:
+
+                                                                                           2 : Archivo no encontrado
+
+                                                                                           3 : Camino no encontrado
+
+                                                                                           5 : Acceso denegado
+
+42h     Mueve el puntero de lectura / escritura AH : 42h                                   Retorna:
+
+        del archivo                           BX : Handle del archivo                      DX:AX / AX : Nueva ubicación del puntero (enteros signados de 32-bits) / Código de error, si CF está activado
+
+                                              CX:DX : Offset, en bytes (enteros signados de Códigos de Error:
+
+                                                           32-bits)                        1 : Código de modo inválido
+
+                                              AL : Código de Modo                          2 : Handle inválido
+
+                                              0 : Mueve el puntero CX:DX bytes desde el
+
+                                              principio del archivo
+
+                                              1 : Mueve el puntero CX:DX bytes desde la
+
+                                              posición actual
+
+                                              2 : Mueve el puntero CX:DX bytes desde el
+
+                                              final del archivo
+                                                          Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                               Cartilla de Interrupciones
+
+U.T.N.
+
+43h     Obtiene o establece los atributos de un AH : 43h                                    Retorna:
+
+        archivo                           DS:DX : Puntero a la especificación del archivo Para obtener                                 Para establecer
+
+                                                          (cadena ASCIIZ)                   CX : Atributo del archivo                  AX Código de error, si CF está activado
+
+                                          Para obtener                     Para establecer  AX Código de error, si CF está activado
+
+                                          AL : 00h                         AL : 01h
+
+                                                                           CX : Atributo deseado Códigos de Error:
+
+                                          Atributos:                                        1 : Código de función inválido
+
+                                          00h : Normal            04h : Archivo de Sistema 2 : Archivo no encontrado
+
+                                          01h : Sólo lectura      20h : Archivo             3 : Camino no encontrado
+
+                                          02h : Oculto                                      5 : Acceso denegado
+
+                                          Nota: Para combinar atributos, sumar los valores
+
+44h     Control de I/O para dispositivos  AH : 44h                                          NOTA : Para obtener información acerca de las subfunciones referirse al Manual de Referencia Técnica de DOS
+
+        (IOCTL)                           AL : Subfunción
+
+                                          BX : Handle del archivo
+
+                                          ó BL : Número de Unidad (0=defecto, 1=A, etc.)
+
+                                          CX : Número de bytes a ser leídos o escritos
+
+                                          DS:DX : Dato o buffer
+
+45h     Duplicar un handle de archivo (DUP) AH : 45h                                        Retorna:
+
+                                          BX : Handle de archivo                            AX : Handle de archivo duplicado o Código de error si CF está activado
+
+                                                                                            Códigos de Error:
+
+                                                                                            4 : No existe un handle disponible
+
+                                                                                            6 : Handle inválido
+
+46h     Fuerza la duplicación del handle del AH : 46h                                       Fuerza a que el handle en CX se refiera al mismo archivo en la misma posición que el handle en BX (los dos deben existir)
+
+        archivo                           BX : Primer handle del archivo                    Retorna:
+
+                                          CX : Handle a ser modificado                      AX : Código de Error, si CF está activado
+
+                                                                                            Códigos de Error:
+
+                                                                                            4 : No existe un handle disponible
+
+                                                                                            6 : Handle inválido
+
+47h     Obtiene el directorio actual      AH : 47h                                          Retorna:
+
+                                          DL : Número de disco (0=defecto, 1=A, etc.)       AX : Código de error si CF está activado
+
+                                          DS:SI : Puntero a un buffer de 64-bytes           Código de Error:
+
+                                                                                            15 : Especificación de unidad inválida
+                                            Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                 Cartilla de Interrupciones
+
+U.T.N.  Asigna memoria                      AH : 48h                                        Asigna un número específico de párrafos de memoria
+        Libera la memoria asignada          BX : Número de párrafos de memoria a ser        Retorna:
+48h     Modifica los bloques de memoria                                                     AX : Dirección de segmento de la memoria asignada ó código de error, si CF está activado
+49h     asignada (SETBLOCK)                       asignados                                 BX : Tamaño del bloque más grande disponible (CF activado)
+4Ah     Carga / Ejecuta un programa (EXEC)                                                  Códigos de Error:
+4Bh                                         AH : 49h
+        Termina un proceso                  ES : Dirección de segmento de la memoria a ser   7 : Bloques de control de memoria destruidos
+4Ch                                                                                          8 : Memoria insuficiente
+                                                 liberada                                   Libera la memoria asignada con la función 48h
+                                                                                            Retorna:
+                                            AH : 4Ah                                        AX : Código de error, si CF está activado
+                                            BX : Nuevo tamaño de bloque, en párrafos        Códigos de Error:
+                                            ES : Dirección del segmento del bloque de        7 : Bloques de control de memoria destruidos
+                                                                                             9 : Dirección de bloque de memoria inválida
+                                                  memoria a ser modificado
+                                                                                            Retorna:
+                                            AH : 4Bh                                        BX : Máxima memoria disponible, si CF está activado y fue hecho un requerimiento para expandir el bloque de memoria.
+                                            AL :                                            AX : Código de Error, si CF está activado
+                                                                                            Códigos de Error:
+                                                 00h Carga y ejecuta el programa
+                                                 03h Carga el programa pero no lo ejecuta      7 : Bloques de control de memoria destruidos
+                                            DS:DX : Puntero a una cadena ASCIIZ, la cual       8 : Memoria insuficiente
+                                                                                               9 : Dirección inválida de bloque
+                                                       contiene el camino y nombre del
+                                                       programa a ejecutar                  Retorna:
+                                            ES:BX : Puntero a un bloque de parámetros       AX : Código de Error si CF está activado
+                                                                                            Códigos de Error:
+                                            AH : 4Ch
+                                            AL Código de retorno                               1 : Número de función inválido
+                                                                                               2 : Archivo no encontrado
+                                                                                               3 : Camino no encontrado
+                                                                                               5 : Acceso denegado
+                                                                                               8 : Memoria insuficiente
+                                                                                              10 : Entorno inválido
+                                                                                              11 : Formato inválido
+                                                                                            Sin retorno
+                                                                                            Finaliza un programa y retorna un código al proceso que lo invocó (usualmente el COMMAND.COM), el Código de
+                                                                                            Retorno puede ser verificado por medio de la función 4Dh o a través del comando DOS ERRORLEVEL
+                                                          Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                               Cartilla de Interrupciones
+
+U.T.N.  Obtiene el código de retorno de un  AH : 4Dh                                         Retorna:
+        subproceso (WAIT)                                                                    AX : Código de retorno
+4Dh                                                                                          Obtiene el Código de retorno de un proceso finalizado, el cual está dividido en dos partes:
+        Encuentra el primer archivo         AH : 4Eh
+4Eh     especificado (FIND FIRST)           CX : Atributos del archivo                          AL : Informa el código de retorno emitido por el programa finalizado
+                                            DS:DX : Puntero a la especificación del archivo     AH : Informa el modo en que fue finalizado, los posibles valores son:
+4Fh
+                                                       (cadena ASCIIZ)                                00h Finalización normal
+50h                                                                                                   01h Finalizado mediante Ctrl-Break o Ctrl-C
+51h     Encuentra la siguiente coincidencia del AH : 4Fh                                              02h Finalizado por DOS debido a un error crítico de un dispositivo
+52h     archivo especificado (FIND NEXT)                                                              03h Finalizado mediante la función 31h, Finalizar y permanecer Residente
+53h                                                                                          Encuentra el primer nombre de archivo que coincida con la especificación apuntada por DS:DX y retorna información acerca
+54h     Reservada                           AH : 54h                                         del mismo en el DTA actual.
+        Reservada                                                                            Retorna:
+55h     Reservada                                                                            Códigos de Error:
+        Reservada                                                                            AX : Código de error, si CF está activado
+        Obtiene el estado de verificación                                                       2 : Archivo no encontrado
+                                                                                                3 : Camino no encontrado
+                                                                                               18 : No han sido encontrados más archivos
+                                                                                             Encuentra el siguiente archivo coincidente (luego de haber invocado a las funciones 4Eh ó 4Fh) y retorna información acerca
+                                                                                             del mismo en el DTA actual.
+                                                                                             Retorna:
+                                                                                             AX : Código de error, si CF está activado
+                                                                                             Código de Error:
+                                                                                               18 : No han sido encontrados más archivos
+
+                                                                                             Obtiene el estado actual del VERIFY flag del sistema
+                                                                                             Retorna:
+                                                                                             AL :
+
+                                                                                                  00h : Si VERIFY está desactivado
+                                                                                                  01h : Si VERIFY está activado
+
+        Reservada
+                                                           Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                                Cartilla de Interrupciones
+
+U.T.N.  Renombra un archivo                      AH : 56h                                      Modifica y / o mueve a un directorio diferente en el mismo disco al archivo especificado en DS:DX por el especificado en
+
+56h     Obtener / Establecer fecha y hora de un  DS:DX : Puntero a una cadena ASCIIZ, la cual ES:DI
+        archivo
+57h     Obtiene información de error extendido             contiene el camino original y el nombre Retorna:
+        Crea un archivo único
+59h     Crea un nuevo archivo                              del archivo                         AX : Código de error, si CF está activado
+5Ah
+5Bh                                              ES:DI : Puntero a una cadena ASCIIZ, la cual  2 : Archivo no encontrado
+
+                                                           contiene el nuevo camino y nombre   3 : Camino no encontrado
+
+                                                           del archivo                         5 : Acceso denegado
+
+                                                                                               17 : No es el mismo dispositivo
+
+                                                 AH : 57h                                      Retorna:
+
+                                                 BX : Handle del archivo (en ambos casos)      AX : Código de Error, si CF está activado (en ambos casos)
+
+                                                 Para Obtener           Para Establecer        Para Obtener
+
+                                                 AL : 00h               AL : 01h               CX : Hora
+
+                                                                        CX : Hora              BX : Fecha
+
+                                                                        DX : Fecha             Códigos de Error:
+
+                                                                                               1 : Número de función inválida en AL
+
+                                                                                               2 : Handle inválido
+
+                                                 AH : 59h                                      Proporciona información adicional de un error
+
+                                                 BX : 0000h para DOS 3.0 y superiores          Retorna:
+
+                                                                                               AX : Código de Error Extendido
+
+                                                                                               BH : Clase de Error
+
+                                                                                               BL : Acción sugerida
+
+                                                                                               CH : Fuente del error
+
+                                                                                               NOTA : Para mayor detalle, referirse al Manual de Referencia Técnica de DOS
+
+                                                 AH : 5Ah                                      Retorna:
+
+                                                 CX : Atributos del archivo                    DS:DX : Puntero al nombre del archivo (Cadena ASCIIZ)
+
+                                                 DS:DX : Puntero al camino ( la ruta debe      AX : Código de Error, si CF está activado
+
+                                                           finalizar con \ ) (Cadena ASCIIZ)   Códigos de Error:
+
+                                                                                               3 : Camino no encontrado
+
+                                                                                               5 : Acceso denegado
+
+                                                 AH : 5Bh                                      Crea el archivo solamente si este no existe
+
+                                                 CX : Atributos del archivo                    Retorna:
+
+                                                 DS:DX : Puntero al camino finalizado en (Cadena AX : Handle o Código de Error, si CF está activado
+
+                                                           ASCIIZ)                             Códigos de Error:
+
+                                                                                               3 : Camino no encontrado
+
+                                                                                               4 : Handle no disponible
+
+                                                                                               5 : Acceso denegado
+
+                                                                                               80 : El archivo ya existe
+                                                         Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                              Cartilla de Interrupciones
+
+U.T.N.  Bloquear / Desbloquear el acceso a un  AH : 5Ch                                        AX : Código de Error, si CF está activado
+        archivo                                AL :                                            Códigos de Error:
+5Ch
+        Reservada                                   00h Bloquea el archivo                        1 : Código de función inválido
+5Dh     Obtiene el nombre de la máquina             01h Desbloquea el archivo                     6 : Handle inválido
+5E00h                                          BX : Handle del archivo                          33 : Violación de bloqueo de archivo (la región especificada ya se encuentra bloqueada)
+        Inicialización de la impresora         CX : Byte más significativo del desplazamiento
+5E02h                                          CX : Byte menos significativo del
+        Obtiene el estado de la impresora
+5E03h                                                desplazamiento
+                                               SI : Parte más significativa
+                                               DI : Parte menos significativa
+
+                                               AH : 5Eh                                        Retorna:
+
+                                               AL : 00h                                        CH : 0 : Nombre no definido, otro valor : Nombre definido
+
+                                               DS:DX : Puntero al buffer de memoria (16 bytes) CL : número del nombre NETBIOS (si CH es distinto de 0)
+
+                                                         donde el nombre será retornado        DS:DX : Puntero al nombre retornado (cadena ASCIIZ)
+
+                                                                                               AX : Código de Error, si CF está activado
+
+                                                                                               Código de Error:
+
+                                                                                               1 : Red no disponible
+
+                                               AH : 5Eh                                        Retorna:
+
+                                               AL : 02h                                        AX : Código de Error, si CF está activado
+
+                                               BX : Indice de lista redireccionada             Código de Error:
+
+                                               CX : Longitud de la cadena de inicialización    1 : Red no disponible
+
+                                               DS:SI : Puntero al buffer de memoria que
+
+                                               contiene la cadena que será colocada
+
+                                               delante de todos los archivos a
+
+                                               imprimirse
+
+                                               AH : 5Eh                                        Retorna:
+
+                                               AL : 03h                                        CX : Longitud de la cadena de inicialización
+
+                                               BX : Indice de la lista redireccionada          ES:DI : Puntero al buffer de memoria que contiene el estado de la impresora
+
+                                               ES:DI : Puntero al buffer de memoria de 64-bytes AX : Código de Error, si CF está activado
+
+                                                                                               Código de Error:
+
+                                                                                                         1: Red no disponible
+                                                  Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                                                                       Cartilla de Interrupciones
+
+U.T.N.  Obtiene la entrada de la lista  AH : 5Fh                                       Retorna:
+        redireccionada                  AL : 02h                                       BH : Bandera de estado del dispositivo
+5F02h                                   BX : Indice en la lista redireccionada
+                                        DS:SI : Puntero a un buffer de 128-bytes para        Bit 0 = 0 si es un dispositivo válido
+5F03h   Redirecciona un dispositivo                                                                  1 si no es un dispositivo válido
+                                                 nombres de dispositivos locales
+5F04h   Cancela la redirección          ES:SI : Puntero a un buffer de 128-bytes para  BL : Tipo de dispositivo (3 = impresora, 4 = disco)
+                                                                                       CX : Parámetro salvado a través de la función 5F03h
+                                                 nombres de dispositivos de red        AX : Código de Error, si CF está activado
+                                                                                       Código de Error:
+                                        AH : 5Fh
+                                        AL : 03h                                          1 : Red no disponible
+                                        BL : Tipo de dispositivo (3 = impresora,        18 : No se encuentran más archivos
+                                                                                       Los registros DX y BP resultan modificados
+                                              4 = disco)                               Redirecciona la I / O desde una impresora o disco local a un dispositivo de red
+                                        CX : Parámetro salvado                         Retorna:
+                                        DS:SI : Puntero a una cadena ASCIIZ para       AX : Código de Error, si CF está activado
+                                                                                       Código de Error:
+                                                 nombres de dispositivos locales
+                                        ES:SI : Puntero a una cadena ASCIIZ para          1 : Red no disponible
+                                                                                          3 : Camino no encontrado
+                                                 nombres de dispositivos de red           5 : Acceso denegado
+                                        AH : 5Fh                                          8 : Memoria insuficiente
+                                        AL : 04h
+                                        DS:SI : Puntero a una cadena ASCIIZ para       Retorna:
+                                                                                       AX : Código de Error, si CF está activado
+                                                 nombres de dispositivos locales o un
+                                                 dispositivo de red
+
+60h     Reservada
+
+61h     Reservada
+
+62h     Obtiene una dirección PSP       AH : 62h                                       Retorna la dirección de segmento del PSP (Program Segment Prefix) para el proceso actual
+                                                                                       Retorna:
+                                                                                       BX : Segmento del PSP
+        Universidad Tecnológica Nacional - Facultad RegionalMendoza
+                            Cartilla de Interrupciones
+
+U.T.N.
+

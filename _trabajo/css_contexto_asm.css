@@ -1,0 +1,49 @@
+  :root{ --p1:#2563eb; --p1-bg:#e8efff; --p2:#15803d; --p2-bg:#e6f6ea; --so:#7c3aed; --so-bg:#f1eaff; --nada:#94a3b8; }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --p1:#7aa2ff; --p1-bg:#16213d; --p2:#4ade80; --p2-bg:#12291a; --so:#b79cff; --so-bg:#231b3a; --nada:#64748b; } }
+  :root[data-theme="dark"]{ --p1:#7aa2ff; --p1-bg:#16213d; --p2:#4ade80; --p2-bg:#12291a; --so:#b79cff; --so-bg:#231b3a; --nada:#64748b; }
+  .ctx{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); gap:12px; align-items:start}
+  @media (max-width:880px){ .ctx{grid-template-columns:1fr} }
+  .cod{font:13px/1.55 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:8px; margin:6px 0; max-height:620px; overflow:auto}
+  .cod .ln{display:flex; gap:8px; padding:1px 6px; border-radius:4px; cursor:pointer; white-space:pre-wrap; overflow-wrap:anywhere}
+  .cod .ln .i{min-width:13ch; font-weight:600}
+  .cod .ln .c{color:var(--suave)}
+  .cod .ln.sec{cursor:default; color:var(--suave); font-weight:700; margin-top:6px}
+  .cod .ln.hecha{opacity:.55}
+  .cod .ln.act{background:var(--hl); color:#111; font-weight:700; opacity:1}
+  .cod .ln.act .c{color:#333}
+  .actor{display:inline-block; font-size:.72rem; font-weight:800; padding:1px 7px; border-radius:20px; margin-right:6px; vertical-align:1px; color:#fff}
+  .actor.HARDWARE{background:#b45309} .actor.ENSAMBLADOR{background:var(--acento)} .actor.C{background:#0e7490}
+  .cpu-en{font-weight:700; padding:6px 10px; border-radius:8px; margin-bottom:8px; border:2px solid var(--borde)}
+  .regs{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px}
+  @media (max-width:460px){ .regs{grid-template-columns:repeat(3,minmax(0,1fr))} }
+  .reg{border:2px solid var(--borde); border-radius:7px; padding:3px 6px; font:12.5px ui-monospace,Consolas,monospace; min-width:0}
+  .reg small{display:block; color:var(--suave); font:600 .7rem system-ui,sans-serif}
+  .reg b{overflow-wrap:anywhere}
+  .o-P1{border-color:var(--p1); background:var(--p1-bg)} .o-P2{border-color:var(--p2); background:var(--p2-bg)}
+  .o-K{border-color:var(--so); background:var(--so-bg)} .o-N{border-color:var(--borde); color:var(--suave)}
+  .cambio{box-shadow:0 0 0 3px var(--hl)}
+  .pilas{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px}
+  @media (max-width:560px){ .pilas{grid-template-columns:1fr 1fr} }
+  .pila h3{font-size:.78rem; margin:0 0 4px; color:var(--suave)}
+  .celdap{display:flex; justify-content:space-between; gap:4px; border:2px solid var(--borde); border-radius:6px; padding:1px 5px; margin-bottom:3px; font:12px ui-monospace,Consolas,monospace; position:relative; min-width:0}
+  .celdap .dir{color:var(--suave)}
+  .celdap.vacia{border-style:dashed; color:var(--nada)}
+  .celdap .sp{position:absolute; right:-2px; top:-9px; background:var(--hl); color:#111; font:700 10px system-ui,sans-serif; padding:0 4px; border-radius:6px}
+  .bcps{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .bcp{border:2px solid var(--borde); border-radius:9px; padding:6px 8px; min-width:0}
+  .bcp.apuntado{outline:3px dashed var(--so)}
+  .bcp h3{font-size:.85rem; margin:0 0 4px}
+  .bcp .reg{margin-top:4px}
+  .est{font-size:.78rem; font-weight:700; padding:1px 7px; border-radius:20px; border:1px solid var(--borde)}
+  .mmu{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:8px}
+  @media (max-width:460px){ .mmu{grid-template-columns:1fr} }
+  .tlb{border-collapse:collapse; width:100%; font:12px ui-monospace,Consolas,monospace}
+  .tlb td,.tlb th{border:1px solid var(--borde); padding:2px 5px; text-align:center}
+  .tlb tr.inv td{color:var(--nada); text-decoration:line-through}
+  .leyenda span{display:inline-flex; align-items:center; gap:4px; margin-right:10px}
+  .leyenda i{width:12px; height:12px; border-radius:3px; display:inline-block}
+  .porque .que{margin:4px 0}
+  .porque .pq{margin:4px 0; color:var(--suave)}
+  .tabla{border-collapse:collapse; margin:4px 0 8px; font-size:.86rem; width:100%}
+  .tabla th,.tabla td{border:1px solid var(--borde); padding:3px 6px; text-align:left}
+  .tabla th{background:var(--bg)}

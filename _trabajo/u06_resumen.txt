@@ -1,0 +1,284 @@
+
+===== [PDF pag 1] =====
+ 
+ Aunque no son dispositivos de bloque ni de carácter, el software de reloj se implementa 
+como un controlador de dispositivo. 
+Unidad 6 – Interbloqueos 
+Un interbloqueo ocurre cuando dos o más procesos quedan bloqueados de manera 
+permanente porque cada uno posee recursos que los otros necesitan y ninguno puede 
+continuar. 
+Los sistemas operativos administran recursos que no pueden ser usados 
+simultáneamente por más de un proceso, por lo que deben otorgar acceso exclusivo de 
+forma temporal. 
+Los interbloqueos pueden darse tanto con: 
+●​ recursos de hardware (impresoras, unidades de cinta, grabadores de CD), 
+●​ recursos de software (registros de bases de datos, entradas en tablas del sistema). 
+También pueden ocurrir en sistemas distribuidos, cuando los recursos se reservan a 
+través de una red. 
+6.1 Recursos 
+Un recurso es cualquier objeto que un proceso debe: 
+1.​ solicitar, 
+2.​ utilizar, 
+3.​ liberar. 
+Puede ser un dispositivo físico o una estructura de información.​
+ Puede haber una o varias instancias de un mismo tipo de recurso. 
+Si el recurso solicitado no está disponible, el proceso debe esperar (bloquearse o 
+reintentar). 
+6.1.1 Recursos apropiativos y no apropiativos 
+Recursos apropiativos 
+Son aquellos que pueden quitarse a un proceso sin causar fallos. 
+Ejemplo: memoria.​
+ El sistema operativo puede retirarla temporalmente (swap) y luego devolverla. 
+Los interbloqueos que involucran solo recursos apropiativos pueden resolverse 
+reasignando recursos. 
+Recursos no apropiativos 
+ 
+
+===== [PDF pag 2] =====
+ 
+Son aquellos que no pueden quitarse sin dañar el resultado del proceso. 
+Ejemplo: grabador de CD durante la grabación.​
+ Quitar el recurso produce un fallo irreversible. 
+Los interbloqueos reales involucran principalmente recursos no apropiativos. 
+6.1.2 Adquisición de recursos 
+Muchos recursos se protegen usando semáforos o mutexes, inicializados en 1. 
+El uso típico es: 
+●​ down() para adquirir el recurso, 
+●​ usar el recurso, 
+●​ up() para liberarlo. 
+Cuando un proceso necesita más de un recurso, los adquiere en forma secuencial. 
+Orden de adquisición y aparición del interbloqueo 
+Si todos los procesos solicitan los recursos en el mismo orden, no hay interbloqueo. 
+Si los procesos solicitan los recursos en distinto orden, puede ocurrir interbloqueo. 
+Caso típico: 
+●​ Proceso A adquiere recurso 1 y espera recurso 2. 
+●​ Proceso B adquiere recurso 2 y espera recurso 1. 
+●​ Ninguno puede continuar. 
+Esto muestra que el orden de adquisición de recursos es crítico y que pequeñas 
+diferencias en el código pueden provocar interbloqueos difíciles de detectar. 
+6.2 Introducción a los interbloqueos 
+Un interbloqueo existe cuando un conjunto de procesos está bloqueado de forma 
+permanente porque cada proceso espera un evento que sólo puede ser producido por 
+otro proceso del mismo conjunto.​
+ Como todos esperan, ninguno puede continuar, liberar recursos ni despertar a los 
+demás. 
+En este modelo se asume: 
+●​ procesos de un solo hilo, 
+●​ sin interrupciones externas que puedan despertar a un proceso bloqueado. 
+En la práctica, el evento esperado casi siempre es la liberación de un recurso.​
+ Cada proceso del conjunto posee al menos un recurso y espera otro que está en manos de 
+ 
+
+===== [PDF pag 3] =====
+ 
+otro proceso del mismo conjunto.​
+ A esto se lo llama interbloqueo de recursos, el caso más común. 
+6.2.1 Condiciones necesarias para el interbloqueo (Coffman) 
+Para que ocurra un interbloqueo de recursos deben cumplirse simultáneamente cuatro 
+condiciones: 
+1.​ Exclusión mutua​
+ Cada recurso puede ser asignado a un solo proceso a la vez. 
+2.​ Contención y espera​
+ Un proceso que ya posee recursos puede solicitar recursos adicionales. 
+3.​ No apropiación​
+ Los recursos no pueden ser retirados por la fuerza; sólo el proceso que los posee 
+puede liberarlos. 
+4.​ Espera circular​
+ Existe una cadena circular de procesos, donde cada uno espera un recurso que 
+posee el siguiente. 
+Si alguna de estas condiciones no se cumple, el interbloqueo no es posible. 
+Estas condiciones reflejan políticas del sistema operativo.​
+ Más adelante se atacan los interbloqueos negando deliberadamente alguna de ellas. 
+6.2.2 Modelado de interbloqueos con gráficos de recursos 
+Los gráficos de asignación de recursos permiten representar interbloqueos de forma 
+visual. 
+●​ Procesos: círculos 
+●​ Recursos: cuadros 
+Tipos de arcos: 
+●​ Recurso → Proceso: el recurso está asignado al proceso. 
+●​ Proceso → Recurso: el proceso está esperando ese recurso. 
+Un ciclo en el gráfico indica un interbloqueo (cuando hay una sola instancia de cada 
+recurso). 
+Estos gráficos permiten analizar, paso a paso, si una secuencia de solicitudes y liberaciones 
+conduce o no a un interbloqueo. 
+El sistema operativo no está obligado a conceder una solicitud inmediatamente.​
+ Si al otorgarla se produciría un ciclo, puede posponer la asignación y ejecutar otros 
+procesos hasta que sea seguro. 
+Estrategias generales frente a los interbloqueos 
+ 
+
+===== [PDF pag 4] =====
+ 
+Existen cuatro enfoques clásicos: 
+1.​ Ignorar el problema (algoritmo de la avestruz). 
+2.​ Detección y recuperación. 
+3.​ Evitación dinámica mediante asignación cuidadosa. 
+4.​ Prevención, negando estructuralmente alguna condición. 
+6.4 Detección y recuperación de un interbloqueo 
+En este enfoque el sistema no intenta evitar los interbloqueos.​
+ Permite que ocurran, los detecta y luego actúa para recuperarse. 
+6.4.1 Detección con un recurso de cada tipo 
+Se asume que existe una sola instancia de cada recurso.​
+ En este caso se usa un gráfico de asignación de recursos. 
+●​ Si el gráfico tiene un ciclo, hay interbloqueo. 
+●​ Los procesos que forman parte del ciclo están interbloqueados. 
+●​ Si no hay ciclos, no existe interbloqueo. 
+La detección se reduce a buscar ciclos en un gráfico dirigido.​
+ Existen algoritmos formales que recorren el gráfico y detectan ciclos mediante una 
+búsqueda en profundidad.​
+ Si durante el recorrido se vuelve a un nodo ya visitado, se detecta un ciclo y el algoritmo 
+termina. 
+6.4.2 Detección con varios recursos de cada tipo 
+Cuando existen varias instancias de un mismo recurso, el gráfico ya no alcanza.​
+ Se utiliza un método basado en matrices y vectores. 
+Estructuras usadas: 
+●​ E: recursos existentes. 
+●​ A: recursos disponibles. 
+●​ C: recursos actualmente asignados a cada proceso. 
+●​ R: recursos que cada proceso aún necesita. 
+Idea central del algoritmo: 
+●​ Se busca un proceso cuya petición pendiente pueda satisfacerse con los recursos 
+disponibles. 
+●​ Ese proceso se considera ejecutable, se marca y devuelve sus recursos. 
+●​ Los recursos devueltos se suman a los disponibles. 
+●​ El proceso se elimina del análisis y se repite. 
+Resultado: 
+ 
+
+===== [PDF pag 5] =====
+ 
+●​ Si todos los procesos pueden marcarse, no hay interbloqueo. 
+●​ Los procesos que quedan sin marcar están en interbloqueo. 
+El orden de evaluación no importa: el resultado final es siempre el mismo. 
+La detección puede hacerse: 
+●​ en cada solicitud de recurso (costosa), 
+●​ periódicamente, 
+●​ o cuando el uso de la CPU cae notablemente. 
+6.4.3 Recuperación de un interbloqueo 
+Una vez detectado el interbloqueo, el sistema debe romperlo.​
+ No existe una solución ideal. 
+Apropiación de recursos 
+Se quita un recurso a un proceso y se le asigna a otro.​
+ Sólo es posible si el recurso puede retirarse sin dañar el cómputo.​
+ En muchos casos requiere intervención manual. 
+Retroceso (rollback) 
+Los procesos realizan puntos de comprobación periódicos.​
+ Para recuperarse: 
+●​ se reinicia un proceso desde un punto anterior, 
+●​ se liberan los recursos adquiridos después de ese punto, 
+●​ el trabajo realizado desde entonces se pierde. 
+Eliminación de procesos 
+Se elimina uno o más procesos para liberar recursos. 
+●​ Puede eliminarse un proceso del ciclo. 
+●​ O eliminar otro proceso que tenga recursos necesarios. 
+Se prefiere eliminar procesos que puedan reiniciarse sin efectos secundarios.​
+ Procesos que modifican datos persistentes pueden generar resultados incorrectos si se 
+ejecutan nuevamente. 
+6.5 Cómo evitar interbloqueos 
+La evitación de interbloqueos consiste en decidir si es seguro o no otorgar un recurso 
+en el momento en que se solicita.​
+ A diferencia de la detección, el sistema no deja que el interbloqueo ocurra: analiza cada 
+asignación antes de hacerla. 
+ 
+
+===== [PDF pag 6] =====
+ 
+Esto sólo es posible si el sistema conoce información de antemano, en especial cuántos 
+recursos puede llegar a necesitar cada proceso. 
+6.5.1 Trayectorias de los recursos 
+El concepto central es el de regiones seguras e inseguras. 
+El estado del sistema puede representarse como una trayectoria que muestra el avance de 
+los procesos y el uso de los recursos.​
+ Hay regiones a las que no se debe entrar, porque desde allí el sistema inevitablemente 
+llegará a un interbloqueo. 
+Cuando un proceso solicita un recurso, el sistema debe decidir: 
+●​ si al otorgarlo permanece en una región segura, o 
+●​ si al otorgarlo entra en una región insegura. 
+Para evitar el interbloqueo, no se otorgan solicitudes que lleven al sistema a una región 
+insegura, aunque en ese momento no exista todavía un interbloqueo. 
+6.5.2 Estados seguros e inseguros 
+Un estado seguro es aquel en el que existe algún orden de ejecución que permite que 
+todos los procesos se completen, incluso si todos solicitan de inmediato su máximo 
+número de recursos. 
+Un estado inseguro es aquel desde el cual no se puede garantizar que todos los 
+procesos terminen. 
+Puntos clave: 
+●​ Un estado inseguro no es lo mismo que un interbloqueo. 
+●​ Desde un estado inseguro el sistema puede seguir funcionando un tiempo. 
+●​ La diferencia es que ya no hay garantía de que se evite el interbloqueo. 
+La evitación consiste justamente en no permitir transiciones de estados seguros a 
+estados inseguros. 
+6.5.3 El algoritmo del banquero para un solo recurso 
+El algoritmo del banquero, propuesto por Dijkstra, decide si una solicitud se puede otorgar 
+sin llevar al sistema a un estado inseguro. 
+La idea es simple: 
+●​ Antes de otorgar un recurso, el sistema simula la asignación. 
+●​ Si después de la simulación el estado sigue siendo seguro, la solicitud se concede. 
+●​ Si el estado resultante es inseguro, la solicitud se pospone. 
+ 
+
+===== [PDF pag 7] =====
+ 
+El algoritmo se basa en que cada proceso declare de antemano su necesidad máxima de 
+recursos. 
+ 
+6.5.4 El algoritmo del banquero para varios recursos 
+El algoritmo se generaliza usando las estructuras: 
+●​ E: recursos existentes. 
+●​ A: recursos disponibles. 
+●​ C: recursos actualmente asignados. 
+●​ R: recursos que aún necesita cada proceso. 
+Un estado es seguro si el sistema puede encontrar una secuencia en la que: 
+1.​ Algún proceso puede obtener todos los recursos que necesita con los recursos 
+disponibles. 
+2.​ Ese proceso termina y libera sus recursos. 
+3.​ El procedimiento se puede repetir hasta que todos los procesos finalicen. 
+Si no existe ningún proceso cuyas necesidades puedan satisfacerse, el estado es inseguro 
+y la asignación debe rechazarse. 
+ 
+6.6 Cómo prevenir interbloqueos 
+La prevención busca que el interbloqueo sea estructuralmente imposible.​
+ La idea es simple: si al menos una de las cuatro condiciones de Coffman nunca se 
+cumple, el interbloqueo no puede ocurrir. 
+ 
+
+===== [PDF pag 8] =====
+ 
+6.6.1 Ataque a la exclusión mutua 
+Si los recursos no fueran exclusivos, no habría interbloqueos.​
+ En la práctica, esto rara vez es posible. 
+Una técnica común es virtualizar recursos. Por ejemplo, la impresora no se asigna 
+directamente a los procesos, sino a un demonio de impresión que recibe los trabajos en una 
+cola. Así, los procesos no compiten por la impresora real. 
+Esto reduce interbloqueos, pero no los elimina por completo, ya que se traslada el problema 
+a otros recursos, como el espacio en disco. 
+6.6.2 Ataque a la contención y espera 
+Esta condición se elimina si un proceso no puede retener recursos mientras espera 
+otros. 
+Dos enfoques: 
+●​ Exigir que el proceso solicite todos los recursos al inicio. 
+●​ Obligar a que, si necesita un recurso adicional, libere primero los que ya tiene. 
+Ambos métodos evitan interbloqueos, pero desperdician recursos y requieren que los 
+procesos conozcan sus necesidades de antemano, lo cual no siempre es posible. 
+6.6.3 Ataque a la no apropiación 
+Si los recursos pudieran quitarse a la fuerza, el interbloqueo se rompería.​
+ Esto sólo funciona con recursos apropiativos. 
+Algunos recursos pueden virtualizarse (impresoras), pero otros no, como: 
+●​ registros de bases de datos, 
+●​ estructuras internas del sistema operativo. 
+Por eso, este enfoque tiene aplicación limitada. 
+6.6.4 Ataque a la espera circular 
+Es el método más usado conceptualmente. 
+La técnica consiste en imponer un orden global a los recursos y exigir que: 
+●​ los procesos sólo soliciten recursos en orden creciente, 
+●​ nunca pidan un recurso “menor” al que ya poseen. 
+Con esta regla, no pueden formarse ciclos, y sin ciclos no hay interbloqueo. 
+ 
+
+===== [PDF pag 9] =====
+ 
+El problema es que, en sistemas reales, definir un orden válido para todos los recursos 
+suele ser impracticable. 
+ 
+ 
+ 

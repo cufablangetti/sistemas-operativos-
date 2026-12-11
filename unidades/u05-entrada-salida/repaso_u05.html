@@ -1,0 +1,564 @@
+<html><body>
+<h1>Unidad 5 — Entrada/Salida</h1>
+<p class="sub">Sistemas Operativos — UTN FRM — Repaso de la clase completa en el chat: 11 temas, correcciones y cierre</p>
+<div class="clave"><b>Cómo leer este repaso.</b> Es la clase tal como se dio, tema por tema, con los mismos
+diagramas y ejemplos. Al final de cada tema están las <b>preguntas de control</b> y, a continuación, su
+<b>corrección</b>: ahí quedaron marcados los errores que conviene no repetir (⚠️). La referencia al Tanenbaum
+está en cada bloque. Los simuladores interactivos de cada tema están en <b>visuales/index.html</b>.
+El resumen de todo y <b>lo que más se toma</b> está en el <b>Cierre de la Unidad 5</b>, en las últimas páginas.</div>
+
+<h2>Mapa de la unidad</h2>
+<p>La pregunta que recorre la unidad: <b>¿cómo hace el SO para manejar cientos de dispositivos distintos, del teclado (10 B/s) al bus PCI (528 MB/s), con una sola interfaz?</b></p>
+<pre> HARDWARE                                SOFTWARE (de abajo hacia arriba)
+ ────────                                ────────────────────────────────
+ 1. Dispositivos y controladores    ┌──► 3. Objetivos + las 3 formas de E/S
+    puertos vs. asignación de mem.  │       (programada · interrupciones · DMA)
+ 2. DMA e interrupciones ───────────┘    4. Manejadores de interrupciones y drivers
+                                         5. Independiente del dispositivo
+                                            (búferes) + espacio de usuario (spooling)
+                    ┌────────────────────────────┘
+                    ▼
+ DISPOSITIVOS REALES
+ 6. Discos: hardware y RAID
+ 7. Formato y tiempo de acceso ★
+ 8. Planificación del brazo: FCFS, SSF, elevador ★
+ 9. Errores, almacenamiento estable y relojes
+10. Teclado, pantalla, X Window, GUI (y energía, de pasada)
+11. Casos: Linux (shell, /dev, E/S, módulos) y Windows (IRP, WDM, KMDF/UMDF)</pre>
+<p>★ = lo que más se toma en los exámenes de la cátedra:</p>
+<ul><li>el <b>tiempo medio de acceso a disco</b> (el ejercicio de la práctica);</li><li>la <b>planificación del brazo</b>;</li><li><b>las tres formas de E/S</b> y el <b>DMA</b>;</li><li><b>bloque contra carácter</b> (<code>ls -l /dev</code>) y <code>vmstat</code>.</li></ul>
+<p>🔗 Muchas cosas ya las viste en la U1: las tres formas de E/S, el DMA y el tratamiento de una interrupción. Acá se profundizan.</p>
+<p>⚠️ El resumen de la cátedra cubre bien los temas 1 a 5, pero de discos y relojes trae muy poco. Lo demás sale del libro.</p>
+<hr/>
+<h2>Tema 1 — Dispositivos, controladores y cómo les habla la CPU</h2>
+<h4>La intuición</h4>
+<p>Un dispositivo es como un <b>electrodoméstico con un panel de botones y luces</b>. Los botones son los <b>registros de control</b> (le das órdenes) y las luces son el <b>registro de estado</b> (te dice si terminó). Algunos tienen además una <b>bandeja</b> donde dejás o retirás cosas: el <b>búfer de datos</b>.</p>
+<p>La pregunta del tema es <b>cómo llega la CPU a ese panel</b>.</p>
+<h4>1) Dos tipos de dispositivos (pág. 330)</h4>
+<table><tr><th></th><th><b>De bloque</b></th><th><b>De carácter</b></th></tr><tr><td>Transfiere</td><td>bloques fijos (de 512 a 32.768 B), <b>cada uno con dirección</b></td><td>un <b>flujo</b> de caracteres</td></tr><tr><td>¿Se puede leer un bloque suelto o hacer seek?</td><td><b>sí</b></td><td><b>no</b></td></tr><tr><td>Ejemplos</td><td>disco, CD-ROM, memoria USB</td><td>teclado, ratón, impresora, red</td></tr></table>
+<ul><li><b>No encajan:</b> el <b>reloj</b> (solo genera interrupciones) y la pantalla por asignación de memoria.</li><li>Aun así, el modelo sirve para que el sistema de archivos trabaje con <b>dispositivos de bloque abstractos</b>.</li></ul>
+<p>🔗 <b>U4:</b> son los archivos especiales de <code>/dev</code>. En <code>ls -l /dev</code>, la línea empieza con <b><code>b</code></b> o <b><code>c</code></b>, y en lugar del tamaño aparecen el <b>número mayor</b> (qué driver) y el <b>menor</b> (qué unidad).</p>
+<h4>2) Controlador ≠ driver (págs. 331–332)</h4>
+<pre>  [ dispositivo ]  ── cable ──  [ CONTROLADOR (adaptador) ]  ── bus ──  CPU / RAM
+   parte mecánica               parte electrónica (hardware)       ▲
+                                                                   └─ el DRIVER (software)
+                                                                      le escribe en sus registros</pre>
+<ul><li>El <b>controlador</b> recibe del disco un flujo serial de bits: preámbulo, 4096 bits de datos y el <b>ECC</b>.</li><li>Lo arma bit a bit en un <b>búfer interno</b>, verifica el ECC y recién después lo puede copiar a memoria.</li><li>🔗 <b>U1:</b> es el mismo par «driver ≠ controlador» que ya viste.</li></ul>
+<h4>3) ¿Cómo llega la CPU a los registros? (fig. 5-2, págs. 332–336) ★</h4>
+<pre> (a) PUERTOS SEPARADOS          (b) ASIGNACIÓN DE MEMORIA       (c) HÍBRIDO (Pentium)
+  Memoria     Puertos E/S        un solo espacio                 Memoria      Puertos
+ ┌────────┐  ┌────────┐        ┌──────────────┐                ┌──────────┐ ┌───────┐
+ │        │  │ 0..64K │        │ registros ◄──┼─ arriba,       │búferes   │ │regist.│
+ │  RAM   │  │registros│       │──────────────│  sin RAM       │640K–1M   │ │control│
+ │        │  │        │        │     RAM      │  detrás        │   RAM    │ │0..64K │
+ └────────┘  └────────┘        └──────────────┘                └──────────┘ └───────┘
+ IN R0,4 ≠ MOV R0,4            MOV R0,dir sirve para todo     datos en memoria,
+ (dos espacios distintos)                                     control por puertos</pre>
+<p>En (a), <b><code>IN R0,4</code></b> lee el <b>puerto 4</b> y <b><code>MOV R0,4</code></b> lee la <b>palabra 4 de memoria</b>: son dos «4» que no tienen nada que ver. Así funcionaban la IBM 360 y casi todas las mainframes.</p>
+<p><b>Ventajas de la asignación de memoria</b> (que introdujo la PDP-11):</p>
+<ol><li><b>Drivers escritos todo en C:</b> <code>IN</code> y <code>OUT</code> no existen en C, así que con puertos hace falta ensamblador.</li><li><b>Protección por páginas:</b> alcanza con no mapear esa página en el espacio del usuario. Mejor todavía: con una página por dispositivo, se le puede dar a alguien un dispositivo y no los otros.</li><li><b>Cualquier instrucción sirve.</b> El sondeo queda en 3 instrucciones (<code>TEST PUERTO_4 / BEQ LISTO / BRANCH CICLO</code>) en vez de 4.</li></ol>
+<p><b>Desventajas:</b></p>
+<ol><li><b>La caché.</b> Si la caché guarda el registro, la CPU lee siempre la copia vieja, nunca se entera de que el dispositivo terminó y queda en un <b>ciclo infinito</b>. Por eso el hardware tiene que poder <b>deshabilitar la caché por página</b>.</li><li><b>Los buses separados.</b> Con un bus de memoria dedicado (fig. 5-3b), los dispositivos no ven las direcciones que pasan por él. El Pentium lo resuelve <b>filtrando en el puente PCI</b> con registros de rango que se cargan al arrancar.</li></ol>
+<p>🔗 <b>U3:</b> la protección por páginas es la misma tabla de páginas de la unidad anterior.</p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> Un compañero dice: <i>«Con E/S por asignación de memoria no hace falta proteger nada, porque cualquier programa puede leer la memoria.»</i> ¿Tiene razón? ¿Cómo se evita que un proceso de usuario toque los registros del disco?</p>
+<p><b>2.</b> En una máquina con E/S por asignación de memoria, el driver hace <code>while (*estado != LISTO);</code> y se queda colgado para siempre, aunque el disco ya terminó. ¿Qué pasó y cómo se arregla?</p>
+<h3>Corrección del tema 1</h3>
+<h4>1) 🟡 Parcial: la conclusión está bien, pero el mecanismo no</h4>
+<p>✅ El compañero <b>no tiene razón</b>, y es cierto que la protección «viene gratis».</p>
+<p>❌ Pero no tiene que ver con «si no está en RAM la busca en el disco». Eso es un <b>fallo de página</b> de la U3, y es otra cosa. Lo que pasa es esto:</p>
+<pre> espacio virtual del USUARIO          espacio del KERNEL
+ ┌────────────────────┐              ┌────────────────────┐
+ │ código, datos, pila│              │ ...                │
+ │                    │              │ página de registros│ ◄── el SO la mapea SOLO acá
+ │ (la página de los  │              │ del disco          │
+ │  registros NO está │              └────────────────────┘
+ │  en su tabla)      │
+ └────────────────────┘
+ si el usuario usa esa dirección → la MMU no la encuentra → TRAP → el SO lo mata</pre>
+<ul><li>El SO simplemente <b>no pone la página de los registros en la tabla de páginas del usuario</b>. El proceso no tiene forma de nombrar esa dirección.</li><li>Si quiere hacer E/S, la pide con una <b>llamada al sistema</b>. Esa parte tuya está bien: el que toca los registros es el <b>driver, en el kernel</b>.</li><li>🧠 <b>El bonus:</b> con cada dispositivo en su propia página, el SO puede darle a un proceso <b>un dispositivo y no los otros</b>.</li></ul>
+<p>Frase para el examen: <i>«la protección se hace con la tabla de páginas: la página de los registros de control no se mapea en el espacio virtual del usuario».</i></p>
+<h4>2) ✅ Correcta en la causa; ajustá la solución</h4>
+<ul><li><b>Causa ✅:</b> la primera lectura de <code>*estado</code> quedó en la <b>caché</b>. Las siguientes leen esa copia y <b>nunca le preguntan al dispositivo</b>, así que el ciclo es infinito.</li><li><b>Solución:</b> no es «sacar la caché», que sería tirar todo el rendimiento de la máquina. Es <b>deshabilitar la caché en forma selectiva, solo para la página de los registros del dispositivo</b>. El hardware tiene que permitirlo y el SO lo configura.</li></ul>
+<p>Probalo en la pestaña 2 de hardware_es.html.</p>
+<hr/>
+<hr/>
+<h2>Tema 2 — DMA e interrupciones</h2>
+<h4>La intuición</h4>
+<p><b>Sin DMA</b>, la CPU es un gerente que va <b>en persona</b> a buscar cada caja del depósito y la lleva al estante: no hace otra cosa.</p>
+<p><b>Con DMA</b>, el gerente le da una orden a un <b>cadete</b> («llevá 4 cajas al estante 1000») y sigue trabajando. El cadete solo vuelve a avisar <b>una vez</b>, cuando terminó.</p>
+<h4>1) Sin DMA (pág. 336)</h4>
+<pre> 1. el controlador lee el bloque bit a bit a su BÚFER y verifica el ECC
+ 2. INTERRUPCIÓN
+ 3. la CPU copia, palabra por palabra:   for i: mem[i] = registro_del_controlador
+                                         ↑ la CPU está ocupada todo el copiado</pre>
+<h4>2) Con DMA: los 4 pasos (fig. 5-4, págs. 336–338) ★</h4>
+<p>El controlador de DMA tiene tres tipos de registros:</p>
+<ul><li><b>dirección de memoria</b>;</li><li><b>contador de bytes</b>;</li><li><b>control</b>: puerto, sentido, de a byte o palabra, tamaño de la ráfaga.</li></ul>
+<pre>   CPU ──1. programa (dir, cuenta, control)──► [ DMA ]
+                                                 │ 2. pide "leé la palabra"
+                                                 ▼
+   MEMORIA ◄──3. el disco escribe la palabra── [ CONTROLADOR DE DISCO | búfer ]
+       │                                           │
+       └────────── 4. reconocimiento ──────────────┘ → DMA: dirección+1, cuenta−1
+                    ¿cuenta &gt; 0? → repetir 2-3-4      ¿cuenta = 0? → UNA interrupción</pre>
+<ul><li>🧠 El controlador de disco <b>no sabe ni le importa</b> si la lectura se la pidió la CPU o el DMA.</li><li>🧠 Al final el SO <b>no copia nada</b>: el bloque ya está en memoria.</li></ul>
+<p><b>Dos modos de usar el bus:</b></p>
+<table><tr><th><b>Robo de ciclo</b> (una palabra por vez)</th><th><b>Ráfaga</b> (modo de bloque)</th></tr><tr><td>el DMA pide el bus <b>por cada palabra</b> y le «roba» un ciclo a la CPU</td><td><b>una sola adquisición</b> para todo el bloque</td></tr><tr><td>frena un poco a la CPU, muchas veces</td><td>más eficiente, porque adquirir el bus cuesta tiempo</td></tr><tr><td></td><td>− bloquea a la CPU y a otros dispositivos mientras dura</td></tr></table>
+<p><b>¿Por qué el controlador necesita un búfer interno?</b></p>
+<ol><li>Para <b>verificar el ECC antes</b> de transferir. Si hay error, no transfiere nada.</li><li>Porque los bits del disco <b>llegan a velocidad constante</b> aunque el bus esté ocupado. Sin búfer, tendría que guardarlos en otro lado.</li></ol>
+<p><b>Detalles que se toman:</b></p>
+<ul><li>⚠️ El DMA usa <b>direcciones físicas</b>, así que el SO tiene que traducir la dirección virtual del búfer (🔗 U3).</li><li>⚠️ El DMA <b>no siempre conviene</b>: si la CPU no tiene nada mejor que hacer, el DMA lento la hace esperar. Además cuesta plata, y por eso los <b>sistemas embebidos</b> a veces no lo usan.</li></ul>
+<h4>3) Repaso de las interrupciones (fig. 5-5, págs. 339–341)</h4>
+<pre> [Reloj][Teclado][Disco][Impresora]
+    │       │       │       │      1. el dispositivo termina e impone su señal
+    └───────┴───┬───┴───────┘
+        [CONTROLADOR DE INTERRUPCIONES]   2. ¿hay otra en curso? elige la de MAYOR prioridad;
+                │                            las otras SIGUEN pidiendo
+                ▼ número en las líneas de dirección
+              [CPU] ── vector[número] → PC de la rutina de servicio
+                         la rutina RECONOCE al controlador → puede emitir otra</pre>
+<p><b>Dónde se guarda el estado</b> (como mínimo, el PC):</p>
+<ul><li>En la <b>pila del usuario no</b>: el apuntador podría ser ilegal, o causar un <b>fallo de página en plena interrupción</b>.</li><li>En la <b>pila del kernel sí</b>, aunque cambiar de contexto de MMU puede vaciar la caché y el TLB.</li></ul>
+<p><b>Interrupción precisa: las 4 propiedades</b> (fig. 5-6), muy de examen:</p>
+<ol><li>El <b>PC</b> se guarda en un lugar conocido.</li><li>Todas las instrucciones <b>anteriores</b> al PC están <b>completas</b>.</li><li>Ninguna instrucción <b>posterior</b> al PC <b>tuvo efecto</b>.</li><li>Se <b>conoce el estado</b> de la instrucción que apunta el PC.</li></ol>
+<p>Con <i>pipeline</i> y ejecución superescalar esto <b>no sale solo</b>. Una interrupción <b>imprecisa</b> obliga al SO a reconstruir el estado, y todo se vuelve lento y complicado. El <b>Pentium</b> es preciso para que funcione el software viejo, y lo paga en <b>área del chip</b>.</p>
+<p>🔗 <b>U1:</b> el tratamiento de una interrupción y el TRAP. <b>U3:</b> la MMU, el TLB y el fallo de página.</p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1. (Estilo final)</b> Se lee un bloque de <b>8 palabras</b> del disco. Completá la tabla:</p>
+<table><tr><th></th><th>Interrupciones a la CPU</th><th>Palabras que copia la CPU</th><th>Adquisiciones del bus por el DMA</th></tr><tr><td>Sin DMA</td><td>?</td><td>?</td><td>—</td></tr><tr><td>DMA con robo de ciclo</td><td>?</td><td>?</td><td>?</td></tr><tr><td>DMA en ráfaga</td><td>?</td><td>?</td><td>?</td></tr></table>
+<p><b>2.</b> V o F, justificá: <i>«Con DMA siempre conviene, porque la CPU nunca hace nada mientras se transfiere.»</i></p>
+<h3>Corrección del tema 2</h3>
+<h4>1) ✅ La tabla está toda bien</h4>
+<table><tr><th></th><th>Interrupciones</th><th>Copia la CPU</th><th>Adquisiciones del bus</th></tr><tr><td>Sin DMA</td><td><b>1</b></td><td><b>8</b></td><td>—</td></tr><tr><td>Robo de ciclo</td><td><b>1</b></td><td><b>0</b></td><td><b>8</b></td></tr><tr><td>Ráfaga</td><td><b>1</b></td><td><b>0</b></td><td><b>1</b></td></tr></table>
+<p>⚠️ <b>La trampa de esta pregunta:</b> sin DMA también hay <b>una sola interrupción</b>, la que avisa que el bloque está en el búfer del controlador. La diferencia es que <b>después la CPU copia las 8 palabras</b>. Muchos ponen 8 interrupciones, y lo resolviste bien.</p>
+<h4>2) ✅ Falso, bien justificado. Para nota completa, sumá las otras razones</h4>
+<p>La afirmación tiene <b>dos</b> errores:</p>
+<ol><li><b>«Siempre conviene»:</b> no.</li><li>Si la CPU está <b>ociosa</b> (eso lo dijiste), esperar al DMA no gana nada.</li><li>El controlador de DMA suele ser <b>más lento que la CPU</b>, y si no aguanta la velocidad del dispositivo es peor.</li><li>Cuesta plata: en los <b>sistemas embebidos</b> baratos se ahorra sacándolo.</li><li><b>«La CPU nunca hace nada mientras se transfiere»:</b> tampoco.</li><li>Con <b>robo de ciclo</b> la CPU se frena un poco en cada palabra.</li><li>Con <b>ráfaga</b> queda <b>esperando el bus</b> todo el bloque.</li></ol>
+<p>Frase para el examen: <i>«la mayor parte del tiempo conviene, pero no siempre»</i>. Es la del libro.</p>
+<hr/>
+<hr/>
+<h2>Tema 3 — Objetivos del software de E/S y las tres formas de hacerla</h2>
+<h4>La intuición</h4>
+<p>El software de E/S es un <b>traductor universal</b>: el programa dice «leé esto», y no le importa si viene de un disco, un pendrive o el teclado.</p>
+<h4>1) Los 6 objetivos (págs. 343–344)</h4>
+<table><tr><th>Objetivo</th><th>Qué significa</th><th>Ejemplo</th></tr><tr><td><b>Independencia de dispositivos</b></td><td>el programa no sabe de qué dispositivo lee</td><td><code>sort &lt;entrada &gt;salida</code> funciona con disco, USB o teclado</td></tr><tr><td><b>Denominación uniforme</b></td><td>el nombre no depende del dispositivo</td><td>un USB montado en <code>/usr/ast/respaldo</code> → copiar a <code>.../lunes</code> lo copia al USB</td></tr><tr><td><b>Manejo de errores</b></td><td><b>lo más cerca del hardware</b> posible</td><td>el controlador corrige; si no puede, el driver reintenta (el polvo es transitorio); recién si nada funciona, sube</td></tr><tr><td><b>Síncrono vs. asíncrono</b></td><td>la E/S real es asíncrona (interrupciones), pero <b>parece de bloqueo</b></td><td><code>read</code> suspende al proceso hasta que están los datos</td></tr><tr><td><b>Búferes</b></td><td>almacenamiento temporal</td><td>un paquete de red se guarda antes de saber a dónde va; el audio necesita búfer para no cortarse</td></tr><tr><td><b>Compartidos vs. dedicados</b></td><td>el disco se comparte; la cinta, no</td><td>los dedicados traen <b>interbloqueos</b> (🔗 U6)</td></tr></table>
+<h4>2) Las tres formas: imprimir «ABCDEFGH» (págs. 344–348) ★</h4>
+<p><b>a) E/S programada:</b> la CPU hace todo.</p>
+<pre>copiar_del_usuario(bufer, p, cuenta);
+for (i = 0; i &lt; cuenta; i++) {
+    while (*reg_estado_impresora != READY) ;   // ← SONDEO = ocupado en espera
+    *registro_datos_impresora = p[i];
+}
+regresar_al_usuario();</pre>
+<p><b>b) Por interrupciones:</b> la CPU escribe el primer carácter, llama al <b>planificador</b>, y el proceso queda <b>BLOQUEADO</b>. Cada vez que la impresora termina, <b>interrumpe</b>, y la rutina manda el siguiente. Cuando la cuenta llega a 0, desbloquea al usuario.</p>
+<p><b>c) Con DMA:</b> la CPU programa el DMA y se va. El DMA le pasa los caracteres a la impresora. Hay <b>una sola interrupción</b> al final.</p>
+<pre>            ┌───────────────── tiempo de impresión (lo pone la impresora) ──────────────────┐
+ Programada │████████████████████████████████████████████████████████████│  CPU girando
+ Interrup.  │█░░░░░░█░░░░░░█░░░░░░█░░░░░░█░░░░░░█░░░░░░█░░░░░░█│   █ = rutina de interrupción
+ DMA        │█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░█│   ░ = CPU con otro proceso</pre>
+<table><tr><th></th><th>Programada</th><th>Interrupciones</th><th>DMA</th></tr><tr><td>Quién mueve los datos</td><td>CPU</td><td>CPU, de a uno</td><td>controlador de DMA</td></tr><tr><td>Interrupciones</td><td>0</td><td><b>una por carácter</b></td><td><b>una por búfer</b></td></tr><tr><td>CPU mientras espera</td><td><b>gira (sondeo)</b></td><td>otro proceso</td><td>otro proceso</td></tr><tr><td>El proceso</td><td>en la llamada</td><td><b>BLOQUEADO</b></td><td><b>BLOQUEADO</b></td></tr><tr><td>Conviene si</td><td>la espera es mínima o es un sistema incrustado</td><td>el dispositivo es lento</td><td>casi siempre</td></tr></table>
+<p><b>Ejemplo resuelto:</b> 500 caracteres, una impresora de 100 car/s y 20 µs por interrupción.</p>
+<ul><li>La impresión dura 500 / 100 = <b>5 s</b> en las tres formas.</li><li><b>Programada:</b> <b>5 s</b> de CPU tirados (100 %).</li><li><b>Interrupciones:</b> 500 × 20 µs = <b>10 ms</b> (0,2 %).</li><li><b>DMA:</b> 1 × 20 µs = <b>0,02 ms</b>.</li></ul>
+<p>⚠️ El tiempo de impresión <b>no cambia</b>: lo pone la impresora. Lo que cambia es <b>cuánta CPU se pierde</b>.</p>
+<p>🔗 <b>U1:</b> las mismas tres formas de E/S. <b>U2:</b> el sondeo es <b>ocupado en espera</b> (Peterson, TSL), mientras que esperar la interrupción es <b>BLOQUEADO</b>, que no gasta CPU.</p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> Un sistema <b>incrustado</b> controla un lavarropas: lee un sensor de temperatura que responde en <b>2 µs</b>, y la CPU no tiene ninguna otra tarea. ¿Qué forma de E/S elegís y por qué? ¿Y si fuera una PC multiusuario leyendo de un módem lento?</p>
+<p><b>2.</b> Una impresora imprime <b>50 caracteres por segundo</b>. Se mandan <b>1000 caracteres</b>, y cada interrupción cuesta <b>40 µs</b>. Calculá cuánto tarda la impresión y cuánta CPU se usa con E/S programada, con interrupciones y con DMA.</p>
+<h3>Corrección del tema 3</h3>
+<h4>1) ✅ Bien elegidas las dos. Te falta el argumento fuerte y hay un error en lo del DMA</h4>
+<p><b>Lavarropas → E/S programada.</b> Que la CPU no tenga otra tarea es una razón. La razón más fuerte es otra: <b>el sensor responde en 2 µs, y atender una interrupción cuesta más que eso</b> (guardar registros, cambio de contexto, volver). Cuando la espera es más corta que el costo de interrumpir, <b>el sondeo sale más barato</b>.</p>
+<p><b>PC multiusuario con módem lento → interrupciones (o DMA).</b> ✅ Mientras se espera cada carácter, la CPU atiende a otros procesos.</p>
+<p>⚠️ <b>Ojo con «DMA, que tal vez sea mucho más rápido».</b> El DMA <b>no acelera el módem</b>: el dispositivo va a su propia velocidad. Lo que hace es <b>liberar a la CPU</b>, porque pasa de una interrupción por carácter a una por búfer.</p>
+<h4>2) ⚠️ Las cuentas de CPU están perfectas, pero confundiste dos tiempos</h4>
+<table><tr><th></th><th>Duración de la impresión</th><th>CPU usada</th><th>% de CPU</th></tr><tr><td>Programada</td><td><b>20 s</b></td><td>20 s</td><td><b>100 %</b> ✅</td></tr><tr><td>Interrupciones</td><td><b>20 s</b> (no 0,04 s)</td><td>1000 × 40 µs = <b>40 ms</b></td><td><b>0,2 %</b> ✅</td></tr><tr><td>DMA</td><td><b>20 s</b> (no 0,00004 s)</td><td>1 × 40 µs = <b>0,04 ms</b></td><td><b>0,0002 %</b> ✅</td></tr></table>
+<p>Es la trampa que te marqué con ⚠️ en el tema: <b>la impresión siempre tarda 20 s</b>, porque la velocidad la pone la impresora (1000 / 50). Los 0,04 s y los 0,00004 s <b>no son lo que tarda la impresión</b>: son la CPU que se gasta. En un final, escribir «con DMA tarda 0,00004 s» te resta puntos aunque las cuentas estén bien.</p>
+<hr/>
+<hr/>
+<h2>Tema 4 — Capas del software de E/S, manejadores de interrupciones y drivers</h2>
+<h4>La intuición</h4>
+<p>Pensá en un restaurante:</p>
+<ul><li>el <b>mozo</b> atiende al cliente y no sabe cocinar (<b>software independiente del dispositivo</b>);</li><li>el <b>cocinero especialista</b> sabe hacer pizza o sushi (<b>driver</b>);</li><li>el <b>timbre de la cocina</b> avisa que el plato está listo (<b>interrupción</b>).</li></ul>
+<p>Cada uno habla solo con el de al lado.</p>
+<h4>El esquema de las 4 capas (fig. 5-11)</h4>
+<pre>  ┌────────────────────────────────────────────┐
+  │ Software de E/S en espacio de usuario      │  printf, spooler          ← tema 5
+  ├────────────────────────────────────────────┤
+  │ Software independiente del dispositivo     │  nombres, búferes,        ← tema 5
+  │                                            │  errores, tamaño de bloque
+  ├────────────────────────────────────────────┤
+  │ Drivers de dispositivos                    │  uno por tipo de dispositivo
+  ├────────────────────────────────────────────┤
+  │ Manejadores de interrupciones              │  despiertan al driver
+  ├════════════════════════════════════════════┤
+  │ Hardware (controladores y dispositivos)    │
+  └────────────────────────────────────────────┘</pre>
+<hr/>
+<h4>1) Manejadores de interrupciones (págs. 348–349)</h4>
+<p>La idea clave es <b>esconder las interrupciones</b> lo más abajo posible:</p>
+<pre> Driver:          inicia la E/S  →  down(sem)  ─── BLOQUEADO ───┐
+                                                              │
+ Interrupción:    ... el hardware termina ...  →  up(sem)  ─────┘  el driver vuelve a LISTO</pre>
+<p>El driver se bloquea con un <code>down</code> en un semáforo, un <code>wait</code> en una variable de condición o un <code>receive</code>. Cuando llega la interrupción, el manejador hace <code>up</code>, <code>signal</code> o <code>send</code>. Es lo mismo que viste en la U2.</p>
+<p><b>Los 10 pasos de software después de la interrupción</b> ★ (para recitarlos):</p>
+<pre>  1. Guardar los registros (incluido el PSW) que el hardware no guardó
+  2. Establecer el contexto del procedimiento de servicio (TLB, MMU, tabla de páginas)
+  3. Establecer una pila para el procedimiento de servicio
+  4. Reconocer al controlador de interrupciones (o rehabilitar las interrupciones)
+  5. Copiar los registros guardados a la tabla de procesos
+  6. Ejecutar el procedimiento de servicio (lee los registros del controlador)
+  7. Elegir qué proceso ejecutar a continuación         ← ¡puede ser OTRO!
+  8. Establecer el contexto de la MMU (y quizá el TLB) del proceso elegido
+  9. Cargar los registros del nuevo proceso, incluido su PSW
+ 10. Empezar a ejecutar el nuevo proceso</pre>
+<p>🧠 <b>Regla para acordarte:</b> guardar (1–5), atender (6), elegir (7), cargar (8–10).</p>
+<p>⚠️ <b>Por qué cuestan tanto las interrupciones:</b> son muchas instrucciones, y con memoria virtual hay que tocar tablas de páginas, la MMU (bits R y M) y el TLB. Por eso, en el tema 3, el sondeo le ganaba a las interrupciones cuando la espera era de pocos µs.</p>
+<hr/>
+<h4>2) Drivers de dispositivos (págs. 349–353)</h4>
+<ul><li><b>Qué es:</b> el código específico que maneja los registros de <b>un tipo</b> de controlador (o de una clase muy parecida).</li><li><b>Quién lo escribe:</b> el fabricante.</li><li><b>Dónde corre:</b> normalmente <b>en el kernel</b>.</li></ul>
+<table><tr><th>Driver en el kernel (lo habitual)</th><th>Driver en espacio de usuario (MINIX 3)</th></tr><tr><td>+ rápido, accede directo a los registros</td><td>+ aísla los errores: si el driver falla, el kernel sigue vivo</td></tr><tr><td>− un driver con errores tira abajo todo el SO</td><td>− necesita llamadas al sistema para tocar los registros, así que es más lento</td></tr></table>
+<p><b>Interfaz estándar:</b> el SO define una interfaz para los drivers de <b>bloque</b> y otra para los de <b>carácter</b> (leer un bloque, escribir una cadena). Así puede enchufar drivers escritos por terceros.</p>
+<p><b>Carga:</b> antes había que <b>recompilar el kernel</b>. Hoy se cargan <b>en forma dinámica</b> (desde MS-DOS en adelante).</p>
+<p><b>Estructura típica de un driver</b> ★:</p>
+<pre>  1. Validar los parámetros                  → si son inválidos, error
+  2. Traducir lo abstracto a lo concreto     → bloque 1234 → cilindro, cabeza, sector
+  3. ¿Dispositivo ocupado?                   → sí: encolar la petición
+  4. Revisar el hardware                     → ¿hay que encenderlo o arrancar el motor?
+  5. Escribir los comandos en los registros del controlador
+  6. ¿Esperar?  → operación lenta (disco): se BLOQUEA hasta la interrupción
+                → operación instantánea (desplazar la pantalla): no se bloquea
+  7. Comprobar los errores
+  8. Pasar los datos hacia arriba (al software independiente)
+  9. Devolver el estado a quien llamó
+ 10. ¿Hay más peticiones en la cola? → atender la siguiente; si no, bloquearse</pre>
+<p><b>Tres complicaciones reales</b> (se preguntan en el examen):</p>
+<ul><li><b>Reentrante:</b> puede llegar una interrupción que vuelva a llamar al <b>mismo driver</b> antes de que termine. Por ejemplo, llega un paquete de red mientras procesa otro.</li><li><b>Conexión en caliente (hot plug):</b> si sacan el USB a mitad de una lectura, el driver aborta sin romper estructuras del kernel y avisa a los que esperaban.</li><li><b>El driver no hace llamadas al sistema</b>, pero sí llama a procedimientos del kernel: pedir páginas fijas para búferes, y manejar la MMU, los temporizadores, el DMA y el controlador de interrupciones.</li></ul>
+<p>🔗 <b>U1:</b> controlador ≠ driver, y el microkernel. <b>U2:</b> el driver se bloquea con semáforos o monitores. <b>U3:</b> las páginas fijas, para que el DMA no escriba sobre una página desalojada.</p>
+<p>📖 <i>Tanenbaum 5.3.1–5.3.2, págs. 348–353 · Resumen de la cátedra, U5.</i></p>
+<p>(El simulador del recorrido de un <code>read</code> por las 4 capas lo armo en el tema 5, cuando completemos las dos capas de arriba.)</p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> Un proceso A está ejecutando cuando llega la interrupción del disco que termina la lectura del proceso B, que tiene <b>más prioridad</b>. Recorriendo los 10 pasos, ¿qué proceso sigue ejecutando al final y en qué paso se decide? ¿En qué estado queda A?</p>
+<p><b>2.</b> Un driver de red <b>no es reentrante</b>: mientras procesa el paquete 1 llega el paquete 2 y se vuelve a llamar al driver. ¿Qué puede salir mal? ¿Con qué tema de la U2 lo relacionás?</p>
+<h3>Corrección del tema 4</h3>
+<h4>1) ✅ Correcta: corre B, se decide en el paso 7 y A queda LISTO</h4>
+<p>Para la nota completa, sumá dos detalles:</p>
+<ul><li><b>B pasa de BLOQUEADO a LISTO en el paso 6</b>: el procedimiento de servicio hace el <code>up</code> sobre el semáforo del driver. En el paso 7 el planificador <b>elige</b> a B, que ya está LISTO.</li><li><b>A queda LISTO, no BLOQUEADO</b>: A no pidió ninguna E/S, solo lo <b>expulsaron</b> (planificación apropiativa, U2). Sus registros quedaron guardados en la tabla de procesos (pasos 1 y 5).</li></ul>
+<h4>2) ✅ Correcta: condición de carrera</h4>
+<p>Así lo desarrollaría en el final. El driver usa <b>variables compartidas</b>: el búfer del paquete, un puntero y un contador. La segunda llamada entra a mitad de la primera y <b>pisa esos valores</b>, así que el paquete 1 queda corrupto o se pierde. Es una <b>condición de carrera</b> sobre una <b>sección crítica</b> (U2). La solución es que el driver sea <b>reentrante</b>: que no guarde el estado de cada llamada en variables globales, o que proteja esas variables con exclusión mutua.</p>
+<hr/>
+<hr/>
+<h2>Tema 5 — Software independiente del dispositivo, búferes, spooling y el recorrido de un read</h2>
+<h4>La intuición</h4>
+<p>El software independiente del dispositivo es el <b>mostrador único</b> de una oficina: vos hacés el trámite siempre igual, y atrás lo derivan a la ventanilla que corresponde (el driver).</p>
+<h4>1) Las 5 funciones del software independiente del dispositivo (fig. 5-13) ★</h4>
+<table><tr><th>Función</th><th>Qué hace</th><th>Ejemplo o detalle</th></tr><tr><td><b>Interfaz uniforme</b></td><td>cada driver ofrece las mismas funciones mediante una <b>tabla de apuntadores a funciones</b></td><td>el SO no sabe si el disco es SATA, IDE o SCSI</td></tr><tr><td>↳ <b>Nombres</b></td><td><code>/dev/disk0</code> → nodo-i del archivo especial</td><td><b>nº mayor = qué driver</b>, <b>nº menor = qué unidad</b> (🔗 U4)</td></tr><tr><td>↳ <b>Protección</b></td><td>los dispositivos son archivos con nombre</td><td>se les aplican los permisos <code>rwx</code> de siempre</td></tr><tr><td><b>Búfer</b></td><td>desacopla la velocidad del dispositivo de la del proceso</td><td>los cuatro esquemas, abajo</td></tr><tr><td><b>Reporte de errores</b></td><td>errores de <b>programación</b> → código de error; errores de <b>E/S</b> → primero el driver</td><td>sigue en la tabla de errores</td></tr><tr><td><b>Dispositivos dedicados</b></td><td><code>open</code> falla si el dispositivo está ocupado, <b>o</b> el proceso se bloquea en una cola</td><td>un grabador de CD</td></tr><tr><td><b>Tamaño de bloque uniforme</b></td><td>varios sectores forman un bloque lógico</td><td>arriba todos ven el mismo tamaño</td></tr></table>
+<h4>2) Los cuatro esquemas de búfer: leer de un módem (fig. 5-15) ★</h4>
+<pre> (a) sin búfer        (b) búfer en usuario   (c) kernel + copia     (d) doble búfer
+ usuario [c]          usuario [■■■■□□]       usuario [      ]       usuario [      ]
+    ↑ 1 car.             ↑                       ↑ copia                ↑ copia
+ kernel               kernel                 kernel  [■■■■■■]       kernel [■■■■■■][■■□□]
+    ↑                    ↑                       ↑                      ↑
+ módem                módem                  módem                  módem</pre>
+<table><tr><th></th><th>Problema</th></tr><tr><td>(a)</td><td>se despierta al proceso <b>por cada carácter</b></td></tr><tr><td>(b)</td><td>¿y si la página del búfer <b>está en disco</b>? Fijarla en memoria quita páginas disponibles</td></tr><tr><td>(c)</td><td>mientras se trae esa página, el búfer del kernel está lleno y <b>se pierden caracteres</b></td></tr><tr><td>(d)</td><td>✅ uno se copia mientras el otro recibe. También existe el <b>búfer circular</b>, con dos apuntadores</td></tr></table>
+<p>Ejemplo: 1000 caracteres con búferes de 100. Con (a), <b>1000 activaciones</b> del proceso; con (b), (c) o (d), <b>10</b>.</p>
+<p><b>Búfer en la salida:</b> en un <code>write</code>, el kernel <b>copia al búfer propio y desbloquea enseguida</b> al proceso, que puede reutilizar su búfer.</p>
+<p>⚠️ <b>El costo son las copias.</b> En la red (fig. 5-16) hay <b>5 copias</b>: usuario → kernel → controlador → red → kernel del receptor → usuario del receptor. El controlador tiene su propio búfer porque, una vez empezada la transmisión, <b>tiene que mantener la velocidad</b>: si el DMA le roba el bus y falta una palabra, el paquete se arruina.</p>
+<h4>3) Errores: de programación vs. de E/S</h4>
+<table><tr><th>De programación</th><th>De E/S real</th></tr><tr><td>leer de la impresora, una dirección de búfer inválida, el disco 3 cuando hay 2</td><td>un sector dañado, una cámara apagada</td></tr><tr><td>→ <b>código de error</b> al que llamó</td><td>→ <b>el driver reintenta</b>; si no puede, sube: diálogo (reintentar, ignorar, terminar) o código de error</td></tr><tr><td></td><td>si se dañó la <b>raíz</b> o la <b>lista de libres</b>, quizá el sistema termine</td></tr></table>
+<h4>4) Software en espacio de usuario</h4>
+<ul><li><b>Bibliotecas:</b> <code>printf</code> y <code>scanf</code> <b>dan formato</b>, y después llaman a <code>write</code> o <code>read</code>. <i>Según la cátedra: la biblioteca hace el formato; el kernel, la transferencia.</i></li><li><b>Spooling</b> (la forma de compartir un dispositivo dedicado):</li><li>Hay un <b>demonio</b> y un <b>directorio de spool</b>.</li><li>El proceso deja el archivo completo en el directorio.</li><li><b>Solo el demonio</b> puede abrir <code>/dev/lp</code>, así que nadie lo acapara.</li><li>También se usa en la red (USENET).</li><li>🔗 U2: el directorio de spool es el ejemplo clásico de <b>condición de carrera</b>.</li></ul>
+<h4>5) El recorrido de un <code>read</code> (fig. 5-17) ★★</h4>
+<pre> BAJA ↓                                              SUBE ↑
+ 1 usuario:     read → TRAP                           7 usuario: read devuelve, sigue
+ 2 independ.:   ¿está en la caché de búfer?           6 manejador: lee el estado, up() → despierta
+ 3 driver:      no → registros del controlador        5 hardware: interrupción
+ 4 el proceso se BLOQUEA ──────── el disco trabaja ────────┘</pre>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> Dos procesos hacen <code>read</code> del <b>mismo bloque</b> de un archivo, uno después del otro. Recorré las capas para cada uno: ¿llegan los dos al driver? ¿Cuántas interrupciones hay en total y cuántas veces se bloquea cada proceso?</p>
+<p><b>2.</b> Un sistema sin spooling deja que cualquier proceso haga <code>open("/dev/lp0")</code>. ¿Qué problema concreto aparece? ¿Qué tres elementos introduce el spooling para resolverlo, y por qué la protección del archivo especial es clave?</p>
+<h3>Corrección del tema 5</h3>
+<h4>1) ✅ Correcta: P1 baja hasta el disco y P2 se corta en la caché</h4>
+<p>En total: <b>1 interrupción</b>, P1 se bloquea <b>1 vez</b> y P2 <b>ninguna</b>.</p>
+<p>⚠️ Un detalle de capas: pusiste que <b>el manejador</b> guarda el bloque en la caché y se lo entrega al usuario. <b>No</b>: el manejador solo hace <code>up</code> y despierta al driver. Después, <b>el driver</b> revisa errores y pasa el bloque hacia arriba, y <b>el software independiente</b> lo guarda en la caché de búfer y lo copia a <code>buf</code>. Lo podés ver en el simulador: los pasos van <b>man → drv → ind → usr</b>.</p>
+<h4>2) ✅ Correcta y completa</h4>
+<p>La parte central es el <b>acaparamiento</b>: un proceso abre <code>/dev/lp0</code> y no lo usa durante horas. Los tres elementos (demonio, directorio de spool y permisos solo para el demonio) y el porqué de la protección están perfectos.</p>
+<p>Lo de la <b>salida intercalada</b> está bien como idea, aunque si la impresora se maneja como <b>dispositivo dedicado</b>, el segundo <code>open</code> falla y no se mezcla nada. El libro plantea el problema como acaparamiento.</p>
+<hr/>
+<hr/>
+<h2>Tema 6 — Hardware de disco, RAID, CD y DVD</h2>
+<h4>1) Disco magnético (págs. 361–363)</h4>
+<pre>        eje
+         │        ← todos los brazos se mueven JUNTOS
+   ══════╪══════  plato 1  ─ cabeza 0 (arriba), cabeza 1 (abajo)
+   ══════╪══════  plato 2  ─ cabeza 2, cabeza 3
+         │
+   pista  = un círculo en una superficie
+   cilindro = las pistas a la misma distancia del eje en todas las superficies
+   sector  = la unidad mínima de lectura/escritura (512 B)</pre>
+<ul><li><b>IDE/SATA:</b> traen un <b>microcontrolador dentro de la unidad</b>: guarda pistas en caché y reasigna bloques defectuosos.</li><li><b>Búsquedas traslapadas:</b> el controlador busca en varios discos a la vez, pero hay <b>una sola transferencia por vez</b> entre el controlador y la memoria.</li><li><b>Zonas:</b> las pistas de afuera tienen <b>más sectores</b>. Para ocultarlo, el disco le muestra al SO una <b>geometría virtual</b> (x cilindros, y cabezas, z sectores) y el controlador traduce.</li><li><b>Límite de la PC:</b> 65.535 cilindros × 16 cabezas × 63 sectores × 512 B = <b>31,5 GB</b>. Para superarlo se usa <b>LBA</b>: los sectores se numeran 0, 1, 2… sin geometría.</li></ul>
+<p>⚠️ En los últimos 20 años la capacidad mejoró <b>50.000 veces</b>, pero la búsqueda solo <b>7 veces</b>. Las partes mecánicas son lentas, y por eso existen los temas 7 y 8.</p>
+<h4>2) RAID (págs. 363–367) ★★★</h4>
+<p><b>Idea:</b> una caja de discos más un controlador RAID. <b>El SO lo ve como un solo disco grande (SLED)</b>, sin cambiar el software.</p>
+<pre> RAID 0           RAID 4                      RAID 5 (paridad rotando)
+ D1 D2 D3 D4      D1 D2 D3 D4 Par             D1   D2   D3    D4    D5
+ 0  1  2  3       0  1  2  3  P0-3            0    1    2     3     P0-3
+ 4  5  6  7       4  5  6  7  P4-7            4    5    6     P4-7  7
+ 8  9  10 11      8  9  10 11 P8-11           8    9    P8-11 10    11</pre>
+<table><tr><th>Nivel</th><th>Reparte</th><th>Redundancia</th><th>Tolera</th><th>+</th><th>−</th></tr><tr><td><b>0</b></td><td>bandas</td><td><b>ninguna</b></td><td><b>0</b></td><td>rápido con peticiones grandes</td><td><b>no es un RAID verdadero</b>; falla cada T ÷ N</td></tr><tr><td><b>1</b></td><td>bandas</td><td><b>espejo</b></td><td>1 por par</td><td>lectura ×2, recuperar = copiar</td><td>el doble de discos</td></tr><tr><td><b>2</b></td><td><b>bits</b></td><td>Hamming (4 + 3)</td><td>1</td><td>transferencia inmensa</td><td>discos <b>sincronizados</b>, muchos discos</td></tr><tr><td><b>3</b></td><td><b>bits</b></td><td>1 disco de paridad</td><td>1</td><td>más simple que el 2</td><td>sincronizados; pocas peticiones por segundo</td></tr><tr><td><b>4</b></td><td>bandas</td><td>1 disco de paridad (<b>XOR</b>)</td><td>1</td><td>no hay que sincronizar</td><td>escritura chica = <b>2 L + 2 E</b>; <b>cuello de botella</b></td></tr><tr><td><b>5</b></td><td>bandas</td><td>paridad <b>distribuida</b></td><td>1</td><td>sin cuello de botella</td><td>reconstruir es complejo</td></tr></table>
+<p><b>Ejemplo resuelto (XOR):</b> D1 = 1011, D2 = 0110, D3 = 1100, D4 = 0001.</p>
+<ul><li><b>Paridad:</b> 1011 ⊕ 0110 = 1101; ⊕ 1100 = 0001; ⊕ 0001 = <b>P = 0000</b>.</li><li><b>Falla D3:</b> D3 = 1011 ⊕ 0110 ⊕ 0001 ⊕ 0000 = <b>1100</b> ✓.</li><li><b>D2 pasa a 0111:</b> P nueva = P vieja ⊕ D2 viejo ⊕ D2 nuevo = 0000 ⊕ 0110 ⊕ 0111 = <b>0001</b>. Cuesta 2 lecturas y 2 escrituras.</li></ul>
+<p><b>Confiabilidad de RAID 0:</b> 4 discos de 20.000 h fallan cada 20.000 ÷ 4 = <b>5000 h</b>. El SLED es 4 veces más confiable.</p>
+<p>⚠️ «Nivel» <b>no es jerarquía</b>. Y un bit de paridad <b>corrige</b> un disco caído porque <b>se sabe cuál falló</b>.</p>
+<h4>3) CD, CD-R, CD-RW y DVD (págs. 367–376), lo justo</h4>
+<table><tr><th></th><th>Cómo graba</th><th>Dato clave</th></tr><tr><td><b>CD-ROM</b></td><td><b>hoyos y áreas lisas</b> en una <b>sola espiral</b>; 1 = transición</td><td><b>velocidad lineal constante</b> (530 → 200 RPM); sector de 2048 B de datos + ECC; <b>eficiencia del 28 %</b>; 1x = 75 sectores/s = 150 KB/s</td></tr><tr><td><b>CD-R</b></td><td>el láser oscurece un <b>colorante</b> (oro en lugar de aluminio)</td><td>escritura incremental: <b>una VTOC por pista</b>, multisesión</td></tr><tr><td><b>CD-RW</b></td><td>aleación <b>cristalina ↔ amorfa</b>, con 3 potencias de láser</td><td>no reemplazó al CD-R: es más caro, y el CD-R no se borra por accidente</td></tr><tr><td><b>DVD</b></td><td>hoyos más chicos, espiral más apretada, <b>láser rojo</b></td><td><b>4,7 / 8,5 / 9,4 / 17 GB</b> (lados × capas)</td></tr></table>
+<p><b>Ejemplo resuelto (capacidad de un CD):</b> 74 min × 60 × 75 sectores × 2048 B = 681.984.000 B = <b>650 MB</b> (con MB = 2²⁰).</p>
+<p>🔗 <b>U4:</b> ISO 9660 con archivos contiguos. <b>U1:</b> paridad y Hamming.</p>
+<hr/>
+<h4>Preguntas rápidas (con tus palabras, cortitas 😉)</h4>
+<p><b>1.</b> RAID 5 con 4 discos de datos y una banda de 4 bits por disco: D1 = 1001, D2 = 0011, D3 = 1110, D4 = 0101. Calculá la paridad. Si falla D2, reconstruilo. Si después de reparar D4 pasa a 1100, ¿cuál es la nueva paridad y cuántos accesos hacen falta?</p>
+<p><b>2.</b> Un servidor de base de datos hace <b>muchísimas escrituras chicas</b>. El administrador duda entre <b>RAID 4</b> y <b>RAID 5</b>. ¿Cuál le recomendás y por qué? ¿Y por qué no RAID 0, si es el más rápido?</p>
+<h3>Corrección del tema 6</h3>
+<h4>1) ✅ Las tres cuentas dan bien. Ojo con cómo las nombrás y te faltó una parte</h4>
+<pre> Paridad:   1001 ⊕ 0011 = 1010 ⊕ 1110 = 0100 ⊕ 0101 = 0001   ✓ P = 0001
+ Falla D2:  D2 = 1001 ⊕ 1110 ⊕ 0101 ⊕ 0001 = 0011            ✓
+ D4 → 1100: P nueva = 0001 ⊕ 0101 ⊕ 1100 = 1000              ✓</pre>
+<p>⚠️ Pusiste «si falla D2, <b>la paridad</b> queda en 0011». No: la paridad <b>sigue siendo 0001</b>. Lo que da 0011 es <b>D2 reconstruido</b>, que coincide con el original. En un final, esa frase te la marcan.</p>
+<p>⚠️ <b>Te faltó cuántos accesos hacen falta:</b> <b>2 lecturas</b> (D4 viejo y P vieja) + <b>2 escrituras</b> (D4 nuevo y P nueva) = <b>4 accesos</b>.</p>
+<h4>2) ✅ RAID 5 está bien. ⚠️ El argumento contra RAID 0 está mal</h4>
+<ul><li><b>RAID 5:</b> ✅ la paridad distribuida evita el cuello de botella del disco de paridad.</li><li><b>RAID 0:</b> que un disco falle <b>no tiene nada que ver con el tamaño de las escrituras</b>. La probabilidad la dan los discos: el arreglo falla cada <b>T ÷ N</b>. Los argumentos correctos son dos:</li><li><b>No tiene redundancia.</b> Si cae un disco, la base de datos pierde todo, y en una base de datos eso es inaceptable.</li><li><b>Con peticiones chicas, RAID 0 ni siquiera aprovecha el paralelismo.</b> El libro dice que rinde peor cuando se pide de a un sector. Así que su ventaja de velocidad se pierde en este caso.</li></ul>
+<p>🧠 <b>Extra para lucirte:</b> aun en RAID 5, cada escritura chica cuesta <b>2 L + 2 E</b>. RAID 1 escribe solo <b>2 veces</b> y sin leer, a cambio de tener el doble de discos.</p>
+<hr/>
+<hr/>
+<h2>Tema 7 — Formato del disco y tiempo de acceso</h2>
+<h4>1) Los tres pasos para preparar un disco (págs. 375–379)</h4>
+<pre> FORMATO DE BAJO NIVEL         →  PARTICIONADO            →  FORMATO DE ALTO NIVEL (por partición)
+ pistas y sectores:               sector 0 = MBR:             bloque de arranque, libres
+ [preámbulo|datos 512|ECC 16]     código + tabla de 4         (lista o mapa de bits), raíz,
+ + sectores de repuesto           particiones, 1 activa       FS vacío</pre>
+<p><b>El sector:</b></p>
+<ul><li>el <b>preámbulo</b> marca el inicio y trae el nº de cilindro y de sector;</li><li>los <b>datos</b> suelen ser 512 B;</li><li>el <b>ECC</b>, unos 16 B.</li></ul>
+<p>⚠️ El formato se come <b>cerca del 20 %</b> de la capacidad.</p>
+<p><b>Desajuste de cilindros (cylinder skew):</b> el sector 0 de cada pista se <b>corre</b> respecto del de la anterior. Así, al terminar una pista y saltar a la siguiente, el sector 0 <b>todavía no pasó</b>.</p>
+<div class="clave"><b>Ejemplo resuelto:</b> 10.000 RPM → 6 ms por vuelta; 300 sectores → un sector cada <b>20 µs</b>. Si la búsqueda de pista a pista tarda 800 µs → 800 / 20 = <b>40 sectores</b> de desajuste.</div>
+<p><b>Velocidad máxima:</b> se lee <b>una pista por vuelta</b>. 300 × 512 = 153.600 B en 6 ms = <b>24,4 MB/s</b>, aunque la interfaz dé 160 MB/s.</p>
+<p><b>Entrelazado (interleaving):</b> si el controlador tiene búfer para <b>un solo sector</b>, mientras lo copia <b>se le pasa el siguiente</b> y tiene que esperar casi una vuelta. La solución es numerar con huecos:</p>
+<pre> sin entrelazar:   0 1 2 3 4 5 6 7
+ simple:           0 4 1 5 2 6 3 7     ← un sector de hueco para copiar
+ doble:            0 3 6 1 4 7 2 5</pre>
+<p>Si el controlador guarda <b>una pista entera</b>, no hace falta entrelazar.</p>
+<p><b>Arranque:</b> BIOS → MBR → partición <b>activa</b> → su sector de arranque → cargador → kernel. 🔗 U1 y U4.</p>
+<p><b>Los gigas:</b> «200 GB» = 200 × 10⁹ B. Con formato quedan 170 × 10⁹ B. El SO divide por <b>2³⁰</b> y muestra <b>158 GB</b>.</p>
+<h4>2) Tiempo de acceso ★★★ (el ejercicio de la práctica)</h4>
+<pre> TmLW = BÚSQUEDA  +  RETARDO ROTACIONAL  +  TRANSFERENCIA  +  SOBRECARGA DEL CONTROLADOR
+        (mover el     (MEDIA vuelta =        (tamaño /
+         brazo)        30.000 / RPM ms)       velocidad)</pre>
+<p><b>Ejemplo resuelto (práctica de la cátedra):</b> 512 B, 7200 RPM, búsqueda 6,8 ms, 19 MB/s, controlador 2 ms.</p>
+<ol><li>Una vuelta: 60.000 / 7200 = <b>8,33 ms</b> → media vuelta = <b>4,167 ms</b>.</li><li>Transferencia: 512 / 19.000.000 = <b>0,027 ms</b>.</li><li>TmLW = 6,8 + 4,167 + 0,027 + 2 = <b>12,99 ms</b>.</li></ol>
+<p>⚠️ <b>Las trampas del ejercicio:</b></p>
+<ul><li>El retardo rotacional es <b>media vuelta</b>, no una vuelta entera.</li><li>La transferencia de un sector es <b>despreciable</b>: el 0,2 % del total. <b>Domina la búsqueda.</b> Por eso conviene leer bloques grandes (🔗 U4, tamaño de bloque) y <b>planificar el brazo</b> (que es el tema 8).</li></ul>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> Un disco de <b>15.000 RPM</b> tiene búsqueda media de <b>4 ms</b>, transfiere a <b>100 MB/s</b>, el bloque es de <b>8 KB</b> (8192 B) y el controlador agrega <b>0,5 ms</b>. Calculá el TmLW paso a paso. ¿Qué porcentaje es la transferencia?</p>
+<p><b>2.</b> Un disco de <b>7200 RPM</b> tiene <b>400 sectores por pista</b>, y la búsqueda de pista a pista tarda <b>1 ms</b>. ¿Cuánto desajuste de cilindros necesita? ¿Qué pasa si se formatea <b>sin</b> desajuste y se lee un archivo que ocupa dos pistas seguidas?</p>
+<h3>Corrección del tema 7</h3>
+<h4>1) ✅ Los resultados están bien: 6,58 ms y 1,2 %</h4>
+<p>En el final te piden <b>«paso a paso»</b>, y si ponés solo el resultado perdés puntos. Así lo tendrías que escribir:</p>
+<pre> 1 vuelta = 60.000 / 15.000 = 4 ms   →   media vuelta = 2 ms
+ Transferencia = 8192 / 100.000.000 = 0,082 ms
+ TmLW = 4 + 2 + 0,082 + 0,5 = 6,582 ms
+ % transferencia = 0,082 / 6,582 = 1,2 %</pre>
+<h4>2) ✅ Los 48 sectores están bien. Afiná el «una vuelta completa»</h4>
+<ul><li>1 vuelta = 60.000 / 7200 = 8,33 ms.</li><li>Un sector pasa cada 8333 µs / 400 = 20,83 µs.</li><li>Durante la búsqueda pasan 1000 / 20,83 = <b>48 sectores</b>. ✓</li></ul>
+<p>Sin desajuste, la espera es <b>casi</b> una vuelta, no una completa: cuando la cabeza llega, el sector 0 pasó hace 48 sectores, así que espera las 352 posiciones que faltan, unos 7,3 ms. Ese costo se paga <b>en cada cambio de pista</b>. ⚠️ Fijate también que escribiste «si no se formatea sin desajuste», que es una doble negación: querías decir «si se formatea sin desajuste».</p>
+<hr/>
+<hr/>
+<h2>Tema 8 — Planificación del brazo, errores y almacenamiento estable</h2>
+<p><b>El ejercicio práctico más típico de la unidad.</b></p>
+<h4>1) Los algoritmos (págs. 379–382)</h4>
+<p><b>La intuición:</b> el brazo es un <b>ascensor</b> y las peticiones son pisos. El driver guarda una <b>tabla por cilindro</b> con las peticiones pendientes y elige en qué orden atenderlas.</p>
+<p><b>Ejemplo del libro:</b> 40 cilindros, el brazo en <b>11</b> subiendo, y llegan peticiones para <b>1, 36, 16, 34, 9, 12</b>.</p>
+<pre> cil:  0   1        9  11 12  16                 34 36   39
+ FCFS      ◄────────────┤  11→1→36→16→34→9→12          = 111
+ SSF       12, 9, 16, 1, 34, 36    (siempre el más cercano) =  61
+ Elevador  12, 16, 34, 36 ║ gira ║ 9, 1                   =  60</pre>
+<table><tr><th>Algoritmo</th><th>Regla</th><th>Orden</th><th>Movimientos</th><th><b>Total</b></th></tr><tr><td><b>FCFS</b></td><td>orden de llegada</td><td>1, 36, 16, 34, 9, 12</td><td>10+35+20+18+25+3</td><td><b>111</b></td></tr><tr><td><b>SSF/SSTF</b></td><td>el <b>más cercano</b></td><td>12, 9, 16, 1, 34, 36</td><td>1+3+7+15+33+2</td><td><b>61</b></td></tr><tr><td><b>Elevador</b></td><td>sigue en un sentido mientras haya peticiones, después <b>invierte el bit</b></td><td>12, 16, 34, 36, 9, 1</td><td>1+4+18+2+27+8</td><td><b>60</b></td></tr><tr><td>SCAN*</td><td>como el elevador pero <b>llega al extremo</b> (39)</td><td>12, 16, 34, 36, (39), 9, 1</td><td>1+4+18+2+3+30+8</td><td>66</td></tr><tr><td>C-LOOK*</td><td>siempre hacia arriba: al final <b>salta</b> a la más baja</td><td>12, 16, 34, 36, 1, 9</td><td>1+4+18+2+<b>35</b>+8</td><td>68 (33 sin el salto)</td></tr></table>
+<p>\* No están en el libro: son la terminología habitual. El «elevador» del libro es en realidad <b>LOOK</b>.</p>
+<p>⚠️ <b>Lo que más se pregunta:</b></p>
+<ul><li><b>SSF = el SJF del disco</b> (🔗 U2): minimiza el recorrido, pero con el disco cargado el brazo se queda en el medio y los extremos sufren <b>inanición</b>. Tiempo mínimo y equidad <b>están en conflicto</b>.</li><li><b>Elevador:</b> usa <b>un solo bit</b> (ARRIBA/ABAJO), su movimiento está acotado a <b>2 × cilindros</b> y <b>no tiene inanición</b>. Con estos datos le gana a SSF por poco, pero <b>en general es peor</b>.</li><li><b>C-SCAN/C-LOOK</b> (Teory): dan <b>tiempos de respuesta más parejos</b>.</li><li>Todo esto supone que <b>la geometría virtual es igual a la real</b>. Si no, lo planifica <b>el controlador</b> por dentro.</li><li><b>Otras ideas:</b> el <b>cambio de cabeza</b> dentro de un cilindro es casi gratis. El controlador <b>guarda pistas enteras en su caché</b>, y esa caché es <b>independiente</b> de la del SO.</li></ul>
+<p>🧠 <b>Cómo resolver el ejercicio en el final:</b> escribí el orden, después la resta de cada tramo y al final la suma. Y <b>aclará</b> si contás el salto de C-SCAN/C-LOOK.</p>
+<h4>2) Errores de disco (págs. 382–385)</h4>
+<p><b>Sector defectuoso</b> (fig. 5-30, el sector 7 está malo):</p>
+<pre> (a) defecto:        0 1 2 3 4 5 6 ✖ 8 9 …  29  R R
+ (b) sustitución:    0 1 2 3 4 5 6 ✖ 8 9 …  29  7 R    ← un repuesto pasa a ser el 7
+ (c) desplazamiento: 0 1 2 3 4 5 6 ✖ 7 8 …  28  29 R   ← todo se corre uno</pre>
+<ul><li><b>(c)</b> rinde mejor, porque la pista se lee en una vuelta, pero hay que reescribir 23 preámbulos.</li><li><b>Durante el uso</b> se aplica <b>(b)</b>: los otros sectores ya tienen datos.</li></ul>
+<p><b>Errores de búsqueda:</b></p>
+<ul><li>El controlador compara el cilindro del preámbulo con el que esperaba.</li><li>Si no coinciden, el driver manda <b>recalibrate</b>: el brazo va lo más afuera posible y el cilindro interno vuelve a 0.</li><li>Los <b>discos AV</b> nunca recalibran, porque meterían huecos en el video.</li></ul>
+<h4>3) Almacenamiento estable (págs. 385–388) ★</h4>
+<p><b>Objetivo:</b> que una escritura <b>se haga entera o no se haga</b>, sin dejar mezclas. Usa <b>dos discos</b> y tiene tres operaciones:</p>
+<ol><li><b>Escritura estable:</b> escribir y releer la unidad 1 (con reintentos y repuestos). <b>Recién después</b>, la unidad 2.</li><li><b>Lectura estable:</b> leer la 1; si el ECC falla n veces, leer la 2.</li><li><b>Recuperación:</b> comparar los pares.</li><li>Si son <b>iguales</b>, no se hace nada.</li><li>Si <b>uno tiene ECC malo</b>, se pisa con el bueno.</li><li>Si son <b>distintos y los dos buenos</b>, se copia la <b>1 sobre la 2</b>.</li></ol>
+<p><b>Qué pasa si se cae la CPU</b> (fig. 5-31):</p>
+<table><tr><th>Momento de la caída</th><th>Disco 1</th><th>Disco 2</th><th>Recuperación</th><th>Queda</th></tr><tr><td>(a) antes de todo</td><td>viejo</td><td>viejo</td><td>nada</td><td><b>viejo</b></td></tr><tr><td>(b) escribiendo la 1</td><td>✖ ECC</td><td>viejo</td><td>2 → 1</td><td><b>viejo</b></td></tr><tr><td>(c) entre la 1 y la 2</td><td>nuevo</td><td>viejo</td><td>1 → 2</td><td><b>nuevo</b> ← punto sin retorno</td></tr><tr><td>(d) escribiendo la 2</td><td>nuevo</td><td>✖ ECC</td><td>1 → 2</td><td><b>nuevo</b></td></tr><tr><td>(e) después de las dos</td><td>nuevo</td><td>nuevo</td><td>nada</td><td><b>nuevo</b></td></tr></table>
+<p><b>Mejora:</b> anotar en <b>RAM no volátil (CMOS)</b> qué bloque se estaba escribiendo, para revisar solo ese.</p>
+<p>🔗 <b>U4:</b> la bitácora y las operaciones idempotentes. <b>RAID 1:</b> también son dos copias, pero RAID <b>no</b> protege contra una escritura cortada a la mitad.</p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> Un disco tiene <b>200 cilindros</b> (0–199) y el brazo en <b>53</b>, subiendo. Las peticiones son <b>98, 183, 37, 122, 14, 124, 65, 67</b>. Calculá el recorrido total con <b>FCFS</b>, <b>SSF</b> y el <b>elevador</b>. (Hacelo a mano y después verificalo con el simulador.)</p>
+<p><b>2.</b> Durante una escritura estable se corta la luz justo después de que el disco 1 terminó y se verificó, pero antes de empezar el disco 2. Al volver, ¿qué valor queda y por qué? ¿Por qué el algoritmo exige terminar el disco 1 <b>antes</b> de tocar el disco 2?</p>
+<h3>Corrección del tema 8</h3>
+<h4>1) ⚠️ SSF y elevador están bien, FCFS no</h4>
+<table><tr><th></th><th>Tu respuesta</th><th>Correcto</th><th>Orden y tramos</th></tr><tr><td><b>FCFS</b></td><td>714 ❌</td><td><b>640</b></td><td>53→98→183→37→122→14→124→65→67 = 45+85+146+85+108+110+59+2</td></tr><tr><td><b>SSF</b></td><td>236 ✅</td><td>236</td><td>53→65→67→37→14→98→122→124→183 = 12+2+30+23+84+24+2+59</td></tr><tr><td><b>Elevador</b></td><td>299 ✅</td><td>299</td><td>53→65→67→98→122→124→183 ‖ 37→14 = 130 + 146 + 23</td></tr></table>
+<p>Lo verifiqué con el motor del simulador. En FCFS seguramente se te fue una resta. Por eso, de nuevo: <b>escribí cada tramo</b>. Si ponés solo el total y está mal, te ponen 0. Si los tramos están y hay un error de suma, te dan puntaje parcial.</p>
+<p>🧠 Fijate en lo que muestra el ejemplo: con el brazo en 53, <b>SSF (236) le gana al elevador (299)</b>. En el ejemplo del libro pasaba al revés (61 contra 60). No hay un ganador fijo: depende de los datos.</p>
+<h4>2) Parcial: el valor está bien, pero falta el porqué</h4>
+<p>✅ Queda el valor <b>nuevo</b>. Es el caso <b>(c)</b>: la recuperación ve que los dos bloques están bien y son distintos, y copia el <b>1 sobre el 2</b>.</p>
+<p>❌ Te faltó contestar <b>por qué el disco 1 tiene que terminar antes de tocar el 2</b>. Si escribiera los dos a la vez y se cortara la luz, <b>los dos</b> podrían quedar a medio escribir: perderías el viejo y el nuevo. Escribiendo en orden, <b>siempre queda al menos una copia buena</b>: la vieja si la caída fue durante el 1, la nueva si fue después. Esa es la frase del examen.</p>
+<hr/>
+<hr/>
+<h2>Tema 9 — Relojes</h2>
+<h4>1) El hardware (págs. 388–390)</h4>
+<p><b>Intuición:</b> un metrónomo. El hardware solo hace «tic» cada cierto tiempo, y todo lo demás es software.</p>
+<pre> cristal ──pulsos──► [contador] ──llega a 0──► INTERRUPCIÓN
+ (500 MHz)              ▲
+                        └── se carga desde el [registro contenedor]</pre>
+<ul><li><b>Modo de un solo disparo:</b> cuenta hasta 0, interrumpe y se detiene.</li><li><b>Modo de onda cuadrada:</b> al llegar a 0 se recarga solo desde el registro contenedor, así que genera <b>pulsos de reloj</b> periódicos.</li><li>La frecuencia de interrupción <b>la elige el software</b>: es la ventaja del reloj programable.</li><li><b>Reloj de respaldo con pila</b> (🔗 U1, el CMOS): se lee al arrancar. A partir de ahí la hora se cuenta en pulsos desde una referencia: <b>1/1/1970 UTC</b> en UNIX y <b>1/1/1980</b> en Windows.</li></ul>
+<p><b>Ejemplo:</b></p>
+<ul><li>Con un cristal de 500 MHz llega un pulso cada <b>2 ns</b>.</li><li>Con un registro de 32 bits, el intervalo máximo es 2³² × 2 ns ≈ <b>8,6 s</b>.</li></ul>
+<h4>2) El software: las 6 tareas del driver (págs. 390–392)</h4>
+<ol><li>Mantener la <b>hora del día</b>.</li><li>Controlar el <b>quantum</b>: en cada pulso hace −1, y al llegar a 0 llama al planificador. 🔗 U2: el proceso pasa a <b>LISTO</b>.</li><li><b>Contabilizar la CPU</b>: cada pulso se le carga al proceso que estaba ejecutando.</li><li>Atender la llamada <b>alarm</b> de los procesos.</li><li>Manejar los <b>temporizadores guardianes</b> (watchdogs) del kernel.</li><li>Hacer <b>perfilamiento</b>: un histograma del PC.</li></ol>
+<p><b>Desbordamiento (fig. 5-33):</b> a 60 Hz, un contador de 32 bits dura 2³² / 60 / 86.400 ≈ <b>828 días ≈ 2,3 años</b>. Hay tres soluciones:</p>
+<pre> (a) [ 64 bits: pulsos desde 1970 ]                     ← caro de actualizar
+ (b) [ 32 bits: segundos ] + [ pulsos del segundo actual ]  ← 136 años
+ (c) [ 32 bits: pulsos desde el arranque ] + hora de arranque en segundos</pre>
+<p><b>Muchas alarmas con un solo reloj (fig. 5-34)</b> ★: la lista guarda valores <b>relativos al nodo anterior</b>.</p>
+<pre> hora = 4200    siguiente señal = 3
+ encabezado → [3] → [4] → [6] → [2] → [1]
+ dispara en:  4203  4207  4213  4215  4216</pre>
+<ul><li>En cada pulso solo se decrementa <b>la cabeza</b>.</li><li><b>Para insertar 4210:</b> recorrés acumulando (4203, 4207, 4213), así que va entre 4207 y 4213.</li><li>Su valor relativo es 4210 − 4207 = <b>3</b>.</li><li>El nodo siguiente pasa de 6 a <b>3</b>.</li><li>La lista queda <b>3, 4, 3, 3, 2, 1</b>.</li></ul>
+<p><b>Guardián (watchdog):</b> usa el mismo mecanismo que la alarma, pero es para el <b>kernel</b>. Al vencer, en vez de mandar una señal, <b>llama a un procedimiento</b>. Ejemplo: el driver del disquete espera a que el motor llegue a velocidad.</p>
+<h4>3) Temporizadores de software (págs. 393–394)</h4>
+<table><tr><th></th><th>Latencia</th><th>Sobrecarga</th></tr><tr><td><b>Interrupción</b></td><td>casi 0</td><td>alta (pipeline, TLB, caché)</td></tr><tr><td><b>Sondeo</b></td><td><b>medio intervalo</b> en promedio</td><td>ninguna</td></tr><tr><td><b>Temporizador de software</b></td><td>pocos µs</td><td>casi ninguna</td></tr></table>
+<p><b>Ejemplo con Gigabit Ethernet:</b> llega un paquete cada 12 µs y cada interrupción cuesta 4,45 µs. Eso es 4,45 / 12 ≈ <b>37 % de la CPU</b> solo en interrupciones.</p>
+<p><b>La idea del temporizador de software:</b> justo <b>antes de volver a modo usuario</b>, el kernel mira el reloj. Si el temporizador venció, hace la tarea ahí mismo, sin otra interrupción.</p>
+<ul><li>Avanza con cada entrada al kernel: <b>llamadas al sistema, fallos de TLB, fallos de página, interrupciones de E/S y CPU inactiva</b>. Midiendo, eso pasa cada 2–18 µs.</li><li>Se deja como respaldo un <b>temporizador de hardware lento (1 ms)</b>.</li></ul>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> La hora es <b>5000</b> y la lista de alarmas es <b>2, 5, 3, 4</b>. Un proceso pide una alarma para <b>5009</b>. ¿Cómo queda la lista? Escribí los pasos y los instantes absolutos de cada alarma.</p>
+<p><b>2.</b> Un reloj de <b>100 Hz</b> tiene un contador de pulsos de <b>32 bits</b>. ¿En cuántos días se desborda? ¿Cuál de las tres soluciones de la fig. 5-33 aplicarías y por qué?</p>
+<h3>Corrección del tema 9</h3>
+<h4>1) ✅ Bien, aunque no escribiste la lista final</h4>
+<p>Los instantes y las restas están bien. Faltó escribir <b>cómo queda la lista</b>, que es lo que preguntaba:</p>
+<pre> antes:  2 → 5 → 3 → 4          (5002, 5007, 5010, 5014)
+ 1) acumulo: 5002, 5007, 5010 → la nueva va entre 5007 y 5010
+ 2) relativo = 5009 − 5007 = 2
+ 3) el siguiente pasa de 3 a 3 − 2 = 1
+ después: 2 → 5 → 2 → 1 → 4     (5002, 5007, 5009, 5010, 5014)</pre>
+<p>⚠️ En el examen, el resultado es <b>la lista de valores relativos</b>: 2, 5, 2, 1, 4. Si solo ponés los instantes absolutos, no se ve que entendiste el truco.</p>
+<h4>2) ✅ Correcto</h4>
+<p>La cuenta es 2³² / 100 = 42.949.673 s, y 42.949.673 s / 86.400 = <b>497,1 días</b>. La opción <b>(b)</b> está bien elegida y bien justificada: con segundos en 32 bits aguanta unos 136 años, y en cada pulso solo se actualiza el contador chico. La <b>(c)</b> también sirve: pulsos desde el arranque más la hora de arranque. Si la mencionás como alternativa, suma.</p>
+<hr/>
+<hr/>
+<h2>Tema 10 — Interfaces de usuario: teclado, X Window, GUI y clientes delgados</h2>
+<p>⚠️ <b>Antes de empezar:</b> el resumen de la cátedra <b>no cubre</b> este tema. El programa lo nombra como «interfaces gráficas, terminales», así que todo sale del libro (5.6–5.7). Te doy solo lo que es preguntable.</p>
+<h4>1) Teclado (págs. 394–399)</h4>
+<ul><li><b>El teclado manda un código de exploración (scan code), no ASCII.</b> Hay una interrupción al <b>oprimir</b> una tecla y otra al <b>soltarla</b>. El octavo bit dice cuál de las dos fue.</li><li>El driver lleva el <b>estado de las teclas</b> (por ejemplo, si MAYÚS está apretada) y con eso decide si es «a», «A» o CTRL-A.</li></ul>
+<p><b>Los dos modos del driver:</b></p>
+<pre> Usuario teclea:  d s t e ← ← ← a t e ⏎
+
+ CRUDO (no canónico)  → el programa recibe los 11 códigos tal cual   (emacs, vi)
+ COCIDO (canónico)    → el driver edita la línea y entrega "date⏎"   (shell)</pre>
+<p><b>Más tareas del driver:</b></p>
+<ul><li><b>Búfer:</b> permite escribir por adelantado (type-ahead) mientras el programa todavía no lee.</li><li><b>Eco:</b> muestra en pantalla lo que se escribe.</li><li><b>Equivalencia de dispositivos:</b> la tecla Intro se guarda como LF en UNIX y como CR+LF en Windows.</li></ul>
+<p><b>Caracteres especiales del modo canónico (POSIX):</b></p>
+<table><tr><th>Tecla</th><th>Nombre</th><th>Qué hace</th></tr><tr><td>CTRL-H</td><td>ERASE</td><td>borra un carácter</td></tr><tr><td>CTRL-U</td><td>KILL</td><td>borra la línea</td></tr><tr><td>CTRL-V</td><td>LNEXT</td><td>toma el siguiente carácter literal</td></tr><tr><td>CTRL-S / CTRL-Q</td><td>STOP / START</td><td>frena / reanuda la salida</td></tr><tr><td>DEL o CTRL-C</td><td>INTR</td><td>manda <b>SIGINT</b> 🔗 U2</td></tr><tr><td>CTRL-\</td><td>QUIT</td><td>manda <b>SIGQUIT</b> (volcado de núcleo)</td></tr><tr><td>CTRL-D</td><td>EOF</td><td>una lectura de <b>0 bytes</b> = fin de archivo</td></tr></table>
+<h4>2) Ratón y salida de texto (págs. 399–400)</h4>
+<ul><li><b>El ratón</b> manda <b>(Δx, Δy, botones)</b> en unos 3 bytes. Son cambios, <b>no la posición absoluta</b>.</li><li><b>El doble clic</b> lo decide el software: dos clics cercanos en <b>espacio</b> y en <b>tiempo</b>.</li><li><b>La salida de texto</b> se controla con <b>secuencias de escape</b> ANSI (ESC [ … ). Las tablas <b>termcap</b> las traducen según la terminal real.</li></ul>
+<h4>3) X Window (págs. 400–404) ★ la trampa clásica</h4>
+<pre>  HOST REMOTO (cliente X)               TU COMPUTADORA (servidor X)
+ ┌──────────────────────┐   protocolo X  ┌──────────────────┐
+ │ aplicación  adm. vent│◄── TCP/red ───►│   servidor X     │──► pantalla
+ │ Motif/GTK/Qt         │                │ (teclado, ratón) │◄── teclado/ratón
+ │ Intrinsics (widgets) │                └──────────────────┘
+ │ Xlib                 │
+ └──────────────────────┘</pre>
+<p>⚠️ <b>Al revés de lo que uno espera:</b> el <b>servidor X está en TU máquina</b>, porque es el que maneja la pantalla y el teclado. El <b>cliente</b> es el programa, que puede estar lejos.</p>
+<ul><li><b>Todo X corre en espacio de usuario.</b> El administrador de ventanas es un proceso aparte, a propósito, y eso lo hace portátil.</li><li><b>Windows</b> es distinto: el sistema de ventanas y la GUI están mezclados en la <b>GDI, dentro del kernel</b>.</li><li><b>Los dos están orientados a eventos/mensajes.</b></li><li>En X: <code>XNextEvent</code> dentro de un <code>switch</code>.</li><li>En Windows: <code>GetMessage</code> → <code>DispatchMessage</code> → <code>WndProc</code> (WM_CREATE, <b>WM_PAINT</b>, WM_DESTROY).</li><li>En cambio, UNIX clásico está orientado a procedimientos que hacen llamadas al sistema.</li></ul>
+<h4>4) GUI y clientes delgados (págs. 404–417)</h4>
+<ul><li><b>WIMP:</b> Windows, Icons, Menus, Pointing device.</li><li><b>Gráficos vectoriales</b> (GDI, .wmf, TrueType) <b>escalan</b>. Los <b>mapas de bits</b> (BitBlt, .bmp) <b>no</b> escalan.</li><li><b>Cuenta típica de RAM de video:</b> 1920 × 1200 × 3 B ≈ <b>6,5 MB</b> por imagen. Refrescada 75 veces por segundo da unos <b>489 MB/s</b>.</li><li><b>Clientes delgados (THINC):</b></li><li>El cliente es solo una pantalla y <b>todo se calcula en el servidor</b>.</li><li>Usa 5 comandos: <b>Raw</b> (el único imprescindible), Copy, Sfill, Pfill y Bitmap.</li><li>🔗 U1: es la vuelta del <b>tiempo compartido</b> con terminales.</li></ul>
+<div class="clave"><b>Administración de energía (5.8):</b> no está en el programa ni en el resumen de la cátedra. Lo salteo, salvo que me digas que lo vieron en clase.</div>
+<p>📖 <i>Tanenbaum 5.6–5.7, págs. 394–417.</i></p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> En el shell (modo <b>canónico</b>) escribís <code>cst</code> ← ← <code>at</code> ⏎. ¿Qué bytes recibe el <code>read</code> del shell? ¿Y qué recibiría <code>vi</code>, que trabaja en modo <b>crudo</b>?</p>
+<p><b>2.</b> Desde tu notebook te conectás por red a un servidor de la facultad y abrís ahí un editor gráfico con X. ¿Dónde corre el <b>cliente X</b> y dónde el <b>servidor X</b>? ¿Por qué tiene sentido que sea así?</p>
+<h3>Corrección del tema 10</h3>
+<h4>1) ✅ Bien: 4 bytes y 8 bytes</h4>
+<ul><li><b>Shell (modo canónico):</b> recibe <code>c a t \n</code>, es decir, <b>4 bytes</b>. El driver aplicó los dos ERASE y te entregó la línea ya corregida al apretar ⏎.</li><li><b>vi (modo crudo):</b> recibe <code>c s t ← ← a t ⏎</code>, es decir, <b>8 bytes</b>.</li></ul>
+<p>Afiná el porqué: no es solo que «se guarda en un búfer». Los dos modos usan búfer. La diferencia es que <b>en modo canónico el driver interpreta la edición</b> (ERASE, KILL) y entrega la línea <b>recién con el ⏎</b>. En modo crudo no interpreta nada: pasa cada tecla tal cual.</p>
+<h4>2) ✅ Correcto, pero «administra los recursos» queda vago</h4>
+<p>El servidor X corre en tu notebook y el cliente X es el editor, en la facultad. ✓</p>
+<p>En el examen, la justificación tiene que ser concreta: el servidor X está en tu notebook porque su trabajo es <b>manejar la pantalla, el teclado y el ratón</b>, y esos dispositivos están <b>físicamente ahí</b>. El programa, que es el cliente, puede estar en cualquier lado y le habla por el <b>protocolo X sobre TCP</b>.</p>
+<hr/>
+<hr/>
+<h2>Tema 11 — E/S en Linux y en Windows</h2>
+<h4>1) Linux (págs. 771–779)</h4>
+<p><b>Intuición:</b> en Linux <b>todo es un archivo</b>. Un ejemplo: <code>cp archivo /dev/lp</code> imprime, y <code>cp</code> ni se entera de que está imprimiendo.</p>
+<p><b>Archivos especiales en /dev:</b></p>
+<ul><li><b>b = de bloques:</b> acceso por número de bloque (discos).</li><li><b>c = de caracteres:</b> un flujo de bytes (teclado, impresora, ratón).</li><li><b>Número mayor</b> = qué <b>driver</b> lo maneja. <b>Número menor</b> = qué <b>unidad</b> de ese driver.</li></ul>
+<pre>$ ls -l /dev
+brw-rw---- 1 root disk 8, 1 ... sda1      ← b, mayor 8 (driver sd), menor 1 (partición 1)
+crw--w---- 1 root tty  4, 0 ... tty0      ← c, mayor 4, menor 0
+                       ↑ donde iría el TAMAÑO van «mayor, menor»</pre>
+<p><b>Cómo llega un read al driver:</b></p>
+<ol><li>El sistema de archivos lee del nodo-i el tipo (b o c), el mayor y el menor. 🔗 U4</li><li>El <b>mayor</b> indexa una de <b>dos tablas hash</b>, la de caracteres o la de bloques.</li><li>La entrada tiene apuntadores a las funciones abrir, leer, escribir e ioctl.</li><li>El <b>menor</b> se le pasa al driver como parámetro.</li></ol>
+<p><b>Las funciones de cada driver (fig. 10-21):</b></p>
+<table><tr><th>Dispositivo</th><th>Leer</th><th>Escribir</th></tr><tr><td>Null</td><td>null</td><td>null</td></tr><tr><td>Teclado</td><td>k_read</td><td><b>error</b></td></tr><tr><td>Impresora</td><td><b>error</b></td><td>lp_write</td></tr></table>
+<p>Esos «error» son los errores de programación del tema 5.</p>
+<p><b>Otras piezas:</b></p>
+<ul><li><b>Mitad superior y mitad inferior del driver:</b> la superior corre en el contexto de quien llama; la inferior, en el del kernel, y es la que habla con el hardware.</li><li><b>Dispositivos de bloques:</b> pasan por una <b>caché unificada</b>.</li><li>Las escrituras se bajan al disco con <b>pdflush</b>, y todo lo modificado se escribe cada <b>30 s</b>.</li><li>Debajo hay un <b>elevador con plazos</b>: lecturas 0,5 s y escrituras 5 s, para evitar la inanición. 🔗 tema 8</li><li><b>Dispositivos de caracteres:</b> la <b>disciplina de línea</b> es el modo cocido. Sin ella, el dispositivo queda en modo crudo. 🔗 tema 10</li><li><b>Red:</b> la interfaz es el <b>socket</b>, que se usa como un descriptor de archivo.</li><li>TCP = flujo de bytes confiable.</li><li>UDP = paquetes no confiables.</li><li><b>Módulos cargables:</b> permiten meter drivers <b>sin recompilar el kernel ni reiniciar</b>. Al cargarse:</li><li>se reubica el código;</li><li>se reservan los recursos que necesita (por ejemplo, las IRQ);</li><li>se instalan los vectores de interrupción;</li><li>se actualiza la tabla del número mayor;</li><li>se inicializa el dispositivo.</li></ul>
+<p><b>Shell, del apunte de la cátedra:</b></p>
+<ul><li><code>&lt;</code> y <code>&gt;</code> redirigen la entrada y la salida; <code>&gt;&gt;</code> agrega al final en vez de reemplazar.</li><li><code>|</code> es una tubería: la salida de un comando entra al siguiente sin archivo temporal.</li><li><code>&amp;</code> corre el comando en segundo plano.</li><li>En <code>vmstat</code>, la columna <b>id</b> es el % de CPU inactiva y <b>wa</b> es el % esperando E/S. Se toma en los exámenes.</li></ul>
+<h4>2) Windows (págs. 896–906)</h4>
+<p>⚠️ El resumen de la cátedra no lo cubre. El programa nombra «componentes de E/S de Windows, KMDF/UMDF».</p>
+<p><b>Intuición:</b> en Windows <b>todo es un driver</b>, incluso los sistemas de archivos y los antivirus. Y la E/S es <b>asíncrona</b>: el hilo lanza la operación y sigue trabajando.</p>
+<p><b>Las 4 partes del sistema de E/S:</b></p>
+<ol><li><b>Plug-and-play:</b> pregunta a los buses enumerables (USB, PCI) qué hay conectado y carga los drivers.</li><li><b>Administrador de energía.</b></li><li><b>Administrador de E/S:</b> maneja los IRP.</li><li><b>Drivers.</b></li></ol>
+<p><b>El IRP y la pila de drivers:</b></p>
+<pre> Hilo ─NtWriteFile─► Adm. de E/S arma el IRP ─IoCallDriver─►
+   ┌─────────────────────┐
+   │ driver de FILTRO     │  cifra / comprime / antivirus   ↓ baja
+   │ driver de FUNCIÓN    │  el dispositivo en sí           ↓
+   │ driver de BUS        │  PCI, USB (estándar)            ↓  → PENDIENTE
+   └─────────────────────┘
+   compleción: bus → función → filtro → hilo                 ↑ sube al revés</pre>
+<ul><li>Con el <b>código de operación</b> del IRP (READ, WRITE…), IoCallDriver indexa la <b>tabla de despacho</b> del driver.</li><li>Cada driver tiene 3 opciones con el IRP:</li><li>pasarlo al nivel siguiente;</li><li>completarlo;</li><li>dejarlo <b>pendiente</b>, y así la E/S queda asíncrona.</li><li><b>El hilo se entera del final</b> de una de 4 formas: un evento, una cola de compleción, un callback o sondeando una posición de memoria.</li></ul>
+<p><b>Los modelos de drivers:</b></p>
+<ul><li><b>WDM</b> es la base.</li><li><b>WDF</b> lo simplifica y tiene dos marcos:</li><li><b>KMDF</b>, para drivers en modo kernel;</li><li><b>UMDF</b>, para drivers en <b>modo usuario</b>: si el driver falla, no tira el kernel. 🔗 tema 4, MINIX 3.</li><li><b>El porqué:</b> la mayoría de las caídas de Windows vienen de drivers en modo kernel.</li></ul>
+<hr/>
+<h4>Preguntas rápidas (las últimas de la unidad)</h4>
+<p><b>1.</b> Interpretá esta línea: <code>crw-rw---- 1 root lp 6, 0 nov 22 10:00 lp0</code>. ¿Qué tipo de dispositivo es? ¿Qué indican el 6 y el 0? Si conectás una segunda impresora del mismo tipo, ¿qué número cambia y cuál no?</p>
+<p><b>2.</b> En Windows instalás un antivirus que revisa todo lo que se escribe en disco. ¿En qué lugar de la pila de drivers se mete y por qué ni la aplicación ni el driver del disco se enteran?</p>
+<h3>Corrección del tema 11</h3>
+<p><b>✅ Las dos están perfectas.</b></p>
+<ul><li><b>En la 1</b> usaste bien la terminología: el mayor identifica el driver y el menor la unidad, y lp0 pasa a lp1.</li><li><b>En la 2</b> está la idea clave: el filtro recibe el <b>mismo IRP estándar</b> y lo pasa hacia abajo con la misma interfaz. Por eso es invisible para la aplicación y para el driver de función.</li></ul>
+<hr/>
+<hr/>
+<h2>Cierre de la Unidad 5</h2>
+<pre> HARDWARE ─► TRES FORMAS ─► CAPAS DEL SOFTWARE ─► DISCOS ─► RELOJES ─► INTERFACES ─► LINUX / WINDOWS
+ controlador  programada     usuario               RAID       pulsos     teclado        /dev, mayor/menor
+ driver       interrupciones independiente         formato    quantum    X Window       IRP, pila de drivers
+ DMA          DMA            drivers               TmLW       alarmas    GUI            KMDF / UMDF
+                             manejador de int.     brazo      temp. sw
+                                                   estable</pre>
+<h4>Los 8 puntos más importantes</h4>
+<ol><li><b>Controlador vs. driver.</b></li><li>El <b>controlador</b> es hardware: tiene registros y un búfer, y calcula el ECC. El <b>driver</b> es software: lo escribe el fabricante y corre en el kernel.</li><li>Hay dos formas de acceder a los registros: <b>puertos de E/S</b> (IN/OUT) o <b>E/S asignada en memoria</b>. Con la segunda hay que <b>desactivar la caché</b> en esas páginas.</li><li><b>Las tres formas de E/S.</b></li><li><b>Programada:</b> espera ocupada y CPU al 100 %.</li><li><b>Por interrupciones:</b> una interrupción por carácter.</li><li><b>DMA:</b> una interrupción por bloque.</li><li>⚠️ El DMA <b>libera la CPU</b>, pero no acelera el dispositivo: la impresión sigue tardando 20 s.</li><li><b>Las 4 capas</b> (usuario → independiente → drivers → manejadores de interrupciones → hardware).</li><li>Hay que saber <b>qué hace cada una</b>.</li><li>⚠️ La <b>caché y las copias</b> son del software independiente, <b>no</b> del manejador de interrupciones.</li><li>Spooling: un <b>demonio</b> y un <b>directorio de spool</b> para los dispositivos dedicados.</li><li><b>Tiempo de acceso: TmLW = búsqueda + media vuelta + transferencia (+ controlador).</b></li><li>Domina la búsqueda y la transferencia es casi nada.</li><li><b>Siempre mostrá los pasos.</b></li><li><b>Planificación del brazo.</b> Hay que calcular FCFS, SSF, elevador y C-SCAN/C-LOOK.</li><li>SSF es el SJF del disco: tiene <b>inanición</b>.</li><li>El elevador usa un bit de dirección, está acotado a 2 × cilindros y no tiene inanición.</li><li><b>Escribí los tramos, no solo el total.</b></li><li><b>RAID 0–5.</b></li><li>Hay que saber qué tolera cada nivel y cuánto cuesta.</li><li><b>Paridad XOR:</b> al actualizar un bloque, P nueva = P vieja ⊕ dato viejo ⊕ dato nuevo, con <b>2 lecturas + 2 escrituras</b>.</li><li>RAID 0 tiene MTBF/N y <b>ninguna redundancia</b>.</li><li><b>Almacenamiento estable.</b></li><li>Primero el disco 1 y después el 2, verificando cada uno.</li><li>Si se cae en (a) o (b) queda el valor <b>viejo</b>; en (c), (d) o (e), el <b>nuevo</b>.</li><li><b>Siempre queda una copia buena.</b></li><li><b>Relojes y casos de estudio.</b></li><li>El driver del reloj maneja la hora, el quantum, la contabilidad, las <b>alarmas con lista relativa</b> y los guardianes.</li><li><b>Linux:</b> archivos especiales b/c con <b>mayor y menor</b>, módulos cargables, caché + pdflush.</li><li><b>Windows:</b> <b>IRP</b>, pila <b>filtro → función → bus</b>, KMDF/UMDF.</li></ol>
+<h4>Lo que más se toma en los exámenes de la cátedra</h4>
+<p>TmLW, planificación del brazo, las tres formas de E/S con el DMA paso a paso, bloque vs. carácter con <code>ls -l /dev</code>, las capas y los pasos del manejador de interrupciones, RAID con XOR, y <code>vmstat</code> (la columna <b>id</b> es el % de CPU inactiva).</p>
+<h4>Tus ⚠️ de esta unidad (van al mapa conceptual)</h4>
+<ul><li>Confundiste el <b>tiempo de impresión</b> (20 s) con el <b>tiempo de CPU</b>.</li><li>Dijiste que el <b>DMA es más rápido</b>: en realidad libera la CPU.</li><li>Dijiste que <b>el manejador guarda en la caché</b>: lo hace el software independiente.</li><li>En RAID 5 dijiste que «la paridad queda en 0011», pero eso es <b>D2 reconstruido</b>. Y faltó contar los <b>2L + 2E</b>.</li><li>Contra RAID 0 argumentaste «falla por escrituras chicas»: el argumento correcto es <b>MTBF/N y sin redundancia</b>.</li><li>Te equivocaste en la suma de <b>FCFS</b> (714 en vez de 640) y no escribiste los tramos.</li><li>En almacenamiento estable faltó <b>por qué el orden es primero el 1 y después el 2</b>.</li><li>Sin desajuste de cilindros, la espera es <b>casi</b> una vuelta, no una completa.</li></ul>
+</body></html>

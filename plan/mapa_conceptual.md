@@ -1,12 +1,12 @@
 # Cómo usar este mapa {#guia}
 
-> Mapa conceptual ACUMULATIVO de Sistemas Operativos (UTN FRM). Unidades incluidas: 1, 2, 3 y 4. Última ampliación: 18 de noviembre de 2026.
+> Mapa conceptual ACUMULATIVO de Sistemas Operativos (UTN FRM). Unidades incluidas: 1, 2, 3, 4, 5 y 6. Última ampliación: 23 de noviembre de 2026.
 
 Este mapa sirve para dos cosas: **estudiar** (tiene el contenido completo, no un resumen) y **ordenar el repaso** (ves de un vistazo qué entra y en qué orden). Cada rama lleva **dos referencias**: la del libro, para leer la fuente, y la del PDF de repaso, para volver a lo que ya leíste.
 
 - **Leyenda de marcas**
   - 📖 **Referencia al Tanenbaum** — capítulo y páginas impresas del libro (la página del PDF del libro es la impresa + 30).
-  - 📄 **Referencia al PDF de repaso** — página real de `repaso_u01.pdf`, `repaso_u02.pdf`, `repaso_u03.pdf` o `repaso_u04.pdf` y el título de la sección, para volver a lo que ya leíste.
+  - 📄 **Referencia al PDF de repaso** — página real de `repaso_u01.pdf`, `repaso_u02.pdf`, `repaso_u03.pdf`, `repaso_u04.pdf`, `repaso_u05.pdf` o `repaso_u06.pdf` y el título de la sección, para volver a lo que ya leíste.
   - 🔢 **Secuencia** — un procedimiento con pasos numerados, para recitarlo en orden.
   - 🧠 **Nota de memoria** — mnemotecnia o regla rápida.
   - ⚖️ **Par que se confunde** — dos cosas parecidas que hay que separar.
@@ -34,11 +34,14 @@ Este mapa sirve para dos cosas: **estudiar** (tiene el contenido completo, no un
   - SMP con un mutex global contra SMP con un mutex por subsistema [[u2-tipos-so-mp]].
   - Una cola global de listos contra una cola por CPU [[u2-planif-mp]].
 - 🧠 **Cuando no podés avanzar, ¿en qué estado te quedás?** Girar = EN EJECUCIÓN (gasta CPU), ceder = LISTO, dormir = BLOQUEADO (no gasta CPU). Es la pregunta de los temas 6 y 7 de la U2 [[u2-tres-esperas]].
-- 🧠 **El algoritmo óptimo siempre necesita un dato del futuro.** SJF necesita las ráfagas [[u2-lotes]], el algoritmo de retrospección necesita saber cuánto dura el candado [[u2-sinc-mp]], y en la U3 el reemplazo óptimo de páginas necesita las referencias futuras [[u3-optimo]].
-- 🧠 **Un nivel rápido y chico guarda lo más usado de uno lento y grande.** La caché guarda líneas de la RAM [[u1-jerarquia]], el TLB guarda traducciones de la tabla de páginas [[u3-tlb]] y la RAM guarda páginas del disco (memoria virtual) [[u3-paginacion]]. En la U4, la **caché de bloques** guarda bloques del disco en RAM [[u4-cache-bufer]]. Todo funciona por **localidad**, y elegir qué sacar es siempre el mismo problema [[u3-reemplazo]].
+- 🧠 **El algoritmo óptimo siempre necesita un dato del futuro.** SJF necesita las ráfagas [[u2-lotes]], el algoritmo de retrospección necesita saber cuánto dura el candado [[u2-sinc-mp]], y en la U3 el reemplazo óptimo de páginas necesita las referencias futuras [[u3-optimo]]. En la U6, el **banquero** necesita el **máximo** que va a pedir cada proceso, y por eso casi no se usa [[u6-banquero]].
+- 🧠 **Un nivel rápido y chico guarda lo más usado de uno lento y grande.** La caché guarda líneas de la RAM [[u1-jerarquia]], el TLB guarda traducciones de la tabla de páginas [[u3-tlb]] y la RAM guarda páginas del disco (memoria virtual) [[u3-paginacion]]. En la U4, la **caché de bloques** guarda bloques del disco en RAM [[u4-cache-bufer]]. En la U5, el **controlador** guarda pistas enteras en su caché, independiente de la del SO [[u5-brazo]]. Todo funciona por **localidad**, y elegir qué sacar es siempre el mismo problema [[u3-reemplazo]].
 - 🧠 **Una tabla por recurso no escala; una por lo que está en uso, sí.** La tabla de páginas lineal contra la invertida [[u3-invertida]], y en la U4 la FAT (proporcional al disco) contra los nodos-i (proporcionales a los archivos abiertos) [[u4-fat-vs-nodoi]].
 - 🧠 **Lo contiguo es rápido pero fragmenta afuera; los bloques fijos no, pero desperdician adentro.** Segmentación contra paginación [[u3-pag-vs-seg]], y en la U4 asignación contigua contra bloques [[u4-asignacion]] y la fragmentación interna del último bloque [[u4-frag-interna]].
-- 🧠 **Esperar sin gastar CPU = BLOQUEADO.** El proceso que espera E/S, el que espera un semáforo [[u2-semaforos]] y el que espera que llegue su página del disco en un fallo de página [[u3-diez-pasos]] quedan BLOQUEADOS, y la CPU la usa otro.
+- 🧠 **Sondear o dormir: depende de cuánto dura la espera.** Si la espera es más corta que el costo de bloquearse o de una interrupción, conviene girar: TSL contra sleep/wakeup [[u2-espera-ocupada]], girar o conmutar en multiprocesadores [[u2-girar-conmutar]], y en la U5 E/S programada contra interrupciones [[u5-tres-formas]] y los temporizadores de software [[u5-temp-software]].
+- 🧠 **Minimizar el promedio puede dejar a alguien esperando para siempre.** SJF y la inanición de los procesos largos [[u2-sjf]], y en la U5 SSF y la inanición de los cilindros de los extremos, que el elevador y los plazos de Linux corrigen [[u5-brazo]]. En la U6, darle la impresora al **archivo más corto** deja al enorme sin imprimir nunca: **inanición**, que FCFS corrige [[u6-inanicion]].
+- 🧠 **Esperar sin gastar CPU = BLOQUEADO.** El proceso que espera E/S, el que espera un semáforo [[u2-semaforos]] y el que espera que llegue su página del disco en un fallo de página [[u3-diez-pasos]] quedan BLOQUEADOS, y la CPU la usa otro. En la U6 se ve el contraste: en el **interbloqueo** todos quedan BLOQUEADOS (CPU libre, nadie progresa) y en el **bloqueo activo** siguen sondeando (CPU ocupada, nadie progresa) [[u6-livelock]].
+- 🧠 **Ordenar elimina los ciclos.** Si todos piden los recursos en el mismo orden global, nadie puede tener uno alto y esperar uno bajo: el filósofo zurdo [[u2-filosofos]], los `down` en el mismo orden [[u2-semaforos]] y en la U6 la numeración de recursos, el ataque a la espera circular [[u6-numeracion]].
 - 🧠 **Mecanismo contra política.** El mecanismo dice *cómo* se puede hacer algo; la política dice *quién y cuándo*. Aparece en el microkernel [[u1-estructuras]], en la planificación [[u2-politica]] y en el paginador externo de la memoria virtual [[u3-fallo]]. En la U4, el **VFS** fija la interfaz y cada sistema de archivos concreto pone su implementación [[u4-vfs]].
 
 # U1 — Introducción, hardware y estructura de los SO {#u1}
@@ -1966,3 +1969,706 @@ La pregunta que recorre la unidad: **¿cómo guardamos información que sobreviv
   - ★★ **Tablas de fsck** [[u4-fsck]] · **duro vs. simbólico** [[u4-vinculos]] · **3 tablas** con `fork` y `open` [[u4-tres-tablas]].
   - ★ ACL vs. capacidades y Bell-La Padula vs. Biba [[u4-proteccion]] · una línea de **fstab** [[u4-comandos]].
 - **Simuladores de la unidad** (en `unidades/u04-archivos/visuales/`) — `fat.html`, `inodos.html`, `vinculos_rutas.html`, `bitacora.html`, `espacio_disco.html`, `fsck.html`, `ejemplos_fs.html`, `proteccion.html`, `tres_tablas.html`.
+
+# U5 — Entrada/Salida {#u5}
+
+> 📖 Tanenbaum, cap. 5 (págs. 327–417) + 10.2.2–10.2.3 shell (págs. 731–734) + 10.5 E/S en Linux (págs. 771–779) + 11.7 E/S en Windows (págs. 896–906) + apuntes de la cátedra (resumen U5, práctica ej. 3, comandos)
+> 📄 Repaso U5, 23 págs. — la clase completa; mapa de la unidad en la pág. 1; cierre y lo que más se toma en las págs. 22–23
+
+La pregunta que recorre la unidad: **¿cómo controla el SO una variedad enorme de dispositivos lentos, distintos y propensos a errores, sin que cada programa tenga que conocerlos?** Primero el **hardware** (controladores, registros, DMA, interrupciones), después el **software en capas** (de los manejadores de interrupciones al usuario), después los **discos** (RAID, formato, tiempo de acceso, brazo, almacenamiento estable), los **relojes**, las **interfaces de usuario** y los casos **Linux** y **Windows**.
+
+- 🧠 **Esqueleto de la unidad**: hardware → tres formas de hacer E/S → 4 capas de software → discos → relojes → terminales y GUI → Linux / Windows.
+
+## Tema 1 — Dispositivos, controladores y acceso a los registros {#u5-hardware}
+
+> 📖 cap. 5.1.1–5.1.3, págs. 329–336 (figs. 5-1 a 5-3)
+> 📄 Repaso U5, pág. 1 — "Tema 1 — Dispositivos, controladores y cómo les habla la CPU"
+
+- **Dispositivos de bloque** {#u5-bloque-caracter} — guardan información en **bloques de tamaño fijo con dirección propia**; se puede leer o escribir cada bloque independientemente (discos, CD-ROM, USB).
+- **Dispositivos de carácter** — envían o aceptan un **flujo de caracteres** sin estructura de bloques; **no son direccionables** ni tienen búsqueda (teclado, ratón, impresora, red).
+  - **No encajan**: el **reloj** (solo genera interrupciones) y la pantalla asignada en memoria.
+  - 🔗 En la U4 eran los archivos especiales de bloques y de caracteres [[u4-archivos]]; en Linux se ven con `ls -l /dev` [[u5-linux]].
+- **Controlador (adaptador)** {#u5-controlador} — la **parte electrónica** del dispositivo, en una tarjeta o en la placa madre. Convierte el **flujo de bits en serie** en bloques: lo arma bit a bit en un **búfer interno**, verifica el **ECC** y recién después lo copia a memoria.
+  - ⚖️ **Controlador ≠ driver**: el controlador es **hardware**; el **driver** es **software**, lo escribe el fabricante y corre en el kernel [[u5-drivers]].
+  - Interfaces estándar (SATA, SCSI, USB): un controlador SATA sirve para discos de cualquier fabricante.
+- **Registros de control y búfer de datos** — el SO escribe comandos en los registros y lee el estado; algunos dispositivos tienen además un búfer (la RAM de video).
+- **Cómo llega la CPU a los registros (fig. 5-2)** {#u5-mapeo}
+  - **(a) Puertos de E/S separados** — espacio aparte con instrucciones especiales `IN R0,4` / `OUT`. `IN R0,4` (puerto 4) ≠ `MOV R0,4` (palabra 4 de memoria). IBM 360 y las mainframes.
+  - **(b) E/S por asignación de memoria** — los registros son **direcciones de memoria** (PDP-11).
+    - + El driver se escribe **en C**, sin ensamblador.
+    - + **Protección con la MMU**: no se mapean esas páginas a los procesos de usuario; con cada dispositivo en su página, se le puede dar a un proceso **un dispositivo y no otro**.
+    - + Cualquier instrucción que referencia memoria sirve para probar un registro (`TEST`).
+    - − **La caché**: si guarda el registro, el driver lee siempre la copia vieja y queda en un **ciclo infinito**. El hardware tiene que poder **deshabilitar la caché por página**.
+    - − **Buses separados** (fig. 5-3b): los dispositivos no ven las direcciones que pasan por el bus de memoria. El Pentium filtra en el **puente PCI** con registros de rango.
+  - **(c) Híbrido (Pentium)** — búferes de datos en memoria (640K–1M) y registros de control por puertos.
+- 📌 «Con E/S asignada en memoria no hace falta proteger nada» → **falso**: se protege **no mapeando** esas páginas en el espacio del usuario (MMU).
+  - ⚠️ Lo confundí con **fallos de página**: la protección es por **páginas no mapeadas** (MMU), no por fallos de página.
+  - ⚠️ La solución al ciclo infinito es **deshabilitar la caché en esas páginas**, no «sacar la caché».
+
+## Tema 2 — DMA e interrupciones ★ {#u5-dma}
+
+> 📖 cap. 5.1.4–5.1.5, págs. 336–343 (figs. 5-4 y 5-5)
+> 📄 Repaso U5, pág. 3 — "Tema 2 — DMA e interrupciones"
+
+- **Sin DMA** — el controlador lee el bloque a su búfer, verifica, **interrumpe**, y la **CPU copia** el bloque palabra por palabra a memoria.
+- **DMA (acceso directo a memoria)** — un controlador de DMA con registros de **dirección de memoria**, **cuenta de bytes** y **control** (puerto, dirección de la transferencia, unidad).
+  - 🔢 **Los 4 pasos del DMA (fig. 5-4)**
+    1. La CPU **programa** el controlador de DMA (dirección, cuenta, dirección de la transferencia) y le ordena al controlador de disco leer el bloque a su búfer y verificar el ECC.
+    2. El DMA pide **una palabra** al controlador de disco (una lectura por el bus a la dirección de memoria).
+    3. El controlador de disco **escribe la palabra en memoria**.
+    4. El disco manda un **reconocimiento** al DMA; este **incrementa la dirección y decrementa la cuenta**. Se repiten 2–4 hasta que la cuenta llega a 0 → **una sola interrupción** a la CPU.
+  - 🧠 Al final **el SO no copia nada**: el bloque ya está en memoria.
+  - **Robo de ciclo** — el DMA toma el bus **una palabra por vez**, intercalándose con la CPU.
+  - **Modo ráfaga (burst)** — toma el bus para **varias palabras** seguidas: más eficiente, pero bloquea a la CPU más tiempo.
+  - **Por qué el búfer interno del controlador** — para **verificar el ECC antes** de transferir y porque, una vez que la lectura empezó, los bits llegan a **velocidad constante** aunque el bus esté ocupado.
+  - Algunas máquinas no usan DMA: si la CPU es mucho más rápida que el DMA, conviene que copie ella.
+  - ⚖️ **Sin DMA también hay una sola interrupción** (bloque listo en el búfer); la diferencia es que después **la CPU copia todas las palabras**.
+- **Interrupciones (fig. 5-5)** {#u5-interrupciones} — el dispositivo avisa al **controlador de interrupciones** por una línea del bus; este pone un número en las líneas de dirección (índice del **vector de interrupciones**) y la CPU salta al procedimiento de servicio. El servicio **reconoce** al controlador de interrupciones para que pueda emitir otra.
+  - 🔗 Es el mismo mecanismo de la U1 [[u1-es-interrupciones]] [[u1-seq-interrupcion]].
+  - **Dónde se guardan los registros** — en la **pila del kernel**, no en la del usuario (podría no ser válida o estar en una página ausente).
+  - **Interrupción precisa** — deja la máquina en un estado bien definido. 🔢 **Las 4 propiedades**
+    1. El **PC** se guarda en un lugar conocido.
+    2. Todas las instrucciones **anteriores** al PC se completaron.
+    3. **Ninguna posterior** se ejecutó.
+    4. Se conoce el estado de la instrucción a la que apunta el PC.
+  - **Imprecisa** — con pipeline y superescalares hay instrucciones a medio ejecutar; hay que volcar mucho estado y el SO tiene que descifrarlo. Cuesta más.
+
+## Tema 3 — Objetivos del software de E/S y las tres formas de hacerla ★ {#u5-tres-formas}
+
+> 📖 cap. 5.2, págs. 343–348 (figs. 5-6 a 5-10)
+> 📄 Repaso U5, pág. 5 — "Tema 3 — Objetivos del software de E/S y las tres formas de hacerla"
+
+- **Los 6 objetivos del software de E/S** {#u5-objetivos}
+  1. **Independencia de dispositivos** — el programa no sabe de qué dispositivo lee (`sort <entrada >salida` funciona con disco, USB o teclado).
+  2. **Denominación uniforme** — el nombre no depende del dispositivo (un USB montado en `/usr/ast/respaldo`).
+  3. **Manejo de errores lo más cerca del hardware** — primero el controlador, después el driver; solo si no se puede, sube.
+  4. **Síncrono (bloqueante) vs. asíncrono (por interrupciones)** — el hardware es asíncrono; el SO hace que para el programa parezca bloqueante.
+  5. **Uso de búferes** — los datos no pueden ir directo a su destino (un paquete de red hay que mirarlo antes).
+  6. **Dispositivos compartidos vs. dedicados** — un disco se comparte; una impresora o un grabador no → puede haber interbloqueos (U6).
+- **E/S programada** {#u5-programada} — la CPU hace todo el trabajo: copia el carácter al registro de datos y **sondea** el registro de estado hasta que el dispositivo esté listo (**ocupado en espera**).
+  - + Simple. **Conviene cuando la espera es muy corta** (más corta que el costo de una interrupción) o la CPU no tiene otra cosa que hacer.
+  - − La CPU queda 100 % ocupada esperando.
+  - 🔗 Es la **espera ocupada** de la U2 [[u2-espera-ocupada]] y la E/S programada de la U1 [[u1-es-programada]].
+- **E/S por interrupciones** — el proceso se **bloquea**; cada vez que el dispositivo está listo para el siguiente carácter, **interrumpe** y el servicio manda el siguiente. **Una interrupción por carácter.**
+- **E/S con DMA** — el DMA hace la E/S programada en lugar de la CPU: **una interrupción por búfer**.
+  - − El DMA suele ser **más lento** que la CPU; si la CPU no tiene nada que hacer, no conviene.
+- 📌 **Ejemplo de la impresora** (1000 caracteres a 50 car/s, 40 µs por interrupción):
+
+  | Forma | Duración de la impresión | CPU usada | % CPU |
+  |---|---|---|---|
+  | Programada | **20 s** | 20 s | 100 % |
+  | Interrupciones | **20 s** | 1000 × 40 µs = 40 ms | 0,2 % |
+  | DMA | **20 s** | 1 × 40 µs = 0,04 ms | 0,0002 % |
+
+  - ⚠️ Confundí el **tiempo de impresión** con el **tiempo de CPU** (escribí «tarda 0,04 s»). **La impresión siempre tarda 20 s**: la velocidad la pone el dispositivo.
+  - ⚠️ Dije «DMA, que tal vez sea mucho más rápido». El DMA **no acelera el dispositivo**: **libera a la CPU** (de una interrupción por carácter a una por búfer).
+  - ⚠️ En el lavarropas (sensor de 2 µs) me faltó el argumento fuerte: **la espera es más corta que el costo de atender una interrupción**, por eso gana el sondeo.
+
+## Tema 4 — Capas del software, manejadores de interrupciones y drivers ★ {#u5-capas}
+
+> 📖 cap. 5.3.1–5.3.2, págs. 348–353 (figs. 5-11 y 5-12)
+> 📄 Repaso U5, pág. 7 — "Tema 4 — Capas del software de E/S, manejadores de interrupciones y drivers"
+
+- **Las 4 capas (fig. 5-11)**, de arriba abajo
+  1. **Software de E/S en espacio de usuario** — bibliotecas (`printf`), spooling.
+  2. **Software independiente del dispositivo** — nombres, protección, búferes, errores, asignación, tamaño de bloque.
+  3. **Drivers de dispositivos** — uno por tipo de dispositivo.
+  4. **Manejadores de interrupciones** — despiertan al driver.
+  - Debajo: el **hardware**. 🧠 Analogía: mozo (independiente) — cocinero especialista (driver) — timbre de la cocina (interrupción).
+- **Manejadores de interrupciones** {#u5-manejador} — la idea es **esconder las interrupciones** lo más abajo posible: el driver se bloquea con `down` (o `wait`, `receive`) y el manejador lo despierta con `up` (o `signal`, `send`).
+  - 🔗 Es exactamente semáforos / monitores / mensajes de la U2 [[u2-semaforos]] [[u2-monitores]] [[u2-mensajes]].
+  - 🔢 **Los 10 pasos de software después de una interrupción**
+    1. Guardar los registros (incluido el PSW) que el hardware no guardó.
+    2. Establecer el contexto del procedimiento de servicio (TLB, MMU, tabla de páginas).
+    3. Establecer una pila para el procedimiento de servicio.
+    4. Reconocer al controlador de interrupciones (o rehabilitar las interrupciones).
+    5. Copiar los registros guardados a la tabla de procesos.
+    6. Ejecutar el procedimiento de servicio (lee los registros del controlador; desbloquea al driver).
+    7. **Elegir qué proceso ejecutar** a continuación (puede ser **otro**).
+    8. Establecer el contexto de la MMU (y quizá el TLB) del proceso elegido.
+    9. Cargar los registros del nuevo proceso, incluido su PSW.
+    10. Empezar a ejecutar el nuevo proceso.
+  - 🧠 **Guardar (1–5), atender (6), elegir (7), cargar (8–10).**
+  - 🔗 Es el cambio de contexto de la U2 [[u2-seq-interrupcion-so]] [[u2-bcp]].
+  - ⚖️ En el paso 6 el proceso desbloqueado pasa a **LISTO**; si en el 7 se elige otro, el que se estaba ejecutando queda **expulsado → LISTO**, no bloqueado.
+  - ⚠️ **Por qué cuestan tanto** — muchas instrucciones, y con memoria virtual hay que tocar MMU, tablas de páginas y TLB [[u3-tlb]]. Por eso el sondeo puede ganar cuando la espera es de pocos µs.
+- **Drivers** {#u5-drivers} — código específico para **un tipo** de controlador; lo escribe el **fabricante**; normalmente corre **en el kernel**.
+  - ⚖️ **Driver en el kernel vs. en espacio de usuario (MINIX 3)**: en el kernel es rápido pero un error **tira todo el SO**; en espacio de usuario **aísla los errores** pero necesita llamadas al sistema para tocar los registros (más lento). 🔗 [[u1-estructuras]] (microkernel).
+  - **Interfaz estándar** — una para drivers de **bloque** y otra para los de **carácter**; así el SO enchufa drivers de terceros.
+  - **Carga dinámica** — antes había que recompilar el kernel; hoy se cargan en ejecución [[u5-linux]].
+  - 🔢 **Estructura típica de un driver**
+    1. Validar los parámetros.
+    2. Traducir lo abstracto a lo concreto (bloque 1234 → cilindro, cabeza, sector).
+    3. Si el dispositivo está ocupado, **encolar** la petición.
+    4. Revisar el hardware (¿encender, arrancar el motor?).
+    5. Escribir los comandos en los registros del controlador.
+    6. ¿Esperar? Operación lenta → se **bloquea** hasta la interrupción; instantánea → no.
+    7. Comprobar los errores.
+    8. Pasar los datos hacia arriba.
+    9. Devolver el estado a quien llamó.
+    10. Si hay más peticiones en la cola, atender la siguiente; si no, bloquearse.
+  - **Tres complicaciones** — **reentrante** (una interrupción vuelve a llamar al mismo driver antes de que termine); **conexión en caliente** (sacan el USB a mitad de una lectura: abortar sin romper el kernel); el driver **no hace llamadas al sistema**, pero sí llama a procedimientos del kernel (páginas fijas, MMU, temporizadores, DMA).
+  - 📌 Dos interrupciones que entran al mismo driver sin protección → **se pisan los valores**: es una **condición de carrera** [[u2-carreras]].
+
+## Tema 5 — Software independiente, búferes, spooling y el recorrido de un read ★★ {#u5-independiente}
+
+> 📖 cap. 5.3.3–5.3.4, págs. 353–360 (figs. 5-13 a 5-17)
+> 📄 Repaso U5, pág. 9 — "Tema 5 — Software independiente del dispositivo, búferes, spooling y el recorrido de un read"
+
+- **Las 5 funciones del software independiente del dispositivo (fig. 5-13)**
+  1. **Interfaz uniforme** — cada driver ofrece las mismas funciones mediante una **tabla de apuntadores a funciones**.
+     - **Nombres** — `/dev/disk0` → nodo-i del archivo especial: **número mayor = qué driver**, **número menor = qué unidad** [[u4-archivos]] [[u5-linux]].
+     - **Protección** — los dispositivos tienen nombre de archivo → se les aplican los permisos `rwx` [[u4-proteccion]].
+  2. **Uso de búfer** — desacopla la velocidad del dispositivo de la del proceso.
+  3. **Reporte de errores**.
+  4. **Asignación y liberación de dispositivos dedicados** — `open` falla si está ocupado, o el proceso se bloquea en una cola.
+  5. **Tamaño de bloque independiente** — varios sectores forman un bloque lógico.
+- **Esquemas de búfer (fig. 5-15)** {#u5-buferes} — leer de un módem:
+  - **(a) Sin búfer** — se despierta al proceso **por cada carácter**.
+  - **(b) Búfer en el espacio de usuario** — ¿y si la página del búfer está en disco? Fijarla en memoria quita páginas [[u3-pinning]].
+  - **(c) Búfer en el kernel + copia** — mientras se trae la página del usuario, el búfer del kernel está lleno y **se pierden caracteres**.
+  - **(d) Doble búfer** — uno se copia mientras el otro recibe. ✅
+  - **Búfer circular** — una región con dos apuntadores (dónde se escribe y dónde se lee).
+  - 📌 1000 caracteres con búferes de 100 → (a) **1000 activaciones**, (b)(c)(d) **10**.
+  - **Búfer en la salida** — en un `write` el kernel copia al búfer propio y **desbloquea enseguida** al proceso.
+  - ⚠️ **El costo son las copias** — en la red (fig. 5-16) hay **5 copias** (usuario → kernel → controlador → red → kernel receptor → usuario receptor). El controlador tiene su búfer porque, empezada la transmisión, **tiene que mantener la velocidad**.
+- **Errores** — de **programación** (leer de la impresora, dirección inválida, el disco 3 cuando hay 2) → **código de error**; de **E/S real** (sector dañado) → **el driver reintenta**; si no puede, sube (diálogo o código). Si se daña la raíz o la lista de libres, quizá el sistema termine.
+- **Software en espacio de usuario** — `printf`/`scanf` **dan formato** y llaman a `write`/`read`. *Según la cátedra: la biblioteca hace el formato; el kernel, la transferencia.*
+- **Spooling** {#u5-spooling} — la forma de **compartir un dispositivo dedicado**.
+  - 🔢 **Cómo funciona**
+    1. Hay un **demonio** y un **directorio de spool**.
+    2. El proceso deja el archivo completo en el directorio.
+    3. **Solo el demonio** tiene permiso sobre `/dev/lp`, así que nadie lo acapara ni se mezclan salidas.
+  - También en la red (USENET). 🔗 El directorio de spool es el ejemplo clásico de condición de carrera [[u2-spooler]]; los dispositivos dedicados llevan a los interbloqueos (U6, interbloqueos).
+- **El recorrido de un read (fig. 5-17)** {#u5-recorrido-read}
+  - 🔢 **Baja y sube**
+    1. Usuario: `read` → TRAP [[u1-trap]].
+    2. Software independiente: ¿está el bloque en la **caché de búfer**? Si está, se copia y listo (**no baja al driver**) [[u4-cache-bufer]].
+    3. Driver: no está → traduce el bloque y escribe los registros del controlador.
+    4. El proceso se **BLOQUEA** mientras el disco trabaja.
+    5. Hardware: termina → interrupción.
+    6. Manejador: lee el estado y hace `up()` → despierta al driver.
+    7. El driver pasa los datos arriba; el software independiente los guarda en la caché y **copia** al usuario; `read` devuelve.
+  - ⚠️ Dije que **el manejador guarda el bloque en la caché**: falso. El manejador **solo hace `up`**; la caché y la copia son del **software independiente**.
+
+## Tema 6 — Hardware de disco, RAID, CD y DVD ★★★ {#u5-discos}
+
+> 📖 cap. 5.4.1, págs. 361–376 (figs. 5-18 a 5-26)
+> 📄 Repaso U5, pág. 10 — "Tema 6 — Hardware de disco, RAID, CD y DVD"
+
+- **Disco magnético** — platos, **pistas**, **sectores**; las pistas a la misma distancia del eje forman un **cilindro**. Tiempo = **búsqueda** + **rotación** + transferencia [[u5-tiempo-acceso]].
+  - **IDE / SATA** — el controlador está **en la unidad**: el disco tiene un microcontrolador y caché propios.
+  - **Búsquedas traslapadas** — un controlador mueve los brazos de varios discos a la vez (no puede transferir de dos a la vez).
+  - **Zonas** — las pistas exteriores tienen **más sectores** que las interiores.
+  - **Geometría virtual** — el disco muestra al SO una geometría ficticia (x cilindros, y cabezas, z sectores) y la traduce por dentro. Límite BIOS: 65.535 × 16 × 63 sectores ≈ **31,5 GB**.
+  - **LBA (direccionamiento lógico de bloques)** — los sectores se numeran 0, 1, 2… sin geometría.
+- **RAID (arreglo redundante de discos independientes)** {#u5-raid} — muchos discos que el SO ve como **uno solo** (SLED vs. RAID); los datos se reparten en **bandas** (strips).
+
+  | Nivel | Cómo reparte | Tolera | Costo / rendimiento |
+  |---|---|---|---|
+  | **0** | bandas round-robin, **sin redundancia** | **ninguna** falla | máximo rendimiento con peticiones grandes; MTBF / N |
+  | **1** | bandas + **copia completa** (espejo) | un disco de cada par | 100 % extra; lecturas el doble de rápido |
+  | **2** | a nivel de **palabra/bit** + **Hamming** (4 datos + 3 de Hamming) | 1 disco | discos **sincronizados**, muchos discos |
+  | **3** | a nivel de bit + **1 disco de paridad** | 1 disco | sincronizados; una sola petición por vez |
+  | **4** | bandas + **disco de paridad fijo** | 1 disco | escrituras chicas: **cuello de botella** en el disco de paridad |
+  | **5** | bandas + paridad **distribuida** round-robin | 1 disco | sin cuello de botella; reconstruir es complejo |
+
+  - **Paridad XOR** — P = D1 ⊕ D2 ⊕ D3 ⊕ D4; un disco caído se **reconstruye** con el XOR de los demás + P.
+    - 📌 Ejemplo: D = 1011, 0110, 1100, 0001 → **P = 0000**; D3 = 1011 ⊕ 0110 ⊕ 0001 ⊕ 0000 = **1100**.
+    - 🔢 **Actualizar un bloque (escritura chica)**
+      1. Leer el dato viejo.
+      2. Leer la paridad vieja.
+      3. P nueva = P vieja ⊕ dato viejo ⊕ dato nuevo (0000 ⊕ 0110 ⊕ 0111 = **0001**).
+      4. Escribir el dato nuevo y la paridad nueva → **2 lecturas + 2 escrituras**.
+  - 📌 RAID 0 con 4 discos de MTBF 20.000 h → **5.000 h** (falla 4 veces más seguido).
+  - ⚠️ Escribí «la paridad queda en 0011» cuando **0011 es D2 reconstruido**; la paridad sigue en 0001. Y omití contar los accesos (**2L + 2E**).
+  - ⚠️ Contra RAID 0 argumenté «falla por escrituras chicas». Lo correcto: **ninguna redundancia** (si falla uno, se pierde todo) y **MTBF / N**; además, con peticiones chicas no hay paralelismo.
+  - ⚖️ **RAID 1 vs. almacenamiento estable**: los dos tienen dos copias, pero RAID **no protege contra una escritura cortada a la mitad** [[u5-estable]].
+- **CD-ROM / CD-R / CD-RW / DVD** — espiral continua, **hoyos y planos** (la transición = 1), velocidad lineal constante; 1x = 75 sectores/s; ECC en varios niveles (≈ 650 MB de datos). CD-R: tinte que el láser quema (una sola escritura, sesiones). CD-RW: aleación de dos estados (láser de 3 potencias). DVD: hoyos más chicos, espiral más apretada, láser rojo (4,7 GB por capa y lado). Sistema de archivos **ISO 9660** [[u4-ejemplos]].
+
+## Tema 7 — Formato del disco y tiempo de acceso ★★★ {#u5-formato}
+
+> 📖 cap. 5.4.2–5.4.3, págs. 375–379 (figs. 5-24 a 5-27) · Práctica de la cátedra, ej. 3
+> 📄 Repaso U5, pág. 12 — "Tema 7 — Formato del disco y tiempo de acceso"
+
+- 🔢 **Los tres pasos para preparar un disco**
+  1. **Formato de bajo nivel** — cada sector = **preámbulo** (patrón de bits, número de cilindro y sector) + **datos** (512 B) + **ECC**. Se pierde ≈ **20 %** de la capacidad.
+  2. **Particionado** — el **sector 0** tiene el **MBR**: código de arranque + **tabla de particiones** (una **activa**) [[u4-asignacion]] [[u1-arranque]].
+  3. **Formato de alto nivel** de cada partición — bloque de arranque, administración del espacio libre, directorio raíz, sistema de archivos vacío.
+  - 🔢 **Arranque** — el BIOS lee el MBR → busca la partición activa → lee su bloque de arranque → carga el SO.
+- **Desajuste de cilindros (cylinder skew)** {#u5-desajuste} — el sector 0 de cada pista está **corrido** respecto de la anterior, para que al terminar una pista y moverse a la siguiente la cabeza llegue **justo** al sector 0.
+  - 📌 Fórmula: **sectores de desajuste = búsqueda pista a pista ÷ tiempo de un sector**. Libro: 10.000 RPM, 300 sectores, 800 µs → 6 ms / 300 = 20 µs → **40 sectores**.
+  - 📌 **Velocidad máxima de una pista**: 300 × 512 B en 6 ms ≈ **24,4 MB/s** (la limita el formato, no la interfaz).
+  - ⚠️ Sin desajuste, la cabeza espera **casi** una vuelta (no «una vuelta completa») en cada cambio de pista.
+- **Entrelazado (interleaving)** — si el controlador tarda en copiar su búfer, el sector siguiente ya pasó → se numeran los sectores salteados.
+  - Simple: **0 4 1 5 2 6 3 7**. Doble: **0 3 6 1 4 7 2 5**. Si el controlador guarda una pista entera, no hace falta.
+- **Capacidad informada** — «200 GB» = 200 × 10⁹ B; el formato se come ≈ 15 % → 170 × 10⁹ B; el SO divide por 2³⁰ → **≈ 158 GB**.
+- **Tiempo medio de lectura/escritura** {#u5-tiempo-acceso}
+  - 🧠 **TmLW = búsqueda + media vuelta + transferencia (+ sobrecarga del controlador)**.
+  - 🔢 **Cálculo**
+    1. Una vuelta = 60.000 / RPM ms → retardo rotacional medio = **media vuelta = 30.000 / RPM** ms.
+    2. Transferencia = tamaño / velocidad (MB = 10⁶).
+    3. Sumar búsqueda + rotación + transferencia + controlador.
+  - 📌 Práctica de la cátedra: 7200 RPM, búsqueda 6,8 ms, 19 MB/s, 512 B, controlador 2 ms → 4,17 + 0,027 + 6,8 + 2 = **12,99 ms**.
+  - 📌 Ejemplo de clase: 15.000 RPM, 4 ms, 8 KB a 100 MB/s, 0,5 ms → 4 + 2 + 0,082 + 0,5 = **6,58 ms**; la transferencia es solo el **1,2 %**.
+  - 🧠 **Domina la búsqueda**; la transferencia es casi nada → conviene leer bloques grandes [[u4-espacio]] y **planificar el brazo** [[u5-brazo]].
+  - ⚠️ Di los resultados (6,581 ms y 1,2 %) sin los pasos: **en el final, siempre mostrar el desarrollo**.
+
+## Tema 8 — Planificación del brazo, errores y almacenamiento estable ★★★ {#u5-brazo}
+
+> 📖 cap. 5.4.3–5.4.5, págs. 379–388 (figs. 5-28 a 5-31)
+> 📄 Repaso U5, pág. 14 — "Tema 8 — Planificación del brazo, errores y almacenamiento estable"
+
+- **La idea** — el driver guarda una **tabla de peticiones pendientes indexada por cilindro** y elige el orden para **minimizar la búsqueda**. 🧠 El brazo es un **ascensor**.
+- **Algoritmos** (ejemplo del libro: 40 cilindros, brazo en 11 subiendo, peticiones 1, 36, 16, 34, 9, 12)
+
+  | Algoritmo | Regla | Orden | Total |
+  |---|---|---|---|
+  | **FCFS** | orden de llegada | 1, 36, 16, 34, 9, 12 | **111** |
+  | **SSF / SSTF** | el **más cercano** | 12, 9, 16, 1, 34, 36 | **61** |
+  | **Elevador (LOOK)** | sigue en un sentido mientras haya peticiones; después invierte el **bit** | 12, 16, 34, 36, 9, 1 | **60** |
+  | SCAN* | como el elevador pero **llega al extremo** | 12, 16, 34, 36, (39), 9, 1 | 66 |
+  | C-LOOK* | siempre hacia arriba; al final **salta** a la más baja | 12, 16, 34, 36, 1, 9 | 68 (33 sin el salto) |
+
+  \* Terminología habitual, no está en el libro.
+  - ⚖️ **SSF = el SJF del disco** [[u2-sjf]]: minimiza el recorrido pero con carga el brazo se queda en el medio → **inanición** de los extremos. Tiempo mínimo y equidad están en conflicto.
+  - 🧠 **Elevador**: **un solo bit** (ARRIBA/ABAJO), movimiento acotado a **2 × cilindros**, **sin inanición**. En general es peor que SSF en recorrido.
+  - **C-SCAN / C-LOOK** — tiempos de respuesta más parejos.
+  - 📌 **No hay ganador fijo**: con el brazo en 53 (200 cilindros; 98, 183, 37, 122, 14, 124, 65, 67) → FCFS **640**, SSF **236**, elevador **299**: acá SSF le gana al elevador.
+  - 🔢 **Resolver en el examen** — 1) escribir el orden; 2) la resta de cada tramo; 3) la suma; 4) aclarar si se cuenta el salto de C-SCAN/C-LOOK.
+  - ⚠️ En FCFS sumé **714** en vez de **640** y no escribí los tramos: con los tramos hay puntaje parcial, sin ellos no.
+  - Supone que la **geometría virtual = real**; si no, lo planifica el **controlador**. El **cambio de cabeza** es casi gratis; la **caché de pista del controlador** es independiente de la del SO.
+  - 🔗 El brazo es un recurso multiplexado **en el tiempo** [[u1-admin-recursos]]; Linux usa un **elevador con plazos** [[u5-linux]].
+- **Errores de disco** — **sectores defectuosos** (fig. 5-30): **sustitución** (un repuesto pasa a ser el sector malo) o **desplazamiento** (todos se corren uno: la pista se lee en una vuelta, pero hay que reescribir preámbulos). **Durante el uso → sustitución.** El SO también puede esconder los malos en un archivo. **Errores de búsqueda** → `recalibrate` (brazo al extremo, cilindro 0). Los **discos AV** no recalibran (meterían huecos en el video).
+- **Almacenamiento estable** {#u5-estable} — que una escritura **se haga entera o no se haga**. Usa **dos discos**.
+  - 🔢 **Las tres operaciones**
+    1. **Escritura estable** — escribir y verificar la unidad 1 (reintentos, repuestos); **recién después**, la unidad 2.
+    2. **Lectura estable** — leer la 1; si el ECC falla n veces, leer la 2.
+    3. **Recuperación** — comparar los pares: iguales → nada; uno con ECC malo → se pisa con el bueno; distintos y buenos → **se copia el 1 sobre el 2**.
+  - **Caídas de la CPU (fig. 5-31)** — (a) antes → **viejo**; (b) escribiendo la 1 → 2 → 1, **viejo**; (c) entre la 1 y la 2 → 1 → 2, **nuevo** (punto sin retorno); (d) escribiendo la 2 → **nuevo**; (e) después → **nuevo**.
+  - 🧠 **Por qué el orden**: si se escribieran los dos a la vez y se cortara la luz, **los dos** podrían quedar a medio escribir. En orden, **siempre queda al menos una copia buena**.
+  - ⚠️ Respondí el valor (nuevo) pero **no expliqué por qué el 1 antes que el 2**.
+  - Mejora: anotar en **RAM no volátil** qué bloque se estaba escribiendo.
+  - 🔗 Bitácora y operaciones idempotentes [[u4-bitacora]] [[u4-idempotente]].
+
+## Tema 9 — Relojes ★★ {#u5-relojes}
+
+> 📖 cap. 5.5, págs. 388–394 (figs. 5-32 a 5-34)
+> 📄 Repaso U5, pág. 16 — "Tema 9 — Relojes"
+
+- **Hardware de reloj** — los simples interrumpen en cada ciclo de la red (50/60 Hz). El **reloj programable**: **cristal** → pulsos → **contador** que se decrementa → al llegar a 0, **interrupción**; se recarga desde el **registro contenedor**.
+  - **Modo de un solo disparo** — llega a 0, interrumpe y se detiene.
+  - **Modo de onda cuadrada** — se recarga solo → **pulsos de reloj** (clock ticks) periódicos.
+  - 📌 500 MHz → un pulso cada **2 ns**; con 32 bits, intervalo máximo 2³² × 2 ns ≈ **8,6 s**.
+  - **Reloj de respaldo con pila** — se lee al arrancar [[u1-hardware]]. Referencia: **1/1/1970 UTC** en UNIX, **1/1/1980** en Windows.
+- 🧠 **El reloj no es de bloque ni de carácter, pero su software es un driver.**
+- **Las 6 tareas del driver del reloj** {#u5-driver-reloj}
+  1. Mantener la **hora del día**.
+  2. Controlar el **quantum**: −1 por pulso; al llegar a 0 llama al planificador → el proceso pasa a **LISTO** [[u2-quantum]] [[u2-rr]].
+  3. **Contabilizar la CPU** — cada pulso se le carga al proceso que ejecutaba.
+  4. Manejar la llamada **alarm** (señales a los procesos).
+  5. **Temporizadores guardianes (watchdogs)** para el propio kernel.
+  6. **Perfilamiento** — histograma del PC.
+- **Desbordamiento (fig. 5-33)** — 60 Hz y 32 bits → 2³² / 60 / 86.400 ≈ **828 días ≈ 2,3 años**. A 100 Hz → **497 días**.
+  - (a) contador de **64 bits** en pulsos (caro de actualizar); (b) **segundos** en 32 bits + contador subsidiario de pulsos del segundo (**136 años**); (c) pulsos **desde el arranque** + hora de arranque en segundos.
+- **Muchas alarmas con un solo reloj (fig. 5-34)** {#u5-alarmas} — lista enlazada con valores **relativos al nodo anterior**; en cada pulso solo se decrementa **la cabeza**.
+  - 📌 Hora 4200, lista 3, 4, 6, 2, 1 → disparan en 4203, 4207, 4213, 4215, 4216.
+  - 🔢 **Insertar una alarma**
+    1. Recorrer **acumulando** hasta pasarse del instante pedido.
+    2. Valor relativo = instante − acumulado anterior.
+    3. **Corregir el nodo siguiente**: restarle el valor del nuevo.
+  - 📌 Alarma en 4210 → **3, 4, 3, 3, 2, 1**. Alarma en 5009 sobre 2, 5, 3, 4 (hora 5000) → **2, 5, 2, 1, 4**.
+  - ⚠️ En la 5009 di los instantes absolutos pero **no escribí la lista final de relativos**, que es lo que se pide.
+  - **Guardián** — mismo mecanismo, pero al vencer **llama a un procedimiento** en vez de mandar una señal (ej.: motor del disquete).
+- **Temporizadores de software** {#u5-temp-software}
+
+  | | Latencia | Sobrecarga |
+  |---|---|---|
+  | Interrupción | casi 0 | alta (pipeline, TLB, caché) |
+  | Sondeo | **medio intervalo** en promedio | ninguna |
+  | Temporizador de software | pocos µs | casi ninguna |
+
+  - Justo **antes de volver a modo usuario**, el kernel mira el reloj; si venció, hace la tarea sin otra interrupción. Avanza con cada entrada al kernel: **llamadas al sistema, fallos de TLB, fallos de página, interrupciones de E/S, CPU inactiva** (cada 2–18 µs medido). Respaldo: un temporizador de hardware lento (1 ms).
+  - 📌 Gigabit Ethernet: paquete cada 12 µs, interrupción de 4,45 µs → **≈ 37 % de la CPU**.
+  - 🔗 Interrupciones vs. sondeo, otra vez [[u5-tres-formas]].
+
+## Tema 10 — Interfaces de usuario: teclado, X Window, GUI y clientes delgados ★ {#u5-interfaces}
+
+> 📖 cap. 5.6–5.7, págs. 394–417 (figs. 5-35 a 5-44) — el resumen de la cátedra no lo cubre
+> 📄 Repaso U5, pág. 18 — "Tema 10 — Interfaces de usuario: teclado, X Window, GUI y clientes delgados"
+
+- **Teclado** — manda un **código de exploración** (scan code), **no ASCII**: interrupción al **oprimir** y al **soltar** (8.º bit). El driver lleva el **estado de las teclas** (MAYÚS, CTRL).
+  - ⚖️ **Modo crudo (no canónico) vs. cocido (canónico)** {#u5-crudo-cocido} — crudo: el programa recibe cada tecla tal cual (emacs, vi); cocido: el **driver edita la línea** (ERASE, KILL) y la entrega con el ⏎ (shell).
+    - 📌 `cst ← ← at ⏎` → canónico: `cat\n` = **4 bytes**; crudo: **8 bytes**.
+    - ⚠️ No es solo «se guarda en un búfer» (los dos usan búfer): la diferencia es que **en canónico el driver interpreta la edición**.
+  - Búfer (**escritura adelantada**), **eco**, equivalencia de dispositivos (Intro = LF en UNIX, CR+LF en Windows).
+  - **Caracteres especiales POSIX** — ERASE (CTRL-H), KILL (CTRL-U), LNEXT (CTRL-V), STOP/START (CTRL-S/Q), **INTR** (DEL/CTRL-C → **SIGINT**), **QUIT** (CTRL-\ → **SIGQUIT**, volcado de núcleo), **EOF** (CTRL-D → lectura de 0 bytes) [[u2-proceso]].
+- **Ratón** — manda **(Δx, Δy, botones)** ≈ 3 bytes: cambios, **no posición absoluta**. El doble clic lo decide el software (cerca en espacio y tiempo).
+- **Salida de texto** — **secuencias de escape** ANSI (`ESC [ n A`…); **termcap** traduce según la terminal.
+- **X Window** {#u5-xwindow} — todo en **espacio de usuario**, cliente/servidor sobre **TCP** (protocolo X).
+  - 📌 **El servidor X está en TU máquina** (maneja pantalla, teclado y ratón, que están físicamente ahí); el **cliente X es el programa**, que puede estar lejos.
+  - ⚠️ Justifiqué con «administra los recursos»: hay que decir **pantalla, teclado y ratón**, que están en la máquina del usuario.
+  - Capas: **Xlib** → **Intrinsics** (widgets) → **Motif / GTK / Qt**; el **administrador de ventanas** es un proceso aparte (portabilidad).
+  - ⚖️ **Windows**: sistema de ventanas y GUI mezclados en la **GDI, dentro del kernel**. Los dos están **orientados a eventos/mensajes** (`XNextEvent` / `GetMessage` → `DispatchMessage` → `WndProc` con WM_CREATE, **WM_PAINT**, WM_DESTROY).
+- **GUI** — **WIMP** (Windows, Icons, Menus, Pointing device). Gráficos **vectoriales** (GDI, .wmf, **TrueType**) **escalan**; **mapas de bits** (BitBlt, .bmp) **no**.
+  - 📌 RAM de video: 1920 × 1200 × 3 B ≈ **6,5 MB**; a 75 Hz ≈ **489 MB/s**.
+- **Clientes delgados (THINC)** — el cliente es **solo una pantalla**; todo se calcula en el servidor. 5 comandos: **Raw** (el único imprescindible), Copy, Sfill, Pfill, Bitmap. 🔗 La vuelta del tiempo compartido [[u1-historia]].
+- **Administración de energía (5.8)** — no está en el programa ni en el resumen de la cátedra.
+
+## Tema 11 — E/S en Linux y en Windows ★★ {#u5-casos}
+
+> 📖 cap. 10.2.2–10.2.3 (págs. 731–734), 10.5 (págs. 771–779) y 11.7 (págs. 896–906) · Apunte de comandos de la cátedra
+> 📄 Repaso U5, pág. 20 — "Tema 11 — E/S en Linux y en Windows"
+
+- **Linux: todo es un archivo** {#u5-linux} — `cp archivo /dev/lp` imprime y `cp` ni se entera.
+  - **Archivos especiales en /dev** — **b** = de bloques (acceso por número de bloque: discos); **c** = de caracteres (flujo: teclado, impresora, ratón).
+  - **Número mayor = qué driver**; **número menor = qué unidad** de ese driver [[u4-linux]].
+  - 📌 `ls -l /dev`: `brw-rw---- 1 root disk 8, 1 … sda1` → bloques, mayor 8, menor 1. **Donde iría el tamaño van «mayor, menor».** `crw-rw---- … 6, 0 … lp0` → caracteres; una segunda impresora igual = **mismo mayor 6, menor 1** (lp1).
+  - 🔢 **Cómo llega un read al driver**
+    1. El sistema de archivos lee del nodo-i el tipo (b/c), el mayor y el menor.
+    2. El **mayor** indexa una de **dos tablas hash** (caracteres o bloques).
+    3. La entrada tiene apuntadores a abrir, leer, escribir, ioctl.
+    4. El **menor** se pasa al driver como parámetro.
+  - Fig. 10-21: escribir en el teclado o leer de la impresora → **error** (errores de programación).
+  - **Mitad superior** (contexto de quien llama) y **mitad inferior** (contexto del kernel, habla con el hardware).
+  - **Bloques** — **caché unificada**; las escrituras bajan con **pdflush** y todo lo sucio cada **30 s** [[u4-cache-bufer]]; **elevador de Linus con plazos** (lecturas 0,5 s, escrituras 5 s) para evitar la **inanición** [[u5-brazo]].
+  - **Caracteres** — la **disciplina de línea** = modo cocido; sin ella, crudo [[u5-crudo-cocido]].
+  - **Red** — **sockets** (se usan como descriptores): TCP = flujo de bytes confiable; UDP = paquetes no confiables.
+  - **Módulos cargables** — drivers sin recompilar ni reiniciar. 🔢 **Al cargarse**: 1) se reubica; 2) reserva recursos (IRQ); 3) instala los vectores de interrupción; 4) actualiza la tabla del número mayor; 5) inicializa el dispositivo.
+  - **Shell (apunte de la cátedra)** — `<` / `>` redirigen entrada y salida; `>>` agrega al final; `|` tubería (sin archivo temporal); `&` segundo plano [[u2-fork]].
+  - 📌 **`vmstat`**: columna **id** = % de CPU **inactiva**; **wa** = % esperando E/S; bi/bo = bloques leídos/escritos. `iostat` muestra transferencias por dispositivo.
+- **Windows: todo es un driver** {#u5-windows} — incluso sistemas de archivos y antivirus. E/S **asíncrona** por diseño.
+  - **4 partes** — plug-and-play (buses enumerables), administrador de energía, administrador de E/S (IRP), drivers.
+  - **IRP (paquete de petición de E/S)** — el **código de operación** (READ, WRITE…) indexa la **tabla de despacho** del driver.
+  - 🔢 **Recorrido de un IRP**
+    1. El hilo llama a `NtReadFile`/`NtWriteFile`; el administrador de E/S arma el IRP.
+    2. `IoCallDriver` lo entrega al objeto de dispositivo de arriba de la pila.
+    3. Baja: **filtro** (cifrar, comprimir, antivirus) → **función** (el dispositivo) → **bus** (PCI, USB).
+    4. Cada driver: lo **pasa** al siguiente, lo **completa** o lo deja **pendiente** (así queda asíncrono).
+    5. Al terminar, la **compleción sube al revés**: bus → función → filtro → hilo.
+    6. El hilo se entera por un **evento**, una **cola de compleción**, un **callback** o **sondeando** memoria.
+  - 📌 Un antivirus se mete como **driver de filtro** arriba del driver de función: recibe el **mismo IRP estándar** y lo pasa hacia abajo → ni la aplicación ni el driver del disco se enteran.
+  - **Modelos de drivers** — **WDM** es la base; **WDF** lo simplifica: **KMDF** (modo kernel) y **UMDF** (**modo usuario**: si falla, no tira el kernel) [[u5-drivers]].
+  - 🧠 Por qué WDF: la mayoría de las caídas de Windows vienen de **drivers en modo kernel**.
+
+## Lo que más se toma en la U5 {#u5-examen}
+
+> 📄 Repaso U5, pág. 22 — "Cierre de la Unidad 5"
+
+- 📌 **TmLW** con pasos (media vuelta = 30.000 / RPM) [[u5-tiempo-acceso]].
+- 📌 **Planificación del brazo**: FCFS, SSF, elevador, C-SCAN/C-LOOK con los **tramos** escritos [[u5-brazo]].
+- 📌 **Las tres formas de E/S** y el **DMA paso a paso** [[u5-tres-formas]] [[u5-dma]].
+- 📌 **Bloque vs. carácter** y `ls -l /dev` (b/c, mayor, menor) [[u5-linux]].
+- 📌 **Las capas** y los **10 pasos** del manejador de interrupciones [[u5-capas]].
+- 📌 **RAID** y paridad **XOR** (2L + 2E al actualizar) [[u5-raid]].
+- 📌 `vmstat`: la columna **id** = % de CPU inactiva.
+- 🧠 **Repaso de mis ⚠️ de la U5**: tiempo de impresión ≠ tiempo de CPU · DMA libera la CPU, no acelera · el manejador no toca la caché · paridad 0001 vs. D2 = 0011 · RAID 0 = sin redundancia y MTBF/N · escribir los tramos (640, no 714) · por qué el disco 1 antes que el 2 · «casi» una vuelta · escribir la lista final de relativos.
+
+
+# U6 — Interbloqueos {#u6}
+
+> 📖 Tanenbaum, cap. 6 (págs. 433–461) + 2.3.5 semáforos (págs. 128–130) + 11.3.1 capa del kernel de Windows (págs. 837–840) + 11.4.1 sincronización en Win32 (págs. 869–870) + resumen de la cátedra U6 (págs. 101–109: 6.1, 6.2, 6.4, 6.5, 6.6) + exámenes (`fuentes/examenes_interbloqueos.pdf`)
+> 📄 Repaso U6, 23 págs. — la clase completa; mapa de la unidad en la pág. 1; cierre y lo que más se toma en las págs. 22–23
+
+La pregunta que recorre la unidad: **¿qué pasa cuando varios procesos retienen recursos y cada uno espera uno que tiene otro, y qué puede hacer el SO al respecto?** Primero los **recursos** y cómo se piden, después la **definición** y las **4 condiciones**, y después las **4 estrategias**: ignorar (avestruz), detectar y recuperar, evitar (banquero) y prevenir. Cierra con otras formas de «no progresar» (bloqueo activo, inanición) y los casos de estudio.
+
+- 🧠 **Esqueleto de la unidad**: recursos → definición + Coffman + grafo → avestruz → detección (grafo / matrices) → recuperación → evitación (trayectorias, estados seguros, banquero) → prevención → otras cuestiones → casos.
+- 🧠 **Las 4 estrategias en una línea**: avestruz = no hago nada · detección = dejo que pase y lo arreglo · evitación = decido caso por caso antes de prestar · prevención = por diseño, una condición nunca se cumple.
+
+## Tema 1 — Recursos y orden de adquisición {#u6-recursos}
+
+> 📖 cap. 6.1, págs. 434–437 (figs. 6-1 y 6-2)
+> 📄 Repaso U6, pág. 1 — "Tema 1 — Recursos y orden de adquisición"
+
+- **Recurso** — cualquier cosa que se debe **adquirir, usar y liberar** con el tiempo: un dispositivo (impresora, grabador, cinta) o algo de software (un registro de BD, una entrada de una tabla, un mutex).
+  - 🔢 **Secuencia de uso de un recurso**
+    1. **Solicitar** el recurso (si no está disponible, el proceso espera: se bloquea o reintenta).
+    2. **Usar** el recurso.
+    3. **Liberar** el recurso.
+- **Recurso apropiativo** {#u6-apropiativo} — se le puede **quitar** al proceso que lo tiene **sin efectos dañinos**. Ejemplo: la **memoria** (se intercambia a disco y se devuelve después) 🔗 [[u3-intercambio]].
+- **Recurso no apropiativo** — no se le puede quitar sin que el cómputo **falle**. Ejemplo: un **grabador de CD** a mitad de una grabación (el CD queda arruinado).
+  - 🧠 **Los interbloqueos involucran recursos NO apropiativos.** Con los apropiativos, el «casi interbloqueo» se deshace quitándole el recurso a uno.
+  - Ejemplo del libro: A tiene la impresora y B tiene los 256 MB de RAM; A necesita la RAM para imprimir. No es interbloqueo: el SO **intercambia a B a disco**, A imprime y libera.
+- **Adquirir con semáforos (fig. 6-1)** {#u6-orden} — un semáforo por recurso, inicializado en 1: `down(&recurso)` antes de usarlo, `up(&recurso)` después.
+  - **Fig. 6-2 (a): mismo orden** — los dos procesos hacen `down(&r1); down(&r2)`. El que gana r1 sigue; el otro espera **sin tener nada**. Sin interbloqueo.
+  - **Fig. 6-2 (b): orden distinto** — A hace `down(r1); down(r2)` y B hace `down(r2); down(r1)`. Si A toma r1 y B toma r2, cada uno espera al otro: **interbloqueo**.
+  - 📌 **El orden de los `down` decide si hay interbloqueo.** Los `up` pueden ir en cualquier orden.
+  - 🔗 Es el mismo error del productor-consumidor con los `down` invertidos [[u2-semaforos]] y de los filósofos que toman todos el izquierdo [[u2-filosofos]].
+- **Cómo graficar un problema de orden de adquisición** (técnica de la clase)
+  1. Escribir cada proceso en una columna con sus `down` en orden.
+  2. Armar el **intercalado peor**: cada proceso hace su **primer** `down` y después todos intentan el segundo.
+  3. Dibujar el grafo: recurso → proceso que lo tiene; proceso → recurso que espera.
+  4. Si hay ciclo → interbloqueo. Para arreglarlo, hacer que **todos pidan en orden creciente**.
+  - Ejemplo de 3 procesos (A: R1, R2; B: R2, R3; C: R3, R1) → ciclo A → R2 → B → R3 → C → R1 → A. Solución: **C pide R1 antes que R3**.
+- ⚠️ **En el intercalado escribí la secuencia completa de pasos** (A `down(R1)`, B `down(R2)`, C `down(R3)`, después los tres segundos `down` que se bloquean), no solo el estado final.
+- ⚠️ La solución se dice exacta: «**C invierte sus dos `down`**: pide R1 primero y R3 después», no «que C no tenga R3».
+- **Simulador**: `unidades/u06-interbloqueos/visuales/orden_adquisicion.html` (vos sos el planificador: elegís qué proceso ejecuta la siguiente línea).
+
+## Tema 2 — Definición, condiciones de Coffman y grafos ★★ {#u6-definicion}
+
+> 📖 cap. 6.2, págs. 437–441 (figs. 6-3 y 6-4)
+> 📄 Repaso U6, pág. 4 — "Tema 2 — Definición, condiciones de Coffman y grafos"
+
+- **Interbloqueo (deadlock)** — «Un conjunto de procesos se encuentra en un interbloqueo si cada proceso del conjunto está esperando un evento que sólo puede ser ocasionado por otro proceso del conjunto».
+  - Normalmente el evento es la **liberación de un recurso** (interbloqueo de recursos).
+  - Ninguno puede ejecutarse, liberar nada ni ser despertado. Están **BLOQUEADOS** y **no gastan CPU**.
+  - ❓ Deadlock = interbloqueo = bloqueo mutuo (traducciones).
+- **Las 4 condiciones de Coffman (1971)** {#u6-coffman} — tienen que darse **las cuatro a la vez**; si falta una, no hay interbloqueo.
+  1. **Exclusión mutua** — cada recurso está asignado a **un solo proceso** o está disponible.
+  2. **Contención y espera** (retención y espera) — un proceso que **tiene** recursos puede **pedir** más.
+  3. **No apropiativa** — los recursos otorgados **no se pueden quitar**; el proceso los libera explícitamente.
+  4. **Espera circular** — hay una **cadena circular** de dos o más procesos, cada uno esperando un recurso del siguiente.
+  - 🧠 **«Ex-Con-No-Cir»**: Exclusión, Contención, No apropiación, Circular.
+  - ⚖️ **Coffman (interbloqueo) ≠ las 4 condiciones de la región crítica** (U2: exclusión mutua, sin suposiciones de velocidad, nadie fuera de su región bloquea, nadie espera para siempre) [[u2-cuatro-condiciones]].
+- **Grafo de asignación de recursos (Holt, 1972)** {#u6-grafo} — procesos = **círculos**, recursos = **cuadrados**.
+  - **Recurso → proceso**: el recurso está **asignado** a ese proceso.
+  - **Proceso → recurso**: el proceso **espera** ese recurso (está bloqueado).
+  - Un **ciclo** en el grafo es la espera circular.
+  - 📌 **«Si hay un ciclo, hay interbloqueo»** → **FALSO en general.**
+    - Con **una instancia** por recurso: ciclo ⇔ interbloqueo.
+    - Con **varias instancias**: el ciclo es **necesario pero no suficiente**. Un proceso **fuera del ciclo** puede liberar una instancia y romperlo → hay que usar las **matrices** [[u6-deteccion-matrices]].
+  - ⚠️ **Dije que todo ciclo cerrado es interbloqueo.** Con impresora de 2 instancias (una a A, otra a C, que no espera nada) hay ciclo A → Escáner → B → Impresora → A, pero C termina, libera y B y A siguen.
+- **Ejemplo del libro (fig. 6-4)** — A pide R y S, B pide S y T, C pide T y R. Con el orden de pedidos del ejemplo, el round robin termina en un ciclo; si el SO **suspende a B** y deja correr primero a A y C, no hay interbloqueo. 🧠 **El orden en que el SO otorga lo cambia todo** (puerta a la evitación).
+- **Las 4 estrategias (pág. 441)** {#u6-estrategias}
+  1. **Ignorar** el problema (avestruz) [[u6-avestruz]].
+  2. **Detección y recuperación**: dejar que ocurra, detectarlo y actuar [[u6-deteccion-ciclos]] [[u6-recuperacion]].
+  3. **Evitación dinámica**: asignar con cuidado [[u6-seguro]] [[u6-banquero]].
+  4. **Prevención**: negar estructuralmente una de las 4 condiciones [[u6-prevencion]].
+- ⚠️ **Spooling**: no hace que «un proceso a la vez» use la impresora; hace que **ningún proceso de usuario** la tenga asignada (solo el demonio). Por eso ataca la **exclusión mutua**.
+- ⚠️ **Por qué la tabla de procesos no se puede tratar igual**: porque **no se puede poner en spool** (el proceso necesita su entrada **ahora** para existir), no «porque la exclusión mutua evita condiciones de carrera».
+
+## Tema 3 — El avestruz y la detección con un recurso de cada tipo {#u6-deteccion-ciclos}
+
+> 📖 cap. 6.3, págs. 441–442 · cap. 6.4.1, págs. 442–444 (fig. 6-5)
+> 📄 Repaso U6, pág. 5 — "Tema 3 — El avestruz y la detección con un recurso de cada tipo"
+
+- **Algoritmo del avestruz** {#u6-avestruz} — **meter la cabeza en la arena** y hacer como que no pasa nada.
+  - Criterio: **frecuencia del problema contra costo de la solución**. Si el interbloqueo ocurre cada varios años y prevenirlo impone restricciones a todos, se ignora.
+  - UNIX y Windows lo usan, por ejemplo con la **tabla de procesos llena** o la **tabla de nodos-i**.
+  - El matemático lo considera inaceptable; el ingeniero pregunta cada cuánto pasa.
+  - Ejemplo de la clase: en una **PC**, avestruz (se reinicia); en un **respirador**, inaceptable (un solo cuelgue cuesta una vida) → evitar o prevenir.
+- **Detección con un recurso de cada tipo** — se arma el grafo y se busca un **ciclo**: todos los procesos del ciclo están interbloqueados.
+  - 🔢 **Algoritmo de DFS del libro (6 pasos)**, para cada nodo N del grafo:
+    1. Inicializar **L** como lista vacía y desmarcar todos los arcos.
+    2. Agregar el nodo actual al final de L y verificar si ya aparece **dos veces** en L. Si es así, **hay un ciclo** → terminar.
+    3. Desde el nodo actual, ver si hay algún **arco saliente no marcado**. Si hay, ir al paso 4; si no, al paso 5.
+    4. Elegir un arco saliente no marcado al azar, **marcarlo**, seguirlo hasta el nuevo nodo actual e ir al paso 2.
+    5. Si este nodo es el inicial, **no hay ciclos** desde él → terminar. Si no, es un **punto muerto**: quitarlo de L, **volver** al nodo anterior y seguir en el paso 3.
+    6. Repetir desde cada nodo del grafo.
+  - Ejemplo fig. 6-5: 7 procesos (A–G) y 6 recursos (R–W). Hay ciclo **T → E → V → G → U → D → T**: **D, E y G** están interbloqueados; A, C y F no.
+- 📌 En un desarrollo poné **las dos cosas**: la **DFS** dice **si** hay ciclo; la **cadena de liberaciones** dice **por qué** todos terminan.
+- ⚠️ Respondí «no hay interbloqueo» con la DFS bien hecha, pero **faltó la cadena de liberaciones** (S libre → F termina → E obtiene W → E termina → D → G → los demás).
+- **Simulador**: `unidades/u06-interbloqueos/visuales/deteccion_ciclos.html` (fig. 6-5 paso a paso con la lista L y los arcos marcados; escenarios ciclo de 3 y arreglado).
+
+## Tema 4 — Detección con varios recursos de cada tipo ★★ {#u6-deteccion-matrices}
+
+> 📖 cap. 6.4.2, págs. 444–447 (figs. 6-6 y 6-7)
+> 📄 Repaso U6, pág. 7 — "Tema 4 — Detección con varios recursos de cada tipo"
+
+- **Las 4 estructuras (fig. 6-6)**, con n procesos y m clases de recursos:
+  - **E — vector de recursos existentes** — cuántos hay en total de cada clase.
+  - **A — vector de recursos disponibles** — cuántos están libres ahora.
+  - **C — matriz de asignaciones actuales** — fila i = lo que **tiene** Pi.
+  - **R — matriz de peticiones** — fila i = lo que **pide ahora** Pi.
+  - 🧠 **Invariante**: para cada recurso j, **Σ Cij + Aj = Ej** (lo asignado más lo libre es el total). Sirve para calcular A cuando el enunciado da E y C.
+- 🔢 **Algoritmo de detección (3 pasos)**
+  1. Buscar un proceso **no marcado** Pi cuya fila de **R sea ≤ A** (componente por componente).
+  2. Si existe: **A = A + Ci** (se supone que termina y devuelve todo), **marcarlo** y volver al paso 1.
+  3. Si no existe ninguno: terminar. **Los procesos no marcados están interbloqueados.**
+  - ⚖️ **Por qué se suma Ci y no Ri**: Pi recibe Ri (A − Ri, Ci + Ri) y al terminar devuelve todo: (A − Ri) + (Ci + Ri) = **A + Ci**. Lo prestado se cancela.
+  - 🧠 **Autoverificación**: si nadie quedó interbloqueado, al final **A = E**.
+- **Ejemplo resuelto: fig. 6-7** — 4 recursos (cintas, plotters, escáneres, CD-ROM), E = (4 2 3 1), A = (2 1 0 0).
+  1. P1 no puede (le falta CD-ROM); P2 no puede (le falta escáner); **P3** sí: A = (2 1 0 0) + (0 1 2 0) = **(2 2 2 0)**.
+  2. **P2** sí: A = (2 2 2 0) + (2 0 0 1) = **(4 2 2 1)**.
+  3. **P1** sí → todos terminan. **Sin interbloqueo**, orden P3, P2, P1.
+  - **Variante**: si P3 pide además un CD-ROM, nadie puede → **los tres interbloqueados**. (Errata de la traducción: dice «proceso 2» donde es el proceso 3.)
+- **¿Cuándo correr la detección? (pág. 447)**
+  - En **cada petición** de recurso: detecta lo antes posible, pero consume mucha CPU.
+  - **Cada k minutos**.
+  - Cuando **el uso de la CPU cae** por debajo de un umbral (muchos procesos interbloqueados → pocos ejecutables).
+- **Simulador**: `unidades/u06-interbloqueos/visuales/deteccion_matrices.html` (E, C y R editables, paso a paso; modo banquero para la fig. 6-12).
+
+## Tema 5 — Recuperación de un interbloqueo {#u6-recuperacion}
+
+> 📖 cap. 6.4.3, págs. 447–448
+> 📄 Repaso U6, pág. 9 — "Tema 5 — Recuperación de un interbloqueo"
+
+- **Recuperación por apropiación** — **quitarle** temporalmente un recurso a su propietario y dárselo a otro. Muchas veces requiere intervención **manual** (el operador retira las hojas impresas, suspende al proceso y le da la impresora a otro). Depende mucho de la naturaleza del recurso.
+- **Recuperación por retroceso (rollback)** — los procesos guardan **puntos de comprobación (checkpoints)**: la imagen de memoria y el estado de los recursos.
+  - Al detectar el interbloqueo, se **regresa** al proceso que tiene el recurso necesario a un checkpoint **anterior a que lo adquiriera**. Se pierde el trabajo hecho desde entonces.
+  - 📌 **Los checkpoints NO se sobrescriben**: se acumulan. Si solo quedara el último (que ya tiene el recurso), volver ahí no libera nada.
+  - Ejemplo de la clase: checkpoints en t = 10, 20 y 30, recurso adquirido en t = 15 → se vuelve a **t = 10**.
+  - 🔗 Misma idea que la **bitácora** de los sistemas de archivos: estado guardado para rehacer o deshacer [[u4-journaling]].
+- **Recuperación por eliminación de procesos** — la forma **más cruda**.
+  - Matar un proceso **del ciclo** (con suerte los demás siguen), o uno **fuera del ciclo** que tenga recursos que el ciclo necesita.
+  - Conviene matar un proceso que **se pueda volver a ejecutar desde el inicio sin efectos dañinos**: un **compilador** sí; una actualización de una **base de datos** no.
+  - 🔗 Es la **idempotencia**: operaciones que se pueden repetir sin cambiar el resultado [[u4-idempotente]].
+- ⚠️ **Matar una transferencia a mitad** deja **una cuenta debitada y la otra sin acreditar** (la plata «desaparece»), y si después se re-ejecuta, **debita dos veces**.
+
+## Tema 6 — Trayectorias y estados seguros ★★★ {#u6-trayectorias}
+
+> 📖 cap. 6.5.1–6.5.2, págs. 448–452 (figs. 6-8, 6-9 y 6-10)
+> 📄 Repaso U6, pág. 10 — "Tema 6 — Trayectorias y estados seguros"
+
+- **Evitación** — el SO decide, **en cada petición**, si otorgar el recurso es seguro. Necesita **información de antemano** (los máximos).
+- **Trayectorias de recursos (fig. 6-8)** — eje x = instrucciones de A, eje y = instrucciones de B; el punto avanza hacia la derecha cuando corre A y hacia arriba cuando corre B.
+  - A usa la impresora de I1 a I3 y el plotter de I2 a I4; B usa el plotter de I5 a I7 y la impresora de I6 a I8.
+  - Las **regiones sombreadas** son imposibles (exclusión mutua: los dos con la impresora o los dos con el plotter).
+  - El cuadro **I1–I2 × I5–I6** es **inseguro**: si el punto entra, A tiene la impresora y B el plotter → interbloqueo inevitable.
+  - En el punto **t**, el SO tiene que **no otorgarle** el plotter a B (suspenderlo) hasta que A libere.
+  - **Simulador**: `unidades/u06-interbloqueos/visuales/trayectorias.html` (mover el punto; opción «el SO evita estados inseguros»).
+- **Estado seguro** {#u6-seguro} — existe **algún orden** en el que **todos los procesos pueden terminar**, aunque **todos pidan su máximo de inmediato**.
+  - **Fig. 6-9** (10 recursos): A tiene 3/máx 9, B 2/4, C 2/7, libres 3 → **seguro**: B (libres 3 → 1 → 5), C (5 → 0 → 7), A (7 → 1 → 10).
+  - **Fig. 6-10**: si A recibe 1 más (A 4/9, libres 2) → B termina (libres 4), pero A necesita 5 y C 5 → **inseguro**.
+- 📌 **Inseguro ≠ interbloqueo.** Un estado inseguro **no garantiza** que todos terminen, pero tampoco garantiza el interbloqueo: un proceso puede liberar antes de pedir su máximo. La diferencia: desde un estado **seguro** el SO **garantiza** que todos terminan.
+- ⚠️ **Después de un pedido, recalculá Necesita = Máx − Tiene con el estado nuevo** (C con 3 de 9 necesita **6**, no 5), y los libres después de cada devolución (después de B quedaban **4**).
+- ⚠️ **Respondé siempre qué hace el SO**: si el estado resultante es inseguro, el banquero **no otorga y posterga** al proceso (queda esperando) y el estado sigue siendo el seguro anterior.
+
+## Tema 7 — El algoritmo del banquero, un recurso ★★★ {#u6-banquero}
+
+> 📖 cap. 6.5.3, págs. 452–453 (fig. 6-11)
+> 📄 Repaso U6, pág. 12 — "Tema 7 — El algoritmo del banquero, un recurso"
+
+- **Banquero (Dijkstra, 1965)** — el banquero le da crédito a varios clientes; sabe que no todos van a pedir su máximo a la vez, así que reserva menos que la suma de créditos. **Solo presta si el estado resultante sigue siendo seguro.**
+  - 🔢 **Algoritmo ante cada petición**
+    1. **Suponer** que se otorga: Tiene += 1, libres −= 1.
+    2. Verificar si el nuevo estado es **seguro**: buscar un cliente cuya **Necesita (Máx − Tiene) ≤ libres**; suponer que termina y **devuelve todo** (libres += Tiene); repetir.
+    3. Si todos pueden terminar → **otorgar**. Si no → **postergar** la petición (deshacer la suposición; el proceso espera).
+- **Ejemplo del libro (fig. 6-11)** — 10 unidades, máximos A 6, B 5, C 4, D 7.
+  - (b) A 1, B 1, C 2, D 4, libres 2 → **seguro** (C primero: necesita 2).
+  - (c) si **B pide 1** → libres 1 y nadie puede terminar → **inseguro** → se posterga B.
+  - Problema 16: en (b), **C pide 1 → se otorga**; **D pide 1 → se posterga**.
+- **Formato de la cátedra (así se toma)** {#u6-banquero-catedra}
+  - **Créditos** = Máx · **Tiene** = asignados · **Reserva** = total de unidades.
+  - **«Reserva = 50 % de los créditos»** = **Σ créditos / 2**.
+  - Se arma la tabla Tiene / Máx / Necesita, se calculan **libres = reserva − Σ tiene** y se busca el orden seguro escribiendo los libres en cada paso.
+  - Pregunta típica: «¿qué pasa si A pide 1 más? ¿y si A y B piden 1 más?» → recalcular y decir **otorgar o postergar**.
+  - Ejercicio del final: créditos A 4, B 6, C 4 → reserva 7 → libres 1 → seguro **C → A → B**; si A o B piden 1, libres 0 → inseguro → **se posterga cada uno**. En el parcial, con reserva 8, se otorga A y se posterga B.
+- ⚠️ **Usé reserva 8 en vez de 7** para «50 % de 14» (el 8 era del parcial). El error arrastró todo: con 7, A y B se **postergan**. **Leé qué reserva usa cada enunciado.**
+- **Banquero con secuencia Round Robin («3-4-2»)** {#u6-banquero-rr} — aparece en un examen, pero **la convención no está en el libro ni en el resumen**: hay que **confirmarla con la profe**.
+  - Supuestos de la clase: cada letra es un turno que pide 1 unidad; el que completó su crédito devuelve todo en su siguiente turno; si el estado queda inseguro (o no hay libres) el pedido no se atiende y el proceso se bloquea; se atiende primero la secuencia y después los bloqueados.
+  - Con esos supuestos (créditos A 7, B 3, C 3, D 1, reserva 7): Matriz 1 (A B C) → A1 B1 C1, libres 4, seguro D → B → C → A.
+- ⚠️ **Límites del banquero (pág. 453)**: casi no se usa, porque los procesos **rara vez conocen su máximo** de antemano, el **número de procesos cambia** y los recursos pueden **desaparecer** (una unidad de cinta se rompe).
+- **Simulador**: `unidades/u06-interbloqueos/visuales/banquero_un_recurso.html` (formato cátedra, botones «X pide 1», «Reserva = 50 % de los créditos» y ejemplos del parcial, final y recuperatorio).
+
+## Tema 8 — El banquero con varios recursos ★★ {#u6-banquero-multi}
+
+> 📖 cap. 6.5.4, págs. 453–454 (fig. 6-12)
+> 📄 Repaso U6, pág. 15 — "Tema 8 — El banquero con varios recursos"
+
+- **Estructuras** — las mismas de la detección: **E** (existentes), **P** (poseídos = Σ asignados), **A** (disponibles = E − P), **C** (asignados) y **R = recursos que todavía necesita = Máx − C**.
+  - ⚖️ **Detección vs. banquero: misma mecánica, distinta pregunta.**
+    - **Detección**: R = **lo que pide ahora** → «¿estamos trabados?».
+    - **Banquero**: R = **Máx − C** (peor caso) → «¿puedo garantizar que nunca nos trabemos?».
+- 🔢 **Algoritmo (3 pasos, igual que la detección)**
+  1. Buscar una fila de R **≤ A**. Si no hay ninguna → el estado es **inseguro** (podría haber interbloqueo).
+  2. Suponer que ese proceso termina: **A = A + su fila de C** y marcarlo.
+  3. Repetir hasta marcar todos (**seguro**) o no poder seguir (**inseguro**).
+- **Ejemplo del libro: fig. 6-12** — 5 procesos (A–E), 4 recursos (cintas, plotters, impresoras, CD-ROM).
+  - E = (6 3 4 2), P = (5 3 2 2), **A = (1 0 2 0)**.
+  - **D** puede (necesita (0 0 1 0)) → después A, B, C y E → **seguro** (orden D, A, B, C, E).
+  - **B pide una impresora** → A = (1 0 1 0) → sigue siendo **seguro** → se otorga.
+  - Después, **E pide la última impresora** → A = (1 0 0 0) → nadie puede terminar → **inseguro** → **se posterga E**.
+  - Problema 19 (la pregunta de la clase): A = (0 0 2 0); A pide 1 plotter → C de A = (4 0 1 1), R de A = (0 1 0 0) → D (A = (1 1 2 1)) → **A** (5 1 3 2) → B (5 2 3 2) → C (6 3 4 2) → E → **seguro** → se otorga.
+- ⚠️ **Dije «inseguro» porque después de D creí que nadie podía.** A necesitaba (0 1 0 0) ≤ (1 1 2 1). **Revisá fila por fila, componente por componente**, antes de decir «nadie puede».
+- ⚠️ **«La detección no dice si hay interbloqueo» es falso**: la detección **sí** lo dice (es su trabajo). La trampa de la frase es que **R no es la misma matriz** en los dos algoritmos.
+- **Simulador**: `unidades/u06-interbloqueos/visuales/deteccion_matrices.html` (botones fig. 6-12 y fig. 6-12 con pedidos; el modo banquero dice SEGURO / INSEGURO).
+
+## Tema 9 — Prevención ★★ {#u6-prevencion}
+
+> 📖 cap. 6.6, págs. 454–457 (figs. 6-13 y 6-14)
+> 📄 Repaso U6, pág. 17 — "Tema 9 — Prevención"
+
+- **Prevención** — diseñar el sistema para que **una de las 4 condiciones nunca se cumpla**: el interbloqueo se vuelve **estructuralmente imposible**.
+- **Atacar la exclusión mutua → spooling** — solo el **demonio** de impresión usa la impresora real; los procesos escriben en el directorio de spool 🔗 [[u5-spooling]].
+  - − No todo se puede poner en spool (la **tabla de procesos**).
+  - − El problema **se traslada al disco**: el demonio solo imprime cuando el archivo está **completo**; si dos procesos llenan el disco de spool **a medias**, ninguno termina → interbloqueo sobre el disco.
+- **Atacar la contención y espera → pedir todo al principio** — si no está todo disponible, no se asigna nada y el proceso espera.
+  - Variante: para pedir algo nuevo, **liberar todo** lo que tiene y volver a pedir todo junto.
+  - − Muchos procesos **no saben** qué van a necesitar hasta ejecutarse.
+  - − **Desperdicio**: recursos retenidos sin usarse durante horas.
+- **Atacar la no apropiación → quitar recursos** (o virtualizarlos).
+  - − Sacarle la impresora a mitad de un trabajo es complicado; imposible con **registros de BD** o **entradas de tablas del SO**.
+- **Atacar la espera circular → numerar los recursos** {#u6-numeracion} — orden global (fig. 6-13: 1 imagesetter, 2 escáner, 3 trazador, 4 cinta, 5 CD-ROM); **quien tiene j solo puede pedir k > j**.
+  - **Por qué no hay ciclo**: si A tiene i y pide j, entonces i < j; si B tiene j y pide i, entonces j < i → contradicción. Con muchos procesos, **el que tiene el recurso de número más alto nunca espera** a uno más bajo → termina, libera y la cadena avanza.
+  - Variante descartada: «un solo recurso a la vez» (no permite copiar de una cinta a la impresora).
+  - − Puede ser imposible encontrar un orden que satisfaga a todos (tabla de procesos, espacio de spool, registros de BD…).
+  - **Según la cátedra**: es el ataque **más usado conceptualmente**, aunque un orden válido para todo suele ser impracticable.
+  - 🔗 Es el **filósofo zurdo** (romper la simetría) [[u2-filosofos]] y la solución del ciclo de 3 del tema 1 [[u6-recursos]].
+  - En código: dos cuentas → hacer los `down` **por número de cuenta creciente**.
+- **Resumen (fig. 6-14)** — exclusión mutua: poner todo en spool · contención y espera: solicitar todo al principio · no apropiación: quitar los recursos · espera circular: ordenar los recursos en forma numérica.
+- ⚖️ **Prevenir vs. evitar**: prevenir = negar una condición **siempre**, por diseño, sin saber máximos; evitar = decidir **caso por caso** si prestar, con los máximos (banquero).
+- ⚠️ **Caso borde de la transferencia ordenada**: si `origen == destino`, el código hace `down` dos veces sobre el **mismo** semáforo y el proceso **se traba solo**. Hay que tratarlo aparte.
+- **Panel**: `unidades/u06-interbloqueos/visuales/prevencion.html` (4 paneles con + y −, tabla de la fig. 6-14 y práctica de 7 escenarios).
+
+## Tema 10 — Otras cuestiones: dos fases, comunicación, bloqueo activo e inanición ★ {#u6-otras}
+
+> 📖 cap. 6.7, págs. 457–461 (fig. 6-16) — **no está en el resumen de la cátedra**
+> 📄 Repaso U6, pág. 19 — "Tema 10 — Otras cuestiones: dos fases, comunicación, bloqueo activo e inanición"
+
+- **Bloqueo de dos fases** {#u6-dos-fases} (bases de datos)
+  1. **Fase 1**: bloquear **todos** los registros necesarios, de a uno (sin trabajo real). Si uno ya está bloqueado → **liberar todo** y empezar la fase 1 de nuevo.
+  2. **Fase 2**: hacer las actualizaciones y liberar los bloqueos.
+  - Es parecido a **pedir todo al principio** [[u6-prevencion]]. En versiones que **no liberan y reinician**, puede haber interbloqueo.
+  - − Solo sirve si el programa se puede **detener y reiniciar** en la fase 1: no en tiempo real [[u1-tiempo-real]] ni si ya mandó mensajes o actualizó archivos.
+- **Interbloqueo de comunicaciones** {#u6-comunicacion} — A manda una petición y se bloquea esperando la respuesta; el mensaje **se pierde**; B se bloquea esperando una petición. **No hay recursos**, pero cumple la definición.
+  - No se arregla con ordenamiento (no hay recursos) ni con evitación.
+  - Se rompe con **temporizadores (timeouts)**: si vence, se reenvía.
+  - − Si la respuesta solo estaba demorada, el receptor recibe el mensaje **dos veces** (un pago duplicado) → **protocolo** e idempotencia [[u4-idempotente]].
+  - 🔗 Paso de mensajes [[u2-mensajes]].
+- **Bloqueo activo (livelock)** {#u6-livelock} — los procesos usan **sondeo** (`entrar_region` que reintenta); A tiene r1 y B tiene r2 (fig. 6-16): **ninguno se bloquea**, gastan su quantum reintentando y **nadie progresa**.
+  - Ejemplo: tabla de procesos de 100 entradas, 10 programas que crean 12 hijos cada uno → con 9 cada uno (10 + 90 = 100) la tabla se llena y los 10 quedan en el ciclo «`fork` falla → espero → reintento».
+  - UNIX y Windows **lo ignoran** (avestruz) [[u6-avestruz]]: prefieren un bloqueo activo ocasional antes que restringir a todos.
+  - 🔗 Espera ocupada de la U2 [[u2-espera-ocupada]].
+- **Inanición (starvation)** {#u6-inanicion} — la **política** de asignación hace que un proceso **nunca** sea atendido aunque no esté en interbloqueo. Ejemplo: impresora al **archivo más corto** → el archivo enorme se posterga indefinidamente.
+  - Se evita con **FCFS** (el que espera hace más tiempo pasa primero) o envejecimiento.
+  - 🔗 SJF y prioridades de la U2 [[u2-sjf]] [[u2-prioridades]]; interbloqueo contra inanición en los filósofos [[u2-interbloqueo-inanicion]].
+- ⚖️ **El cuadro que se toma (problema 29)**
+  - **Interbloqueo**: procesos **BLOQUEADOS**, nadie del conjunto progresa, **CPU libre** · causa: espera circular de recursos o eventos.
+  - **Bloqueo activo**: procesos **LISTO / EJECUCIÓN** (sondeo), nadie progresa, **CPU ocupada** · causa: reintentos que chocan · solución: esperas aleatorias, orden de adquisición.
+  - **Inanición**: **los demás sí progresan**, uno no · causa: política injusta · solución: FCFS / envejecimiento.
+  - 🧠 *Bloqueo activo: CPU ocupada sin progreso. Interbloqueo: CPU libre sin progreso.*
+- ⚠️ **Justificá cada clasificación en una línea** (en el examen vale puntos).
+- ⚠️ **En el bloqueo activo los procesos nunca están BLOQUEADOS** (están listos o ejecutando). Y el planificador **tampoco «ve» un interbloqueo**: solo ve estados BLOQUEADO en los BCP; para saber que hay ciclo hay que correr la **detección**.
+
+## Tema 11 — Casos de estudio: semáforos y Windows {#u6-casos}
+
+> 📖 cap. 2.3.5, págs. 128–130 · 11.3.1, págs. 837–840 · 11.4.1, págs. 869–870 — **semáforos de Linux: no están en el material**
+> 📄 Repaso U6, pág. 20 — "Tema 11 — Casos de estudio: semáforos y Windows"
+
+- **Semáforos (Dijkstra, 1965)** — entero que cuenta señales de despertar guardadas 🔗 [[u2-semaforos]].
+  - **down** (P, *proberen*): si s > 0 → s−−; si s = 0 → duerme sin completar el down. **up** (V, *verhogen*): s++; si había dormidos, despierta a **uno**. Las dos son **atómicas**.
+  - Atomicidad: llamadas al sistema que **deshabilitan interrupciones** un instante; con varias CPU, un candado **TSL/XCHG** por semáforo [[u2-tsl]] (espera de microsegundos, ≠ productor esperando al consumidor).
+  - Productor-consumidor (fig. 2-28): **mutex** = 1 (exclusión mutua), **vacías** = N y **llenas** = 0 (sincronización) [[u2-tres-semaforos]]. Invertir `down(&vacias)` y `down(&mutex)` → interbloqueo.
+  - Un semáforo en 0 por **dispositivo**: el driver hace `down` y el manejador de interrupciones hace `up` 🔗 [[u5-interrupciones]].
+- **Windows: niveles de prioridad de interrupción** {#u6-dpc} — la CPU solo atiende interrupciones de nivel **mayor** al que ejecuta: **≥ 3** ISR de dispositivos · **2** DISPATCH (DPC) · **0** hilos.
+  - **DPC (llamada a procedimiento diferido)** — reduce el tiempo de las ISR.
+    1. La ISR hace **lo mínimo** (leer el código de la tecla, rearmar el dispositivo).
+    2. Encola una **DPC** en la lista de **esa CPU**; si es la primera, pide una interrupción de nivel 2.
+    3. Cuando terminan las ISR y el nivel baja de 2, se procesan las DPC.
+    4. Mientras corren DPC, **ningún hilo ejecuta** (sistema lento, audio cortado). El trabajo largo va a los **hilos trabajadores** (prioridad 12, 13 o 15).
+  - 🔗 Manejadores de interrupciones de la U5 [[u5-windows]].
+- **APC (llamada a procedimiento asíncrona)** {#u6-apc} — difiere trabajo como la DPC, pero corre en el contexto de **un hilo determinado** (la DPC, en el de cualquier hilo que estuviera en esa CPU).
+  - **Por qué**: para llegar al **espacio de direcciones de usuario** del hilo que pidió la E/S. La DPC avisa que terminó la E/S → el sistema de E/S **encola una APC** al hilo solicitante → ahí se copian los datos a su búfer.
+  - La **APC de usuario** solo se entrega si el hilo está bloqueado en el kernel **y** marcado como dispuesto a aceptarlas (parecido a una **señal** de UNIX). `QueueUserAPC` permite usarlas para cualquier fin.
+  - 🔗 **U6**: las APC sirven para **terminar hilos de forma segura**. Un hilo **difiere sus APC antes de tomar candados** u otros recursos, así no lo matan mientras retiene un recurso (que quedaría tomado para siempre).
+- **Objetos despachador** {#u6-despachador} — objetos de kernel con un **`dispatcher_header`**: bandera **señalado / no señalado** + **cola de hilos en espera**. Semáforos, mutexes, eventos, temporizadores, archivos, procesos, hilos y puertos. Al señalarse, se despiertan los hilos que esperan.
+- **Sincronización Win32** {#u6-win32} — todos bloquean **hilos, no procesos**.
+  - **Semáforo**: `CreateSemaphore` (valor inicial y máximo) · down = `WaitForSingleObject` · up = `ReleaseSemaphore`. Objeto de kernel: se comparte entre procesos (duplicando el manejador o por nombre).
+  - **Mutex**: `WaitForSingleObject` / `ReleaseMutex` (sin contador).
+  - **Sección crítica**: `EnterCriticalSection` / `LeaveCriticalSection`. **No es objeto de kernel**: arranca en espacio de usuario, **más rápida**, solo dentro de un proceso.
+  - **Evento**: *notificación* libera a **todos** (queda señalado hasta `ResetEvent`); *sincronización* libera a **uno** y se borra.
+    - `SetEvent` sin nadie esperando **se recuerda**; `PulseEvent` sin nadie esperando **se pierde** → reproduce la **señal de despertar perdida** de la U2 [[u2-wakeup-perdido]].
+  - `WaitForSingleObject` acepta **tiempo límite** (el timeout del interbloqueo de comunicación [[u6-comunicacion]]); `WaitForMultipleObjects` espera varios objetos.
+- ⚖️ **DPC vs. APC**: DPC = contexto de **CPU**, nivel 2, termina el trabajo de la interrupción; APC = contexto de **hilo**, accede a su espacio de usuario.
+
+## Lo que más se toma en la U6 {#u6-examen}
+
+> 📄 Repaso U6, pág. 22 — "Cierre de la Unidad 6"
+
+- 📌 ★★★ **Banquero de un recurso, formato cátedra**: tabla Créditos / Tiene / Necesita, reserva (50 % = Σ/2), libres, orden seguro con los libres en cada paso, y «¿qué pasa si A (o A y B) piden 1 más?» → otorgar o postergar [[u6-banquero-catedra]].
+- 📌 ★★ **Grafo de procesos y recursos**: ¿hay interbloqueo?, ¿qué condición de Coffman romper?, ¿qué arista cambiar? [[u6-grafo]] [[u6-coffman]].
+- 📌 ★★ **Detección o banquero multi-recurso** con E / A / C / R [[u6-deteccion-matrices]] [[u6-banquero-multi]].
+- 📌 ★ **V/F**: ciclo ⇒ interbloqueo (F con varias instancias) · inseguro ⇒ interbloqueo (F) · prevenir vs. evitar · interbloqueo / bloqueo activo / inanición.
+- 📌 **Banquero con Round Robin «3-4-2»**: convención no explicada en el material → confirmar con la profe [[u6-banquero-rr]].
+- 🧠 **Repaso de mis ⚠️ de la U6**: ciclo ⇒ interbloqueo solo con una instancia · spool = nadie tiene la impresora · tabla de procesos no se puede poner en spool · escribir la cadena de liberaciones · recalcular Necesita y libres después del pedido · decir «se posterga» · reserva 7 (Σ/2), no 8 · revisar fila por fila · la detección sí detecta, cambia R · `origen == destino` · justificar cada clasificación · livelock nunca BLOQUEADO.

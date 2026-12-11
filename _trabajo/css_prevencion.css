@@ -1,0 +1,28 @@
+  .dos-col{display:grid; grid-template-columns:1.2fr 1fr; gap:12px}
+  @media (max-width:820px){ .dos-col{grid-template-columns:1fr} }
+  .codigos{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  @media (max-width:460px){ .codigos{grid-template-columns:1fr} }
+  .cod{font:13px/1.6 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:8px; margin:6px 0; white-space:pre-wrap; overflow-wrap:anywhere}
+  .cod .ln{display:block; padding:1px 4px; border-radius:4px}
+  .cod .ln.act{background:var(--hl); color:#111; font-weight:700}
+  .cod .ln.bl{background:var(--fal-bg); outline:2px solid var(--fal); font-weight:700}
+  .cod .ln.hecha{color:var(--suave)}
+  .est{font-size:.85rem}
+  .chip{display:inline-block; padding:1px 8px; border-radius:20px; font-size:.78rem; font-weight:700; margin-right:4px}
+  .chip.ok{background:var(--ok-bg); border:1px solid var(--ok)} .chip.mal{background:var(--fal-bg); border:1px solid var(--fal)} .chip.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .celda.cero{border-color:var(--fal)}
+  #grafo{width:100%; max-width:420px; height:auto; display:block; margin:6px auto 0}
+  .tabla{border-collapse:collapse; margin:4px 0 8px; font-size:.86rem}
+  .tabla th,.tabla td{border:1px solid var(--borde); padding:3px 6px; text-align:center}
+  .tabla th{background:var(--bg)}
+  .tabla input{padding:3px 4px; text-align:center}
+  .paneles4{display:grid; grid-template-columns:repeat(2, 1fr); gap:12px}
+  @media (max-width:760px){ .paneles4{grid-template-columns:1fr} }
+  .pan{border-top:5px solid var(--acento); margin:0}
+  .pan.c1{border-top-color:#c9a227} .pan.c2{border-top-color:#3a7bd5} .pan.c3{border-top-color:#8e5bd0} .pan.c4{border-top-color:#2e9e6a}
+  .caja{border:1px solid var(--borde); border-radius:8px; padding:6px 8px; background:var(--bg); margin:4px 0}
+  .flujo{font:13px/1.5 ui-monospace,Consolas,monospace; margin:6px 0; overflow-wrap:anywhere}
+  .mini{border:1px solid var(--borde); border-radius:5px; padding:0 4px}
+  .pm{list-style:none; padding:0; margin:6px 0 0; font-size:.88rem}
+  .pm .mas{color:var(--ok)} .pm .menos{color:var(--fal)}
+  button.bien{background:var(--ok-bg); border-color:var(--ok)} button.malr{background:var(--fal-bg); border-color:var(--fal)}

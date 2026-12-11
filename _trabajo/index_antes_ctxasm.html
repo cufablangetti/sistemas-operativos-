@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visualizaciones — Sistemas Operativos</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --panel:#fff; --borde:#d9dde3; --texto:#1b1f24; --suave:#5b6572; --acento:#6b4fd8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#14171c; --panel:#1c2026; --borde:#2d333c; --texto:#e6e9ed; --suave:#9aa4b2; --acento:#8d75f0;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0; padding:36px 16px 60px; background:var(--bg); color:var(--texto);
+       font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:760px; margin:0 auto}
+  h1{font-size:1.5rem; margin:0 0 4px; letter-spacing:-.01em}
+  .sub{color:var(--suave); margin:0 0 28px}
+  h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.07em; color:var(--suave);
+     margin:28px 0 10px; padding-bottom:6px; border-bottom:1px solid var(--borde)}
+  a.item{
+    display:block; background:var(--panel); border:1px solid var(--borde); border-radius:9px;
+    padding:14px 16px; margin-bottom:10px; text-decoration:none; color:inherit;
+  }
+  a.item:hover{border-color:var(--acento)}
+  a.item strong{display:block; margin-bottom:3px}
+  a.item span{color:var(--suave); font-size:.88rem}
+  .vacio{color:var(--suave); font-style:italic; font-size:.9rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Visualizaciones interactivas</h1>
+  <p class="sub">Sistemas Operativos &mdash; UTN FRM &mdash; preparación del final</p>
+
+  <h2>Repaso de todas las unidades</h2>
+  <a class="item" href="mapa_conceptual.html">
+    <strong>Mapa conceptual acumulativo ★</strong>
+    <span>Unidades 1, 2 y 3 conectadas, con buscador y ramas colapsables. Tiene las secuencias para recitar, las trampas de examen, tus errores y las dudas que tuviste. Cada rama tiene dos referencias, al Tanenbaum y a la página del PDF de repaso, y los cruces entre unidades se pueden clickear. La versión para imprimir está en <code>plan/mapa_conceptual.pdf</code>.</span>
+  </a>
+
+  <a class="item" href="mapa_grafico.html">
+    <strong>Mapa gráfico: todo conectado en cajas y flechas</strong>
+    <span>Las Unidades 1 y 2 como un grafo de cajas, como un mapa conceptual de papel. Cada caja tiene una nota técnica de cómo se hace, las flechas están rotuladas ("se conforma por", "cómo se hace", "falla por") y los cruces entre unidades son líneas punteadas. Con un clic en una caja, abre esa rama en el mapa conceptual completo. Se puede ver solo una unidad, buscar una caja y hacer zoom. <strong>Nuevo:</strong> burbujas 💬 con las respuestas a las dudas de tu chat de repaso (<code>preguntasrepaso.md</code>), como comentarios de un documento, y una pestaña con todos los gráficos.</span>
+  </a>
+
+  <a class="item" href="comparaciones.html">
+    <strong>Arquitecturas lado a lado</strong>
+    <span>Paneles con cajas y flechas, con sus + y −: hilos de usuario, de kernel e híbridos (botón que simula un <code>read</code> bloqueante), procesos contra hilos (Chrome), hipervisor tipo 1 y tipo 2, búfer contra caché, y los tres modelos de SO de multiprocesadores.</span>
+  </a>
+
+  <a class="item" href="calculadoras.html">
+    <strong>Calculadoras de la U1 y la U2</strong>
+    <span>Deslizadores, barra de resultado y estado (ok, al límite, saturado) para 1 − pⁿ, el tiempo medio con caché, el costo del quantum, Σ Cᵢ/Pᵢ ≤ 1, maestro-esclavo n · f ≤ 1 y la lotería. Cada una tiene un botón para cargar el ejemplo del apunte.</span>
+  </a>
+
+  <a class="item" href="explorador_so.html">
+    <strong>Explorador del SO: cómo viaja cada operación ★</strong>
+    <span>Una maqueta de la computadora con tres franjas (modo usuario, kernel y hardware) donde un paquete viaja entre los componentes, paso a paso. Son 23 recorridos con lo visto en las Unidades 1 y 2: el arranque, las interrupciones, INT 21h, la llamada <code>read</code>, E/S programada, por interrupciones y con DMA, los estados, <code>fork</code> y <code>execve</code>, el cambio de contexto, los hilos, la condición de carrera, TSL, la inversión de prioridades, sleep/wakeup, los semáforos, el interbloqueo, los monitores, el paso de mensajes, lectores y escritores, y los multiprocesadores. Muestra la línea de código resaltada, el estado de cada proceso, el modo de la CPU y una bitácora. Tiene cámara libre con zoom y modo progresivo.</span>
+  </a>
+
+  <h2>Unidad 1 &mdash; Introducción, hardware y estructura</h2>
+  <a class="item" href="../unidades/u01-introduccion/visuales/es_programada_interrupciones_dma.html">
+    <strong>Las tres formas de hacer entrada/salida</strong>
+    <span>E/S programada con espera ocupada, por interrupciones y con DMA. Línea de tiempo paso a paso y costo de CPU calculado.</span>
+  </a>
+
+  <a class="item" href="../unidades/u01-introduccion/visuales/arranque_y_sector_de_booteo.html">
+    <strong>El arranque, paso a paso</strong>
+    <span>Del BIOS al sistema operativo: MBR, tabla de particiones, partición activa y cargador secundario. Se puede cambiar cuál partición está activa.</span>
+  </a>
+
+  <a class="item" href="../unidades/u01-introduccion/visuales/interrupciones_8086.html">
+    <strong>Simulador de interrupciones del 8086</strong>
+    <span>INT 10h, 16h, 17h y 21h. Elegís la función, cargás los registros y ves el código generado y el resultado en una pantalla de DOS. Detecta los errores típicos de la cátedra.</span>
+  </a>
+
+  <a class="item" href="../unidades/u01-introduccion/visuales/estructuras_de_so.html">
+    <strong>Las cinco estructuras de sistemas operativos</strong>
+    <span>Monolítica, por capas, microkernel, cliente-servidor y máquinas virtuales. Muestra qué corre en modo kernel y qué pasa en cada una cuando falla un driver.</span>
+  </a>
+
+  <h2>Unidad 2 &mdash; Procesos, hilos y planificación</h2>
+  <a class="item" href="../unidades/u02-procesos/visuales/estados_de_proceso.html">
+    <strong>Estados de un proceso</strong>
+    <span>Diagrama interactivo con las cuatro transiciones. Se hace clic en cada flecha y explica por qué se puede o no aplicar. Incluye la transición que no existe, de bloqueado a en ejecución.</span>
+  </a>
+  <a class="item" href="../unidades/u02-procesos/visuales/cambio_de_contexto.html">
+    <strong>Interrupción y cambio de contexto ★</strong>
+    <span>Los 8 pasos de la fig. 2-5 con tres disparadores: interrupción de disco, llamada al sistema y fin de quantum. Se ve la CPU, la pila, el vector y la tabla de procesos, y el color dice quién actúa (hardware, ensamblador, C o planificador).</span>
+  </a>
+  <a class="item" href="../unidades/u02-procesos/visuales/condicion_de_carrera.html">
+    <strong>Condición de carrera: el spooler de impresión</strong>
+    <span>El ejemplo clásico del Tanenbaum, paso a paso. Se puede elegir dónde conmuta el planificador y comparar: con la misma intercalación buena no pasa nada, con la mala se pierde un archivo y nadie se entera.</span>
+  </a>
+  <a class="item" href="../unidades/u02-procesos/visuales/exclusion_mutua.html">
+    <strong>Exclusión mutua con espera ocupada ★</strong>
+    <span>Variable de candado y alternancia estricta (problema) contra Peterson y TSL (solución), más la inversión de prioridades. Memoria compartida en casillas, el código con la línea que se ejecuta, y un modo en el que vos sos el planificador e intentás romper la solución.</span>
+  </a>
+  <a class="item" href="../unidades/u02-procesos/visuales/productor_consumidor.html">
+    <strong>Productor-consumidor con semáforos</strong>
+    <span>Vos decidís a quién le das la CPU en cada paso. Tres modos: con los semáforos bien usados, con los <code>down</code> invertidos (interbloqueo) y con sleep/wakeup (señal de despertar perdida). Muestra el búfer, las tres latas de fichas y la cola de bloqueados de cada semáforo.</span>
+  </a>
+  <a class="item" href="../unidades/u02-procesos/visuales/planificacion_cpu.html">
+    <strong>Planificación de CPU: simulador con diagrama de Gantt ★</strong>
+    <span>FCFS, SJF, SRTF, Round Robin con quantum ajustable y prioridades (apropiativas y no). Cargás llegadas y ráfagas, ves el Gantt, los tiempos de retorno, espera y respuesta, y <strong>la cola de preparados en cada instante</strong>. Trae cargados los ejercicios del parcial y del final de la cátedra, y aplica su regla de desempate. El tema que más puntos vale.</span>
+  </a>
+  <a class="item" href="../unidades/u02-procesos/visuales/filosofos_comelones.html">
+    <strong>Los filósofos comelones: los cuatro intentos</strong>
+    <span>Vos sos el planificador: hacés clic en cada filósofo y decidís el orden. Los cuatro esquemas del libro &mdash; todos el izquierdo (<strong>interbloqueo</strong>), el filósofo zurdo, el mutex para toda la mesa (correcto pero come uno a la vez) y la solución de Dijkstra con <code>estado[]</code> y un semáforo por filósofo. Botón para forzar el interbloqueo del libro y ver que nadie consume CPU.</span>
+  </a>
+
+  <h2>Unidad 3 &mdash; Administración de memoria</h2>
+  <a class="item" href="../unidades/u03-memoria/visuales/asignacion_memoria.html">
+    <strong>Asignación de memoria: primer, siguiente, mejor y peor ajuste</strong>
+    <span>Cargás los huecos y los pedidos, y ves paso a paso qué hueco mira y cuál elige cada algoritmo. También libera procesos y muestra cómo se fusionan los huecos vecinos. Una tabla compara los cuatro algoritmos con los mismos datos.</span>
+  </a>
+  <a class="item" href="../unidades/u03-memoria/visuales/traduccion_direcciones.html">
+    <strong>Traducción de dirección virtual a física ★</strong>
+    <span>Escribís la dirección (hexa, binario o decimal) y el tamaño de página, y el simulador la corta en página y desplazamiento, busca la página en una tabla editable y arma la dirección física con el marco. Si el bit de presente está en 0, muestra el fallo de página. Trae los ejemplos del libro, de la práctica y de un examen de la cátedra.</span>
+  </a>
+  <a class="item" href="../unidades/u03-memoria/visuales/tlb.html">
+    <strong>TLB: aciertos, fallos suaves y fallos duros</strong>
+    <span>Cargás una secuencia de páginas (con w si es escritura) y ves línea por línea qué hace la MMU y qué hace el SO, cómo cambian el TLB, la tabla de páginas y los marcos, y cuándo el bit M viaja a la tabla o al disco. Incluye el fallo de protección.</span>
+  </a>
+  <a class="item" href="../unidades/u03-memoria/visuales/tablas_paginas.html">
+    <strong>Tablas de páginas grandes: multinivel e invertida</strong>
+    <span>Una calculadora con deslizadores del tamaño de la tabla (un nivel, dos niveles e invertida, con estado ok / al límite / saturado), un divisor de direcciones en TP1 | TP2 | desplazamiento con el ejemplo del libro y su errata, y los tres esquemas lado a lado con sus ventajas y desventajas.</span>
+  </a>
+  <a class="item" href="../unidades/u03-memoria/visuales/reemplazo_paginas.html">
+    <strong>Algoritmos de reemplazo de páginas ★</strong>
+    <span>Óptimo, FIFO, segunda oportunidad, reloj y LRU sobre una cadena de referencias, paso a paso, con la página inspeccionada, la víctima, el conteo de fallos y la comparación entre algoritmos. Trae el ejercicio de examen de la cátedra (segunda oportunidad sobre una tabla de páginas que se modifica, con la cola en la notación de la cátedra) y las clases de NRU.</span>
+  </a>
+  <a class="item" href="../unidades/u03-memoria/visuales/lru_aproximaciones.html">
+    <strong>LRU y sus aproximaciones: matriz, envejecimiento, conjunto de trabajo y WSClock</strong>
+    <span>La matriz n × n de LRU por hardware (fig. 3-17), el envejecimiento con NFU al lado para ver por qué NFU «no olvida» (fig. 3-18, con la errata marcada), y el conjunto de trabajo y WSClock con τ ajustable, edad de cada página y escritura planificada de las sucias (figs. 3-20 y 3-21).</span>
+  </a>
+  <a class="item" href="../unidades/u03-memoria/visuales/diseno_paginacion.html">
+    <strong>Cuestiones de diseño: tamaño de página, local vs. global, asignación y PFF</strong>
+    <span>Calculadora del tamaño de página óptimo p = √(2se) con la curva de sobrecarga (tabla + fragmentación interna), los paneles de reemplazo local y global sobre la fig. 3-23 con sus ventajas y desventajas, la asignación de marcos en partes iguales o proporcional con mínimo, y PFF con las líneas A y B, la media móvil y la señal de control de carga.</span>
+  </a>
+  <a class="item" href="../unidades/u03-memoria/visuales/copia_en_escritura.html">
+    <strong>fork y copia en escritura; bibliotecas compartidas</strong>
+    <span>Simulador paso a paso de las tablas de padre e hijo después de un fork: todo en solo lectura, trap en la primera escritura y copia de una sola página, comparado con un fork que copia todo; incluye la escritura en texto (violación real) y el execve. Además, paneles de enlazado estático, DLL y código independiente de la posición con la calculadora del salto de la fig. 3-27.</span>
+  </a>
+  <a class="item" href="../unidades/u03-memoria/visuales/fallo_de_pagina.html">
+    <strong>Manejo del fallo de página: los 10 pasos ★</strong>
+    <span>Simulador paso a paso de la secuencia 3.6.2 con quién ejecuta cada paso (hardware, rutina en ensamblador, SO, disco), el modo de la CPU, el PC, los registros, el estado del proceso y la tabla de páginas. Escenarios: víctima sucia, limpia, marco libre, dirección inválida y violación de protección; incluye el respaldo de instrucción.</span>
+  </a>
+  <a class="item" href="../unidades/u03-memoria/visuales/segmentacion.html">
+    <strong>Segmentación: comparación con paginación, tablero de ajedrez y traducción (s, d)</strong>
+    <span>Paginación y segmentación en paneles lado a lado con sus ventajas y desventajas y la tabla de la fig. 3-33; el efecto tablero de ajedrez de la fig. 3-34 paso a paso con huecos, fragmentación externa y compactación (con eventos editables); y una calculadora de traducción (segmento, desplazamiento) con base, límite y protección.</span>
+  </a>
+  <a class="item" href="../unidades/u03-memoria/visuales/segmentacion_paginada.html">
+    <strong>Segmentación con paginación: MULTICS y Pentium</strong>
+    <span>Simulador paso a paso de la traducción de direcciones: MULTICS (segmento | página | desplazamiento, descriptor, fallo de segmento vs. fallo de página, TLB de 16 entradas) y Pentium (selector, LDT/GDT, límite con G, dirección lineal, paginación de dos niveles, TLB). Con escenarios de error, datos editables y un verificador de anillos de protección con compuertas de llamada.</span>
+  </a>
+  <a class="item" href="../unidades/u03-memoria/visuales/listas_paginas_windows.html">
+    <strong>Windows: listas de páginas físicas y fallos suaves/duros</strong>
+    <span>Simulador de la vida de un marco por la fig. 11-36: conjunto de trabajo, listas de modificadas, en espera, libres, en ceros y defectuosas, con las 8 transiciones, quién las hace y el conteo de fallos suaves, duros y escrituras a disco. Recorrido guiado o eventos libres.</span>
+  </a>
+  <h2>Unidad 4 &mdash; Sistemas de archivos</h2>
+  <a class="item" href="../unidades/u04-archivos/visuales/fat.html">
+    <strong>Seguir la cadena de una FAT ★</strong>
+    <span>Simulador paso a paso: desde el cluster inicial de la entrada de directorio seguís la tabla en RAM hasta FIN, con la línea de código que se ejecuta, el bloque lógico de cada cluster y el espacio ocupado (clusters × tamaño). Trae la fig. 4-12 (archivos A y B), el ejercicio de final de la cátedra (FAT32, 256 B, cluster 4), cadenas rotas y ciclos, la fragmentación interna, en qué cluster cae un byte y la comparación con lista enlazada y asignación contigua.</span>
+  </a>
+  <a class="item" href="../unidades/u04-archivos/visuales/inodos.html">
+    <strong>Nodos-i: tamaño máximo, bloques índice y dónde está un byte ★</strong>
+    <span>Calculadora con deslizadores (directos, tamaño de bloque y de puntero, niveles) del máximo (D + P + P² + P³) × B, con el techo que pone el ancho del puntero (ok / al límite / saturado); conteo de bloques de datos y de bloques índice para un archivo dado (el de 5,5 MB de la práctica da 7); y un simulador paso a paso que ubica un byte en el árbol del nodo-i, con las entradas y las lecturas de disco.</span>
+  </a>
+  <a class="item" href="../unidades/u04-archivos/visuales/vinculos_rutas.html">
+    <strong>Vínculos duros y simbólicos · Búsqueda de /usr/ast/mbox ★</strong>
+    <span>Simulador paso a paso de la fig. 4-17: C crea un archivo, B lo vincula (duro o simbólico), C lo borra y B intenta leerlo, con los directorios, la tabla de nodos-i, el contador de vínculos, el dueño y la salida de la terminal (incluye el vínculo colgado). Segunda pestaña: la búsqueda de una ruta absoluta o relativa sobre los datos de la fig. 4-35, alternando nodo-i y bloque de directorio, con el conteo de lecturas.</span>
+  </a>
+  <a class="item" href="../unidades/u04-archivos/visuales/bitacora.html">
+    <strong>Bitácora (journaling), idempotencia y VFS</strong>
+    <span>Simulador del borrado de un archivo en tres pasos (directorio, nodo-i, bloques) con orden elegible, con o sin bitácora, liberación por mapa de bits o por lista libre, y una caída en el punto que elijas. Al re-arrancar se rehace lo pendiente y se crean archivos nuevos para ver si el disco quedó sano: limbo, entrada que abre otro archivo, bloques compartidos o perdidos, y la falla de una operación no idempotente. Abajo, el VFS en capas (fig. 4-18) con la secuencia de un open.</span>
+  </a>
+  <a class="item" href="../unidades/u04-archivos/visuales/espacio_disco.html">
+    <strong>Espacio en disco: fragmentación interna, tamaño de bloque y bloques libres ★</strong>
+    <span>Tres calculadoras con deslizadores y estado ok / al límite / saturado: la fragmentación interna de un archivo con el paso a paso del ejercicio de FAT32 de la práctica (sectores por bloque, bytes por sector en el BPB, 906 bloques + 1542 B → 2554 B, con la errata marcada); velocidad contra eficiencia de espacio según el tamaño de bloque (fig. 4-21); y lista enlazada contra mapa de bits para registrar bloques libres (500 GB → 1,9 M bloques contra 60.000).</span>
+  </a>
+  <a class="item" href="../unidades/u04-archivos/visuales/fsck.html">
+    <strong>Verificador de consistencia (fsck) ★</strong>
+    <span>Simulador paso a paso: consistencia de bloques con las dos tablas de contadores (fig. 4-27: faltante, duplicado en libres, duplicado de datos, más el ejemplo resuelto y un caso mixto editable) y consistencia de directorios (cuenta de vínculos alta o baja), con la reparación. Además, paneles de vaciado físico vs. lógico y caché UNIX (sync) vs. write-through.</span>
+  </a>
+  <a class="item" href="../unidades/u04-archivos/visuales/ejemplos_fs.html">
+    <strong>Ejemplos de sistemas de archivos: ISO 9660, MS-DOS, V7, NTFS y NFS</strong>
+    <span>Paneles lado a lado con la entrada de directorio de cada sistema dibujada a escala, dónde guarda los bloques y los libres, y sus + y −. Calculadora de FAT-12/16/32 (partición máxima de la fig. 4-32, FAT en RAM y desperdicio, con el ejemplo de 2 GB), codificador de fecha y hora de MS-DOS (±2 s, año 2107) y NFS: montaje remoto, nodo-v → nodo-r, con y sin estado.</span>
+  </a>
+  <a class="item" href="../unidades/u04-archivos/visuales/proteccion.html">
+    <strong>Protección: matriz, ACL, capacidades, Bell-La Padula y Biba ★</strong>
+    <span>Matriz de protección editable que se convierte en vivo en ACL (por columnas) y listas de capacidades (por filas), con la revocación comparada; evaluador paso a paso de una ACL ordenada (primera entrada que coincide, grupos, comodín, bloqueo selectivo de Virgil); niveles de Bell-La Padula contra Biba; y un canal encubierto que filtra bits bloqueando un archivo, usando la CPU o provocando fallos de página.</span>
+  </a>
+  <a class="item" href="../unidades/u04-archivos/visuales/tres_tablas.html">
+    <strong>Linux: las tres tablas de un read y /etc/fstab ★</strong>
+    <span>Simulador paso a paso de la fig. 10-34: tabla de descriptores (por proceso) → descripción de archivo abierto (posición) → nodos-i, con un selector de dónde se guarda la posición (Linux real, en el descriptor o en el nodo-i) y cuatro escenarios: (p1; p2) &gt; x, dos procesos no relacionados, padre e hijo tras fork, y dos open en el mismo proceso. Además, un explicador de las 6 columnas de una línea de /etc/fstab y la tabla de comandos de la cátedra.</span>
+  </a>
+  <h2>Unidad 5 &mdash; Entrada/salida</h2>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/hardware_es.html">
+    <strong>Hardware de E/S: puertos, asignación de memoria y caché</strong>
+    <span>Paneles lado a lado de los tres esquemas de la fig. 5-2 (puertos separados, E/S por asignación de memoria e híbrido del Pentium) con sus + y −; elegís una instrucción (MOV o IN) y qué querés leer y te dice a qué espacio va. Simulador del ciclo de sondeo TEST PUERTO_4 con y sin caché (el ciclo infinito). Tabla de dispositivos de bloque contra de carácter y ls -l /dev.</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/dma_interrupciones.html">
+    <strong>DMA e interrupciones ★</strong>
+    <span>Simulador paso a paso de la lectura de un bloque del disco a memoria (fig. 5-4) sin DMA, con DMA por robo de ciclo y con DMA en modo ráfaga: registros del DMA (dirección, cuenta, control), búfer del controlador con su ECC, memoria, quién tiene el bus en cada paso y el conteo de interrupciones y adquisiciones del bus. Controlador de interrupciones con prioridades y vector (fig. 5-5) y las cuatro propiedades de una interrupción precisa (fig. 5-6).</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/tres_formas_es.html">
+    <strong>Las tres formas de E/S: programada, por interrupciones y DMA ★</strong>
+    <span>Simulador paso a paso del ejemplo del libro (imprimir ABCDEFGH, figs. 5-7 a 5-10): el código de cada forma con la línea que se ejecuta, los registros de estado y de datos de la impresora, el estado del proceso (bloqueado o no), un diagrama de qué hace la CPU en cada paso y el conteo de interrupciones. Tabla comparativa con la velocidad de la impresora y el costo de la interrupción ajustables, con el ejemplo resuelto de 500 caracteres.</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/recorrido_read.html">
+    <strong>Recorrido de un read por las capas</strong>
+    <span>Simulador: un read baja por usuario, independiente, driver y hardware y sube con la interrupción; escenarios de caché, errores transitorios, sector dañado y error de programación. Más los 4 esquemas de búfer (fig. 5-15).</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/raid.html">
+    <strong>RAID: niveles, fallas y paridad XOR</strong>
+    <span>Los seis niveles de la fig. 5-20 con la distribución de bloques; clic en un disco para que falle y ver si los datos sobreviven. Paridad XOR paso a paso (reconstrucción y actualización chica) y confiabilidad de RAID 0.</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/tiempo_acceso.html">
+    <strong>Tiempo de acceso a disco</strong>
+    <span>Calculadora de TmLW (búsqueda + media vuelta + transferencia + controlador) con el ejercicio de la práctica; desajuste de cilindros y velocidad máxima de una pista; entrelazado simple y doble; la confusión de los GB.</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/brazo_disco.html">
+    <strong>Planificación del brazo del disco</strong>
+    <span>Simulador paso a paso de FCFS, SSF, elevador (LOOK), SCAN, C-SCAN y C-LOOK con el gráfico del recorrido del cabezal y la tabla comparativa (ejemplo del libro: 111, 61, 60). Más el almacenamiento estable de la fig. 5-31, con la caída de la CPU en cada momento.</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/relojes.html">
+    <strong>Relojes y temporizadores</strong>
+    <span>Pulsos del driver, lista de alarmas (fig. 5-34), reloj programable, desbordamiento e interrupción vs. sondeo vs. temporizador de software</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/es_linux_windows.html">
+    <strong>E/S en Linux y Windows</strong>
+    <span>Arquitecturas lado a lado, recorrido de un read (mayor/menor) y de un IRP por la pila de drivers, y decodificador de ls -l /dev</span>
+  </a>
+  <h2>Unidad 6 &mdash; Interbloqueos</h2>
+  <a class="item" href="../unidades/u06-interbloqueos/visuales/orden_adquisicion.html">
+    <strong>Orden de adquisición e interbloqueo</strong>
+    <span>Dos procesos y dos semáforos: vos elegís quién ejecuta cada línea; mismo orden vs. orden distinto (fig. 6-2) y productor-consumidor con los down invertidos, con el grafo en vivo</span>
+  </a>
+  <a class="item" href="../unidades/u06-interbloqueos/visuales/deteccion_ciclos.html">
+    <strong>Detección de ciclos (DFS)</strong>
+    <span>Simulador paso a paso del algoritmo de detección con un recurso de cada tipo: lista L, arcos marcados y ciclo. Fig. 6-5 del libro y el ciclo de 3 procesos.</span>
+  </a>
+  <a class="item" href="../unidades/u06-interbloqueos/visuales/deteccion_matrices.html">
+    <strong>Detección con matrices E, A, C, R</strong>
+    <span>Calculadora paso a paso del algoritmo de detección con varios recursos de cada tipo: cargás E, C y R, y ves cómo crece A y quiénes quedan interbloqueados. Fig. 6-7 y su variante.</span>
+  </a>
+  <a class="item" href="../unidades/u06-interbloqueos/visuales/trayectorias.html">
+    <strong>Trayectorias de recursos y estados seguros</strong>
+    <span>Simulador de la fig. 6-8: movés a A (derecha) o a B (arriba), ves las zonas imposibles, el cuadro inseguro y el interbloqueo; con la opción de evasión el SO suspende a B en el punto t.</span>
+  </a>
+  <a class="item" href="../unidades/u06-interbloqueos/visuales/banquero_un_recurso.html">
+    <strong>Banquero de un recurso (formato cátedra)</strong>
+    <span>Diagrama de estado Tiene / Máx / Necesita con libres, verificación de seguridad paso a paso y peticiones que el banquero otorga o posterga. Trae la fig. 6-11 y los ejercicios del parcial, final y recuperatorio.</span>
+  </a>
+  <a class="item" href="../unidades/u06-interbloqueos/visuales/prevencion.html">
+    <strong>Prevención: las 4 condiciones</strong>
+    <span>Paneles lado a lado con el mecanismo que niega cada condición de Coffman, sus ventajas y desventajas, la tabla de la fig. 6-14 y una práctica de escenarios.</span>
+  </a>
+</div>
+</body>
+</html>

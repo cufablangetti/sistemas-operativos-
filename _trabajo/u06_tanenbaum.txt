@@ -1,0 +1,2261 @@
+
+===== [PDF pag 1] =====
+6
+INTERBLOQUEOS
+433
+Los sistemas computacionales están llenos de recursos que pueden ser utilizados por sólo un pro-
+ceso a la vez. Algunos ejemplos comunes son las impresoras, las unidades de cinta y las ranuras en
+los tableros internos del sistema. Cuando dos procesos escriben de manera simultánea en la impre-
+sora se producen incoherencias. Si dos procesos utilizan la misma entrada en la tabla del sistema de
+archivos invariablemente se corrompe el sistema de archivos. En consecuencia, todos los sistemas
+operativos tienen la habilidad de otorgar (en forma temporal) a un proceso el acceso exclusivo a
+ciertos recursos.
+Para muchas aplicaciones, un proceso necesita acceso exclusivo no sólo a un recurso, sino a
+varios. Por ejemplo, suponga que cada uno de dos procesos quiere grabar un documento digitaliza-
+do en un CD. El proceso A pide permiso para utilizar el escáner y se le otorga. El proceso B se pro-
+grama de manera distinta y solicita primero el grabador de CDs, y también se le otorga. Ahora A
+pide el grabador de CDs, pero la petición se rechaza hasta que B lo libere. Por desgracia, en vez de
+liberar el grabador de CD, B pide el escáner. En este punto ambos procesos están bloqueados y per-
+manecerán así para siempre. A esta situación se le conoce como interbloqueo.
+Los interbloqueos también pueden ocurrir entre máquinas. Por ejemplo, muchas oficinas tie-
+nen una red de área local con  muchas computadoras conectadas. A menudo, los dispositivos como
+escáneres, grabadores de CD, impresoras y unidades de cinta se conectan a la red como recursos
+compartidos, disponibles para cualquier usuario en cualquier equipo. Si estos dispositivos se pue-
+den reservar de manera remota (es decir, desde el equipo doméstico del usuario), pueden ocurrir los
+mismos tipos de interbloqueos antes descritos. Las situaciones más complicadas pueden ocasionar
+interbloqueos que involucren a tres, cuatro o más dispositivos y usuarios.
+ www.FreeLibros.me
+
+===== [PDF pag 2] =====
+Los interbloqueos pueden ocurrir en una variedad de situaciones, además de solicitar disposi-
+tivos de E/S dedicados. Por ejemplo, en un sistema de bases de datos, un programa puede tener que
+bloquear varios registros que esté utilizando para evitar condiciones de competencia. Si el proceso
+A bloquea el registro R1 y el proceso B bloquea el registro R2, y después cada proceso trata de blo-
+quear el registro del otro, también tenemos un interbloqueo. Por ende, los interbloqueos pueden
+ocurrir en los recursos de hardware o de software.
+En este capítulo analizaremos varios tipos de interbloqueos, veremos cómo surgen y estudiare-
+mos algunas formas de prevenirlos o evitarlos. Aunque este libro es sobre los interbloqueos en el
+contexto de los sistemas operativos, también ocurren en los sistemas de bases de datos y en muchos
+otros contextos en las ciencias computacionales, por lo que en realidad este material se puede apli-
+car a una amplia variedad de sistemas de multiproceso. Se ha escrito mucho sobre los interbloqueos.
+Dos bibliografías sobre el tema han aparecido en Operating Systems Review y deben consultarse en
+busca de referencias (Newton, 1979; y Zobel, 1983). Aunque estas bibliografías son antiguas, la ma-
+yor parte del trabajo sobre los interbloqueos se hizo mucho antes de 1980, por lo que aún son de
+utilidad.
+6.1  RECURSOS
+Una clase principal de interbloqueos involucra a los recursos, por lo que para empezar nuestro es-
+tudio veremos lo que son. Los interbloqueos pueden ocurrir cuando a los procesos se les otorga ac-
+ceso exclusivo a los dispositivos, registros de datos, archivos, etcétera. Para que el análisis sobre
+los interbloqueos sea lo más general posible, nos referiremos a los objetos otorgados como recur-
+sos. Un recurso puede ser un dispositivo de hardware (por ejemplo, una unidad de cinta) o una pie-
+za de información (como un registro bloqueado en una base de datos). Por lo general, una
+computadora tendrá muchos recursos que se pueden adquirir. Para algunos recursos puede haber
+disponibles varias instancias idénticas, como tres unidades de cinta. Cuando hay disponibles varias
+copias de un recurso, se puede utilizar sólo una de ellas para satisfacer cualquier petición de ese 
+recurso. En resumen, un recurso es cualquier cosa que se debe adquirir, utilizar y liberar con el
+transcurso del tiempo.
+6.1.1 Recursos apropiativos y no apropiativos
+Los recursos son de dos tipos: apropiativos y no apropiativos. Un recurso apropiativo es uno que
+se puede quitar al proceso que lo posee sin efectos dañinos. La memoria es un ejemplo de un re-
+curso apropiativo. Por ejemplo, considere un sistema con 256 MB de memoria de usuario, una im-
+presora y dos procesos de 256 MB, cada uno de los cuales quiere imprimir algo. El proceso A
+solicita y obtiene la impresora, y después empieza a calcular los valores a imprimir. Antes de ter-
+minar con el cálculo, excede su quantum de tiempo y se intercambia por el otro proceso.
+Ahora el proceso B se ejecuta y trata (sin éxito) de adquirir la impresora: se crea una situación
+potencial de interbloqueo, ya que A tiene la impresora y B tiene la memoria, y ninguno puede pro-
+ceder sin el recurso que el otro posee. Por fortuna, es posible apropiarse (quitar) de la memoria de
+434
+INTERBLOQUEOS
+CAPÍTULO 6
+ www.FreeLibros.me
+
+===== [PDF pag 3] =====
+SECCIÓN 6.1
+RECURSOS
+435
+B al intercambiarlo y colocar el proceso A de vuelta. Ahora A se puede ejecutar, realizar su impre-
+sión y después liberar la impresora. Así no ocurre ningún interbloqueo.
+Por el contrario, un recurso no apropiativo es uno que no se puede quitar a su propietario ac-
+tual sin hacer que el cómputo falle. Si un proceso ha empezado a quemar un CD-ROM y tratamos
+de quitarle de manera repentina el grabador de CD y otorgarlo a otro proceso, se obtendrá un CD
+con basura. Los grabadores de CD no son apropiativos en un momento arbitrario.
+En general, los interbloqueos involucran a los recursos no apropiativos. Los interbloqueos po-
+tenciales que pueden involucrar a los recursos apropiativos por lo general se pueden resolver me-
+diante la reasignación de los recursos de un proceso a otro. Por ende, nuestro análisis se enfocará
+en los recursos no apropiativos.
+La secuencia de eventos requerida para utilizar un recurso se proporciona a continuación, en
+un formato abstracto.
+1. Solicitar el recurso.
+2. Utilizar el recurso.
+3. Liberar el recurso.
+Si el recurso no está disponible cuando se le solicita, el proceso solicitante se ve obligado a espe-
+rar. En algunos sistemas operativos, el proceso se bloquea de manera automática cuando falla la so-
+licitud de un recurso, y se despierta cuando el recurso está disponible. En otros sistemas, la solicitud
+falla con un código de error y depende del proceso que hizo la llamada decidir si va a esperar un
+poco e intentar de nuevo.
+Un proceso al que se le ha negado la petición de un recurso por lo general permanece en  un
+ciclo estrecho solicitando el recurso, después pasa al estado inactivo y después intenta de nuevo.
+Aunque este proceso no está bloqueado, para toda intención y propósito es como si lo estuviera, de-
+bido a que no puede realizar ningún trabajo útil. En nuestro siguiente análisis vamos a suponer que
+cuando a un proceso se le niega un recurso solicitado pasa al estado inactivo.
+La naturaleza exacta de solicitar un recurso es en gran medida dependiente del sistema. En al-
+gunos sistemas se proporciona una llamada al sistema request para permitir que los procesos pidan
+los recursos en forma explícita. En otros, los únicos recursos que conoce el sistema operativo son los
+archivos especiales que sólo un proceso puede tener abiertos en un momento dado. Éstos se abren
+mediante la llamada al sistema open ordinaria. Si el archivo ya está en uso, el proceso que llama es
+bloqueado hasta que su propietario actual lo cierra.
+6.1.2  Adquisición de recursos
+Para ciertos tipos de recursos, como los registros de una base de datos, es responsabilidad de los
+procesos de usuario administrar su uso. Una manera de permitir que los usuarios administren los re-
+cursos es asociar un semáforo con cada recurso. Estos semáforos se inicializan con 1. Se pueden
+utilizar mutexes de igual forma. Los tres pasos antes listados se implementan como una operación
+ www.FreeLibros.me
+
+===== [PDF pag 4] =====
+down en el semáforo para adquirir el recurso, usarlo y finalmente realizar una operación up en el 
+recurso para liberarlo. Estos pasos se muestran en la figura 6-1(a).
+typedef int semaforo;
+typedef int semaforo;
+semaforo recurso_1;
+semaforo recurso_1;
+semaforo recurso_2;
+void proceso_A(void) {
+void proceso_A(void) {
+down(&recurso_1);
+down(&recurso_1);
+usar_recurso_1();
+down(&recurso_2);
+up(&recurso_1);
+usar_ambos_recursos();
+}
+up(&recurso_2);
+up(&recurso_1);
+}
+(a)
+(b)
+Figura 6-1. Uso de un semáforo para proteger los recursos. (a) Un recurso.  (b) Dos re-
+cursos.
+Algunas veces los procesos necesitan dos o más recursos. Se pueden adquirir de manera se-
+cuencial, como se muestra en la figura 6-1(b). Si se necesitan más de dos recursos, sólo se adquie-
+ren uno después del otro.
+Hasta ahora todo está bien. Mientras sólo haya un proceso involucrado, todo funciona sin pro-
+blemas. Desde luego que con sólo un proceso, no hay necesidad de adquirir formalmente los recur-
+sos, ya que no hay competencia por ellos.
+Ahora consideremos una situación con dos procesos, A y B, y dos recursos. En la figura 6-2 se
+ilustran dos escenarios. En la figura 6-2(a), ambos procesos piden los recursos en el mismo orden.
+En la figura 6-2(b), los piden en un orden distinto. Esta diferencia puede parecer insignificante, pe-
+ro no lo es.
+En la figura 6-2(a), uno de los procesos adquirirá el primer recurso antes del otro. Después ese
+proceso adquirirá con éxito el segundo recurso y realizará su trabajo. Si el otro proceso intenta ad-
+quirir el recurso 1 antes de que sea liberado, el otro proceso simplemente se bloqueará hasta que es-
+té disponible.
+En la figura 6-2(b), la situación es distinta. Podría ocurrir que uno de los procesos adquiera am-
+bos recursos y en efecto bloquee al otro proceso hasta que termine. Sin embargo, también podría
+ocurrir que el proceso A adquiera el recurso 1 y el proceso B adquiera el recurso 2. Ahora cada uno
+se bloqueará al tratar de adquirir el otro. Ninguno de los procesos se volverá a ejecutar. Esa situa-
+ción es un interbloqueo.
+Aquí podemos ver cómo lo que parece ser una diferencia insignificante en el estilo de codifi-
+cación (cuál recurso adquirir primero) constituye la diferencia entre un programa funcional y uno
+que falle de una manera difícil de detectar. Como los interbloqueos pueden ocurrir con tanta facili-
+dad, gran parte de la investigación se ha enfocado en las formas de lidiar con ellos. En este capítu-
+lo analizaremos los interbloqueos con detalle y lo que se puede hacer con ellos.
+436
+INTERBLOQUEOS
+CAPÍTULO 6
+ www.FreeLibros.me
+
+===== [PDF pag 5] =====
+SECCIÓN 6.2
+INTRODUCCIÓN A LOS INTERBLOQUEOS
+437
+typedef int semaforo;
+semaforo recurso_1;
+semaforo recurso_1;
+semaforo recurso_2;
+semaforo recurso_2;
+void proceso_A(void) {
+void proceso_A(void) {
+down(&recurso_1);
+down(&recurso_1);
+down(&recurso_2);
+down(&recurso_2);
+usar_ambos_recursos();
+usar_ambos_recursos();
+up(&recurso_2);
+up(&recurso_2);
+up(&recurso_1);
+up(&recurso_1);
+}
+}
+void proceso_B(void) {
+void proceso_B(void) {
+down(&recurso_1);
+down(&recurso_2);
+down(&recurso_2);
+down(&recurso_1);
+usar_ambos_recursos();
+usar_ambos_recursos();
+up(&recurso_2);
+up(&recurso_1);
+up(&recurso_1);
+up(&recurso_2);
+}
+}
+(a)
+(b)
+Figura 6-2. (a) Código libre de interbloqueos. (b) Código con potencial de interblo-
+queo.
+6.2  INTRODUCCIÓN A LOS INTERBLOQUEOS
+El interbloqueo se puede definir formalmente de la siguiente manera:
+Un conjunto de procesos se encuentra en un interbloqueo si cada proceso en el conjunto está
+esperando un evento que sólo puede ser ocasionado por otro proceso en el conjunto.
+Debido a que todos los procesos están en espera, ninguno de ellos producirá alguno de los eventos
+que podrían despertar a cualquiera de los otros miembros del conjunto, y todos los procesos segui-
+rán esperando para siempre. Para este modelo suponemos que los procesos tienen sólo un hilo y que
+no hay interrupciones posibles para despertar a un proceso bloqueado. La condición sin interrup-
+ciones es necesaria para evitar que un proceso, que de cualquier otra forma estaría en interbloqueo,
+sea despertado por una alarma, por ejemplo, y después ocasione eventos que liberen a otros proce-
+sos en el conjunto.
+En la mayoría de los casos, el evento por el que cada proceso espera es la liberación de algún re-
+curso que actualmente es poseído por otro miembro del conjunto. En otras palabras, cada miembro del
+conjunto de procesos en interbloqueo está esperando un recurso que posee un proceso en interbloqueo.
+Ninguno de los procesos se puede ejecutar, ninguno de ellos puede liberar recursos y ninguno puede
+ser despertado. El número de procesos y el número de cualquier tipo de recursos poseídos y solicitados
+es irrelevante. Este resultado se aplica a cualquier tipo de recurso, tanto de hardware como de softwa-
+re. A este tipo de interbloqueo se le conoce como interbloqueo de recursos. Es probablemente el tipo
+ www.FreeLibros.me
+
+===== [PDF pag 6] =====
+más común, pero no el único. Primero estudiaremos los interbloqueos de recursos con detalle, y des-
+pués regresaremos brevemente a los demás tipos de interbloqueos al final del capítulo.
+6.2.1  Condiciones para los interbloqueos de recursos
+Coffman y colaboradores (1971) mostraron que deben aplicarse cuatro condiciones para un inter-
+bloqueo (de recursos):
+1. Condición de exclusión mutua. Cada recurso se asigna en un momento dado a sólo un pro-
+ceso, o está disponible.
+2. Condición de contención y espera. Los procesos que actualmente contienen recursos que se
+les otorgaron antes pueden solicitar nuevos recursos.
+3. Condición no apropiativa. Los recursos otorgados previamente no se pueden quitar a un pro-
+ceso por la fuerza. Deben ser liberados de manera explícita por el proceso que los contiene.
+4. Condición de espera circular. Debe haber una cadena circular de dos o más procesos, cada
+uno de los cuales espera un recurso contenido por el siguiente miembro de la cadena.
+Las cuatro condiciones deben estar presentes para que ocurra un interbloqueo. Si una de ellas está
+ausente, no es posible el interbloqueo de recursos.
+Vale la pena observar que cada condición se relaciona con una política que puede o no tener un sis-
+tema. ¿Puede asignarse un recurso dado a más de un proceso a la vez? ¿Puede un proceso contener un
+recurso y pedir otro? ¿Pueden reemplazarse los procesos? ¿Pueden existir esperas circulares? Más ade-
+lante veremos cómo se puede atacar a los interbloqueos al tratar de negar algunas de estas condiciones.
+6.2.2  Modelado de interbloqueos
+Holt (1972) mostró cómo se pueden modelar estas cuatro condiciones mediante el uso de gráficos di-
+rigidos. Los gráficos tienen dos tipos de nodos: procesos, que se muestran como círculos, y recursos,
+que se muestran como cuadros. Un arco dirigido de un nodo de recurso (cuadro) a un nodo de proceso
+(círculo) significa que el recurso fue solicitado previamente por, y asignado a, y actualmente es conte-
+nido por ese proceso. En la figura 6-3(a), el recurso R está asignado actualmente al proceso A.
+Un arco dirigido de un proceso a un recurso significa que el proceso está actualmente bloquea-
+do, en espera de ese recurso. En la figura 6-3(b), el proceso B espera al recurso S. En la figura 
+6-3(c) podemos ver un interbloqueo: el proceso C está esperando al recurso T, que actualmente es
+contenido por el proceso D. El proceso D no va a liberar al recurso T debido a que está esperando
+el recurso U, contenido por C. Ambos procesos esperarán para siempre. Un ciclo en el gráfico in-
+dica que hay un interbloqueo que involucra a los procesos y recursos en el ciclo (suponiendo que
+hay un recurso de cada tipo). En este ejemplo, el ciclo es C-T-D-U-C.
+Ahora veamos un ejemplo de cómo se pueden utilizar los gráficos de recursos. Imagine que te-
+nemos tres procesos A, B y C, y tres recursos R, S y T. Las peticiones y liberaciones de los tres pro-
+438
+INTERBLOQUEOS
+CAPÍTULO 6
+ www.FreeLibros.me
+
+===== [PDF pag 7] =====
+SECCIÓN 6.2
+INTRODUCCIÓN A LOS INTERBLOQUEOS
+439
+cesos se proporcionan en las figuras 6-4(a) a (c). El sistema operativo es libre de ejecutar cualquier
+proceso desbloqueado en cualquier momento, por lo que podría optar por ejecutar A hasta que ter-
+minara todo su trabajo, después B hasta que completara y por último C.
+Este orden no produce interbloqueos (debido a que no hay competencia por los recursos), pe-
+ro tampoco tiene paralelismo. Además de solicitar y liberar recursos, los procesos realizan cálcu-
+los y operaciones de E/S. Cuando los procesos se ejecutan en forma secuencial, no hay posibilidad
+de que mientras un proceso espera la E/S, otro pueda utilizar la CPU. Por ende, ejecutar los pro-
+cesos estrictamente en forma secuencial puede no ser óptimo. Por otra parte, si ninguno de los 
+procesos realiza operaciones de E/S, es mejor el algoritmo del trabajo más corto primero que el al-
+goritmo por turno rotatorio (round-robin), por lo que en ciertas circunstancias tal vez lo mejor sea
+ejecutar todos los procesos en forma secuencial.
+Ahora vamos a suponer que los procesos realizan tanto operaciones de E/S como cálculos, por
+lo que el algoritmo por turno rotatorio es un algoritmo de programación razonable. Las peticiones
+de recursos podrían ocurrir en el orden de la figura 6-4(d). Si estas seis solicitudes se llevan a cabo
+en ese orden, los seis gráficos de recursos resultantes se muestran en las figuras 6-4(e) a (j). Des-
+pués de haber realizado la petición 4, A se bloquea en espera de S, como se muestra en la figura 
+6-4(h). En los siguientes dos pasos B y C también se bloquean, lo que en última instancia conduce
+a un ciclo y al interbloqueo de la figura 6-4(j).
+Sin embargo, y como ya hemos mencionado, el sistema operativo no tiene que ejecutar los pro-
+cesos en un orden especial. En particular si al otorgar una petición específica se puede producir un
+interbloqueo, el sistema operativo simplemente puede suspender el proceso sin otorgar la solicitud
+(es decir, no sólo programar el proceso) hasta que sea seguro. En la figura 6-4, si el sistema opera-
+tivo supiera acerca del interbloqueo inminente, podría suspender a B en vez de otorgarle el recurso
+S. Al ejecutar sólo A y C, obtendríamos las peticiones y liberaciones de la figura 6-4(k) en vez de
+la figura 6.4(d). Esta secuencia produce los gráficos de recursos de las figuras 6-4(l) a (q), que no
+producen un interbloqueo.
+Después del paso (q), se puede otorgar el recurso S al proceso B, debido a que A ha terminado
+y C tiene todo lo que necesita. Aun si B se hubiera bloqueado al solicitar a T, no puede ocurrir un
+interbloqueo. B sólo esperará hasta que C termine.
+Figura 6-3. Gráficos de asignación de recursos.  (a) Contención de un recurso.  (b) Pe-
+tición de un recurso.  (c) Interbloqueo.
+ www.FreeLibros.me
+
+===== [PDF pag 8] =====
+440
+INTERBLOQUEOS
+CAPÍTULO 6
+(j)
+       A
+Solicitud R
+Solicitud S
+Liberación R
+Liberación S
+      B
+Solicitud S
+Solicitud T
+Liberación S
+Liberación T
+      C
+Solicitud T
+Solicitud R
+Liberación T
+Liberación R
+1. A solicita a R
+2. B solicita a S
+3. C solicita a T
+4. A solicita a S
+5. B solicita a T
+6. C solicita a R
+    interbloqueo
+1. A solicita a R
+2. C solicita a T
+3. A solicita a S
+4. C solicita a R
+5. A libera a R
+6. A libera a S
+    no hay interbloqueo
+A
+R
+B
+S
+C
+T
+(i)
+A
+R
+B
+S
+C
+T
+(h)
+A
+R
+B
+S
+C
+T
+(g)
+A
+R
+B
+S
+C
+T
+(f)
+A
+R
+B
+S
+C
+T
+(e)
+(d)
+(c)
+(b)
+(a)
+A
+R
+B
+S
+C
+T
+A
+R
+B
+S
+C
+T
+A
+R
+B
+S
+C
+T
+A
+R
+B
+S
+C
+T
+(n)
+A
+R
+B
+S
+C
+T
+(m)
+A
+R
+B
+S
+C
+T
+(l)
+(k)
+A
+R
+B
+S
+C
+T
+Figura 6-4.  Un ejemplo sobre cómo puede ocurrir el interbloqueo y cómo se puede
+evitar.
+ www.FreeLibros.me
+
+===== [PDF pag 9] =====
+SECCIÓN 6.3
+EL ALGORITMO DE LA AVESTRUZ
+441
+Más adelante en este capítulo estudiaremos un algoritmo detallado para realizar decisiones de
+asignación que no produzcan interbloqueos. Por ahora, el punto a comprender es que los gráficos
+de recursos son una herramienta que nos permite ver si una secuencia de petición/liberación dada
+conduce al interbloqueo. Sólo llevamos a cabo las peticiones y liberaciones paso a paso, y después
+de cada paso comprobamos el gráfico para ver si contiene ciclos. De ser así, tenemos un interblo-
+queo; en caso contrario, no lo hay. Aunque nuestro análisis de los gráficos de recursos ha sido pa-
+ra el caso de un solo recurso de cada tipo, los gráficos de recursos también se pueden generalizar
+para manejar varios recursos del mismo tipo (Holt, 1972).
+En general, se utilizan cuatro estrategias para lidiar con los interbloqueos.
+1. Sólo ignorar el problema. Tal vez si usted lo ignora, él lo ignorará a usted.
+2. Detección y recuperación. Dejar que ocurran los interbloqueos, detectarlos y tomar acción.
+3. Evitarlos en forma dinámica mediante la asignación cuidadosa de los recursos.
+4. Prevención, al evitar estructuralmente una de las cuatro condiciones requeridas. 
+Analizaremos cada uno de estos métodos en las siguientes cuatro secciones.
+6.3  EL ALGORITMO DE LA AVESTRUZ
+El método más simple es el algoritmo de la avestruz: meta su cabeza en la arena y pretenda que no
+hay ningún problema.† Las personas reaccionan a esta estrategia de diversas formas. Los matemá-
+ticos la encuentran totalmente inaceptable y dicen que los interbloqueos se deben prevenir a toda
+costa; los ingenieros preguntan con qué frecuencia se espera el problema, con qué frecuencia falla
+el sistema por otras razones y qué tan grave es un interbloqueo. Si ocurren interbloqueos en prome-
+dio de una vez cada cinco años, pero los fallos del sistema debido al hardware, errores del compi-
+lador y errores en el sistema operativo ocurren una vez por semana, la mayoría de los ingenieros no
+estarán dispuestos a reducir considerablemente el rendimiento por la conveniencia de eliminar los
+interbloqueos.
+Para que este contraste sea más específico, considere un sistema operativo que bloquea al pro-
+ceso llamador cuando no se puede llevar a cabo una llamada al sistema open en un dispositivo físi-
+co, como una unidad de CD-ROM o una impresora, debido a que el dispositivo está muy ocupado.
+Por lo general es responsabilidad del driver (controlador) de dispositivos decidir qué acción tomar
+bajo tales circunstancias. Bloquear o devolver una clave de error son dos posibilidades obvias. Si
+un proceso abre exitosamente la unidad de CD-ROM y otro la impresora, y después cada proceso
+trata de abrir el otro recurso y se bloquea en el intento, tenemos un interbloqueo. Pocos sistemas ac-
+tuales detectarán esto.
+† En realidad, esta imagen del dominio público no es realista. Los avestruces pueden correr a 60 km/hora y tienen una pata-
+da lo bastante potente como para matar a cualquier león con planes de cenar pollo .
+ www.FreeLibros.me
+
+===== [PDF pag 10] =====
+6.4  DETECCIÓN Y RECUPERACIÓN 
+DE UN INTERBLOQUEO
+Una segunda técnica es la detección y recuperación. Cuando se utiliza esta técnica, el sistema no
+trata de evitar los interbloqueos. En vez de ello, intenta detectarlos cuando ocurran y luego realiza
+cierta acción para recuperarse después del hecho. En esta sección analizaremos algunas de las for-
+mas en que se pueden detectar los interbloqueos, y ciertas maneras en que se puede llevar a cabo
+una recuperación de los mismos.
+6.4.1  Detección de interbloqueos con un recurso de cada tipo
+Vamos a empezar con el caso más simple: sólo existe un recurso de cada tipo. Dicho sistema podría
+tener un escáner, un grabador de CD, un trazador (plotter) y una unidad de cinta, pero no más que
+un recurso de cada clase. En otras palabras, estamos excluyendo los sistemas con dos impresoras
+por el momento. Más adelante lidiaremos con ellos, usando un método distinto.
+Para un sistema así, podemos construir un gráfico de recursos del tipo ilustrado en la figura 6-3.
+Si este gráfico contiene uno o más ciclos, existe un interbloqueo. Cualquier proceso que forme parte
+de un ciclo está en interbloqueo. Si no existen ciclos, el sistema no está en interbloqueo. 
+Como ejemplo de un sistema más complejo que los que hemos analizado hasta ahora, conside-
+re un sistema con siete procesos, A a G, y seis recursos, R a W. El estado de cuáles recursos están
+contenidos por algún proceso y cuáles están siendo solicitados es el siguiente:
+1. El proceso A contiene a R y quiere a S.
+2. El proceso B no contiene ningún recurso pero quiere a T.
+3. El proceso C no contiene ningún recurso pero quiere a S.
+4. El proceso D contiene a U y quiere a S y a T.
+5. El proceso E contiene a T y quiere a V.
+6. El proceso F contiene a W y quiere a S.
+7. El proceso G contiene a V y quiere a U.
+La pregunta es: “¿Está este sistema en interbloqueo y, de ser así, cuáles procesos están involucrados?”.
+Para responder a esta pregunta podemos construir el gráfico de recursos de la figura 6-5(a). Es-
+te gráfico contiene un ciclo, que se puede ver mediante una inspección visual. El ciclo se muestra en
+la figura 6-5(b). De este ciclo podemos ver que los procesos D, E y G están en interbloqueo. Los pro-
+cesos A, C y F no están en interbloqueo debido a que S puede asignarse a cualquiera de ellos, que a
+su vez termina y lo devuelve. Después los otros dos pueden tomarlo en turno y completarse también
+(observe que para hacer este ejemplo más interesante, hemos permitido que algunos procesos, como
+D, pidan dos recursos a la vez).
+442
+INTERBLOQUEOS
+CAPÍTULO 6
+ www.FreeLibros.me
+
+===== [PDF pag 11] =====
+SECCIÓN 6.4
+DETECCIÓN Y RECUPERACIÓN DE UN INTERBLOQUEO
+443
+Aunque es relativamente fácil distinguir los procesos en interbloqueo a simple vista a partir
+de un sencillo gráfico, para usar este método en sistemas reales necesitamos un algoritmo formal
+para la detección de interbloqueos. Hay muchos algoritmos conocidos para detectar ciclos en grá-
+ficos dirigidos. A continuación veremos un algoritmo simple que inspecciona un gráfico y termi-
+na al haber encontrado un ciclo, o cuando ha demostrado que no existe ninguno. Utiliza cierta
+estructura dinámica de datos: L, una lista de nodos, así como la lista de arcos. Durante el algorit-
+mo, los arcos se marcarán para indicar que ya han sido inspeccionados, para evitar repetir inspec-
+ciones.
+El algoritmo opera al llevar a cabo los siguientes pasos, según lo especificado:
+1. Para cada nodo N en el gráfico, realizar los siguientes cinco pasos con N como el nodo ini-
+cial.
+2. Inicializar L con la lista vacía y designar todos los arcos como desmarcados.
+3. Agregar el nodo actual al final de L y comprobar si el nodo ahora aparece dos veces en L.
+Si lo hace, el gráfico contiene un ciclo (listado en L) y el algoritmo termina.
+4. Del nodo dado, ver si hay arcos salientes desmarcados. De ser así, ir al paso 5; en caso con-
+trario, ir al paso 6.
+5. Elegir un arco saliente desmarcado al azar y marcarlo. Después seguirlo hasta el nuevo no-
+do actual e ir al paso 3.
+6. Si este nodo es el inicial, el gráfico no contiene ciclos y el algoritmo termina. En caso con-
+trario, ahora hemos llegado a un punto muerto. Eliminarlo y regresar al nodo anterior; es de-
+cir, el que estaba justo antes de éste, hacerlo el nodo actual e ir al paso 3.
+R
+S
+T
+T
+U
+V
+U
+V
+W
+C
+D
+E
+D
+E
+G
+G
+A
+F
+B
+(a)
+(b)
+Figura 6-5.  (a) Un gráfico de recursos.  (b) Un ciclo extraído de (a).
+ www.FreeLibros.me
+
+===== [PDF pag 12] =====
+444
+INTERBLOQUEOS
+CAPÍTULO 6
+Lo que hace este algoritmo es tomar cada nodo en turno, como la raíz de lo que espera sea un ár-
+bol, y realiza una búsqueda de un nivel de profundidad en él. Si alguna vez regresa a un nodo que
+ya se haya encontrado, entonces ha encontrado un ciclo. Si agota todos los arcos desde cualquier
+nodo dado, regresa al nodo anterior. Si regresa hasta la raíz y no puede avanzar más, el subgráfico
+que se puede alcanzar desde el nodo actual no contiene ciclos. Si esta propiedad se aplica para todos
+los nodos, el gráfico completo está libre de ciclos, por lo que el sistema no está en interbloqueo.
+Para ver cómo funciona el algoritmo en la práctica, vamos a utilizarlo con el gráfico de la fi-
+gura 6-5(a). El orden de procesamiento de los nodos es arbitrario, por lo que sólo los inspecciona-
+remos de izquierda a derecha, de arriba hacia abajo, ejecutando primero el algoritmo empezando en
+R, después sucesivamente en A, B, C, S, D, T, E, F, y así en lo sucesivo. Si llegamos a un ciclo, el
+algoritmo se detiene.
+Empezamos en R e inicializamos L con la lista vacía. Después agregamos R a la lista y avan-
+zamos a la única posibilidad, A, y lo agregamos a L, con lo cual tenemos que L  [R, A]. De A pa-
+samos a S, para obtener L  [R, A, S]. S no tiene arcos salientes, por lo que es un punto muerto, lo
+cual nos obliga a regresar a A. Como A no tiene arcos salientes desmarcados, regresamos a R, com-
+pletando nuestra inspección de R.
+Ahora reiniciamos el algoritmo empezando en A, y restablecemos L a la lista vacía. Esta bús-
+queda también se detiene rápidamente, por lo que empezamos de nuevo en B. De B continuamos si-
+guiendo los arcos salientes hasta llegar a D, donde L  [B, T, E, V, G, U, D]. Ahora debemos
+realizar una elección (al azar). Si elegimos S llegamos a un punto muerto, y regresamos a D. La se-
+gunda vez que elegimos T y actualizamos L para que sea [B, T, E, V, G, U, D, T], en donde descu-
+brimos el ciclo y detenemos el algoritmo.
+Este algoritmo está muy lejos de ser óptimo. Para ver uno mejor, consulte (Even, 1979). Sin
+embargo, sirve para demostrar que existe un algoritmo para la detección del interbloqueo.
+6.4.2  Detección del interbloqueo con varios recursos de cada tipo
+Cuando existen varias copias de algunos de los recursos, se necesita un método distinto para detec-
+tar interbloqueos. Ahora presentaremos un algoritmo basado en matrices para detectar interbloqueos
+entre n procesos, de P1 a Pn. Hagamos que el número de clases de recursos sea m, con E1 recursos
+de la clase 1, E2 recursos de la clase 2 y en general, Ei recursos de la clase i (1 ≤i ≤m). E es el
+vector de recursos existentes. Este vector proporciona el número total de instancias de cada recur-
+so en existencia. Por ejemplo, si la clase 1 son las unidades de cinta, entonces E1  2 significa que
+el sistema tiene dos unidades de cinta.
+En cualquier instante, algunos de los recursos están asignados y no están disponibles. Hagamos
+que A sea el vector de recursos disponibles, donde Ai proporciona el número de instancias del re-
+curso i que están disponibles en un momento dado (es decir, sin asignar). Si ambas de nuestras uni-
+dades de cinta están asignadas, A1 será 0.
+Ahora necesitamos dos arreglos: C, la matriz de asignaciones actuales y R, la matriz de pe-
+ticiones. La i-ésima fila de C nos indica cuántas instancias de cada clase de recurso contiene Pi en
+un momento dado. Así Cij es el número de instancias del recurso j que están contenidas por el pro-
+ceso i. De manera similar, Rij es el número de instancias del recurso j que desea Pi. Estas cuatro es-
+tructuras de datos se muestran en la figura 6-6. 
+ www.FreeLibros.me
+
+===== [PDF pag 13] =====
+SECCIÓN 6.4
+DETECCIÓN Y RECUPERACIÓN DE UN INTERBLOQUEO
+445
+Hay una importante invariante que se aplica para estas cuatro estructuras de datos. En especial,
+cada recurso está asignado o está disponible. Esta observación significa que
+En otras palabras, si agregamos todas las instancias del recurso j que se han asignado, y para ello
+agregamos todas las instancias disponibles, el resultado es el número de instancias existentes de esa
+clase de recursos.
+El algoritmo de detección de interbloqueos se basa en la comparación de vectores. Vamos a de-
+finir la relación A ≤B en dos vectores A y B para indicar que cada elemento de A es menor o igual
+que el elemento correspondiente de B. En sentido matemático A ≤B se aplica sí, y sólo si Ai ≤Bi
+para 1 ≤i ≤m. 
+Al principio, se dice que cada proceso está desmarcado. A medida que el algoritmo progrese se
+marcarán los procesos, indicando que pueden completarse y, por ende, no están en interbloqueo.
+Cuando el algoritmo termine, se sabe que cualquier proceso desmarcado está en interbloqueo. Este
+algoritmo supone un escenario del peor caso: todos los procesos mantienen todos los recursos ad-
+quiridos hasta que terminan.
+El algoritmo de detección de interbloqueos se muestra a continuación.
+1. Buscar un proceso desmarcado, Pi, para el que la i-ésima fila de R sea menor o igual que A.
+2. Si se encuentra dicho proceso, agregar la i-ésima fila de C a A, marcar el proceso y regresar
+al paso 1.
+3. Si no existe dicho proceso, el algoritmo termina.
+Cuando el algoritmo termina, todos los procesos desmarcados (si los hay) están en interbloqueo.
+i =1Σ
+n
+Cij + Aj = Ej
+Recursos en existencia
+(E1, E2, E3, …, Em)
+Matriz de asignaciones actuales
+C11
+C21
+Cn1
+C12
+C22
+Cn2
+C13
+C23
+Cn3
+C1m
+C2m
+Cnm
+La fila n es la asignación 
+actual al proceso n
+Recursos disponibles
+(A1, A2, A3, …, Am)
+Matriz de solicitudes
+R11
+R21
+Rn1
+R12
+R22
+Rn2
+R13
+R23
+Rn3
+R1m
+R2m
+Rnm
+La fila 2 es lo que necesita
+el proceso 2
+Figura 6-6.  Las cuatro estructuras de datos que necesita el algoritmo de detección de
+interbloqueos.
+ www.FreeLibros.me
+
+===== [PDF pag 14] =====
+Lo que hace el algoritmo en el paso 1 es buscar un proceso que se pueda ejecutar hasta com-
+pletarse. Dicho proceso se caracteriza por tener demandas de recursos que se pueden satisfacer con
+base en los recursos disponibles actuales. Entonces, el proceso seleccionado se ejecuta hasta que
+termina, momento en el que devuelve los recursos que contiene a la reserva de recursos disponibles.
+Después se marca como completado. Si todos los procesos pueden en última instancia ejecutarse
+hasta completarse, ninguno de ellos está en interbloqueo. Si algunos de ellos nunca pueden termi-
+nar, están en interbloqueo. Aunque el algoritmo no es determinístico (debido a que puede ejecutar
+los procesos en cualquier orden posible), el resultado siempre es el mismo.
+Como ejemplo acerca de cómo funciona el algoritmo de detección de interbloqueos, considere
+la figura 6-7. Aquí tenemos tres procesos y cuatro clases de recursos, que hemos etiquetado en for-
+ma arbitraria como unidades de cinta, trazadores, escáner y unidad de CD-ROM. El proceso 1 tie-
+ne un escáner. El proceso 2 tiene dos unidades de cinta y una unidad de CD-ROM. El proceso 3
+tiene un trazador y dos escáneres. Cada proceso necesita recursos adicionales, como se muestra con
+base en la matriz R.
+446
+INTERBLOQUEOS
+CAPÍTULO 6
+Unidades de cinta
+Trazadores
+Escáneres
+Unidades de
+CD-ROM
+E = ( 4      2      3      1 )
+Unidades de cinta
+Trazadores
+Escáneres
+Unidades de
+CD-ROM
+A = ( 2      1      0      0 )
+Matriz de asignaciones actuales
+0
+2
+0
+0
+0
+1
+1
+0
+2
+0
+1
+0
+Matriz de peticiones
+2
+1
+2
+0
+0
+1
+0
+1
+0
+1
+0
+0
+R =
+C =
+Figura 6-7.  Un ejemplo para el algoritmo de detección de interbloqueos.
+Para ejecutar el algoritmo de detección de interbloqueos, buscamos un proceso cuya petición
+de recursos se pueda satisfacer. La primera no se puede satisfacer debido a que no hay unidad de
+CD-ROM disponible. La segunda tampoco se puede satisfacer, ya que no hay escáner libre. Por for-
+tuna la tercera se puede satisfacer, por lo que el proceso 3 se ejecuta y en un momento dado devuel-
+ve todos sus recursos, para obtener
+A  (2 2 2 0)
+En este punto se puede ejecutar el proceso 2 y devolver sus recursos, con lo cual obtenemos
+A  (4 2 2 1)
+Ahora se puede ejecutar el proceso restante. No hay interbloqueo en el sistema.
+ www.FreeLibros.me
+
+===== [PDF pag 15] =====
+SECCIÓN 6.4
+DETECCIÓN Y RECUPERACIÓN DE UN INTERBLOQUEO
+447
+Consideremos ahora una variación menor de la situación de la figura 6-7. Suponga que el pro-
+ceso 2 necesita una unidad de CD-ROM, así como las dos unidades de cinta y el trazador. Ninguna
+de las peticiones se puede satisfacer, por lo que todo el sistema está en interbloqueo.
+Ahora que sabemos cómo detectar interbloqueos (por lo menos cuando se conocen de ante-
+mano las peticiones de recursos estáticas), surge la pregunta sobre cuándo buscarlos. Una posibi-
+lidad es comprobar cada vez que se realiza una petición de un recurso. Esto sin duda los detectará
+lo más pronto posible, pero es potencialmente costoso en términos de tiempo de la CPU. Una es-
+trategia alternativa es comprobar cada k minutos, o tal vez sólo cuando haya disminuido el uso de
+la CPU por debajo de algún valor de umbral. La razón de esta consideración es que si hay sufi-
+cientes procesos en interbloqueo, habrá pocos procesos ejecutables y la CPU estará inactiva con
+frecuencia.
+6.4.3  Recuperación de un interbloqueo
+Suponga que nuestro algoritmo de detección de interbloqueos ha tenido éxito y detectó un interblo-
+queo. ¿Qué debemos hacer ahora? Se necesita alguna forma de recuperarse y hacer funcionar el sis-
+tema otra vez. En esta sección analizaremos varias formas de recuperarse de un interbloqueo. Sin
+embargo, ninguna de ellas es en especial atractiva.
+Recuperación por medio de apropiación
+En algunos casos puede ser posible quitar temporalmente un recurso a su propietario actual y otor-
+garlo a otro proceso. En muchos casos se puede requerir intervención manual, en especial en los sis-
+temas operativos de procesamiento por lotes que se ejecutan en mainframes.
+Por ejemplo, para quitar una impresora láser a su propietario, el operador puede recolectar to-
+das las hojas ya impresas y colocarlas en una pila. Después se puede suspender el proceso (se mar-
+ca como no ejecutable). En este punto, la impresora se puede asignar a otro proceso. Cuando ese
+proceso termina, la pila de hojas impresas se puede colocar de vuelta en la bandeja de salida de la
+impresora y se puede reiniciar el proceso original.
+La habilidad de quitar un recurso a un proceso, hacer que otro proceso lo utilice y después re-
+gresarlo sin que el proceso lo note, depende en gran parte de la naturaleza del recurso. Con frecuen-
+cia es difícil o imposible recuperarse de esta manera. Elegir el proceso a suspender depende en gran
+parte de cuáles procesos tienen recursos que se pueden quitar con facilidad.
+Recuperación a través del retroceso
+Si los diseñadores de sistemas y operadores de máquinas saben que es probable que haya interblo-
+queos, pueden hacer que los procesos realicen puntos de comprobación en forma periódica. Rea-
+lizar puntos de comprobación en un proceso significa que su estado se escribe en un archivo para
+poder reiniciarlo más tarde. El punto de comprobación no sólo contiene la imagen de la memoria,
+sino también el estado del recurso; en otras palabras, qué recursos están asignados al proceso en un
+ www.FreeLibros.me
+
+===== [PDF pag 16] =====
+448
+INTERBLOQUEOS
+CAPÍTULO 6
+momento dado. Para que sean más efectivos, los nuevos puntos de comprobación no deben sobres-
+cribir a los anteriores, sino que deben escribirse en nuevos archivos, para que se acumule una se-
+cuencia completa a medida que el proceso se ejecute.
+Cuando se detecta un interbloqueo, es fácil ver cuáles recursos se necesitan. Para realizar la re-
+cuperación, un proceso que posee un recurso necesario se revierte a un punto en el tiempo antes de
+que haya adquirido ese recurso, para lo cual se inicia uno de sus puntos de comprobación anterio-
+res. Se pierde todo el trabajo realizado desde el punto de comprobación (por ejemplo, la salida im-
+presa desde el punto de comprobación se debe descartar, ya que se volverá a imprimir). En efecto,
+el proceso se restablece a un momento anterior en el que no tenía el recurso, que ahora se asigna a
+uno de los procesos en interbloqueo. Si el proceso reiniciado trata de adquirir el recurso de nuevo,
+tendrá que esperar hasta que vuelva a estar disponible.
+Recuperación a través de la eliminación de procesos
+La forma más cruda y simple de romper un interbloqueo es eliminar uno o más procesos. Una po-
+sibilidad es eliminar a uno de los procesos en el ciclo. Con un poco de suerte, los demás procesos
+podrán continuar. Si esto no ayuda, se puede repetir hasta que se rompa el ciclo. 
+De manera alternativa, se puede elegir como víctima a un proceso que no esté en el ciclo, pa-
+ra poder liberar sus recursos. En este método, el proceso a eliminar se elige con cuidado, debido a
+que está conteniendo recursos que necesita cierto proceso en el ciclo. Por ejemplo, un proceso po-
+dría contener una impresora y querer un trazador, en donde otro proceso podría contener un traza-
+dor y querer una impresora. Estos dos procesos están en interbloqueo. Un tercer proceso podría
+contener otra impresora idéntica y otro trazador idéntico, y estar felizmente en ejecución. Al elimi-
+nar el tercer proceso se liberarán estos recursos y se romperá el interbloqueo que involucra a los pri-
+meros dos.
+Donde sea posible, es mejor eliminar un proceso que se pueda volver a ejecutar desde el prin-
+cipio sin efectos dañinos. Por ejemplo, una compilación siempre podrá volver a ejecutarse, ya que
+todo lo que hace es leer un archivo de código fuente y producir un archivo de código objeto. Si se
+elimina a mitad del proceso, la primera ejecución no tiene influencia sobre la segunda.
+Por otra parte, un proceso que actualiza una base de datos no siempre se puede ejecutar una se-
+gunda vez en forma segura. Si el proceso agrega 1 a algún campo de una tabla en la base de datos,
+al ejecutarlo una vez, después eliminarlo y volverlo a ejecutar de nuevo, se agregará 2 al campo, lo
+cual es incorrecto.
+6.5  CÓMO EVITAR INTERBLOQUEOS
+En nuestro análisis de detección de interbloqueos hicimos la suposición de que cuando un proceso
+pide recursos, los pide todos a la vez (la matriz R de la figura 6-6). Sin embargo, en la mayoría de
+los sistemas los recursos se solicitan uno a la vez. El sistema debe ser capaz de decidir si es segu-
+ro otorgar un recurso o si no lo es, y realizar la asignación sólo cuando sea seguro. Por ende, surge
+la pregunta: ¿Hay algún algoritmo que siempre pueda evitar un interbloqueo al realizar la elección
+correcta todo el tiempo? La respuesta es un sí calificado: podemos evitar los interbloqueos, pero só-
+ www.FreeLibros.me
+
+===== [PDF pag 17] =====
+SECCIÓN 6.5
+CÓMO EVITAR INTERBLOQUEOS
+449
+lo si hay cierta información disponible de antemano. En esta sección examinaremos las formas de
+evitar el interbloqueo mediante una asignación cuidadosa de los recursos.
+6.5.1  Trayectorias de los recursos
+Los principales algoritmos para evitar interbloqueos se basan en el concepto de los estados seguros.
+Antes de describir los algoritmos, haremos una ligera digresión para analizar el concepto de la se-
+guridad, en una forma gráfica y fácil de comprender. Aunque el método gráfico no se traduce direc-
+tamente en un algoritmo utilizable, ofrece una buena sensación intuitiva de la naturaleza del
+problema.
+En la figura 6-8 podemos ver un modelo para lidiar con dos procesos y dos recursos, por ejem-
+plo, una impresora y un trazador. El eje horizontal representa el número de instrucciones ejecutadas
+por el proceso A. El eje vertical representa el número de instrucciones ejecutadas por el proceso B.
+En I1, A solicita una impresora; en I2 necesita un trazador. La impresora y el trazador se liberan en
+I3 y en I4, respectivamente. El proceso B necesita el trazador de I5 a I7, y la impresora de I6 a I8. 
+Trazador
+Impresora
+Impresora
+Trazador
+B
+A
+u (ambos procesos 
+terminaron)
+p
+q
+r
+s
+t
+I8
+I7
+I6
+I5
+I4
+I3
+I2
+I1
+Figura 6-8.  Trayectorias de recursos de dos procesos.
+Cada punto en el diagrama representa un estado conjunto de los dos procesos. Al principio el es-
+tado está en p, en donde ninguno de los procesos ha ejecutado instrucciones. Si el programador opta
+por ejecutar primero a A, llegamos al punto 1, en el que A ha ejecutado cierto número de instruccio-
+nes, pero B no ha ejecutado ninguna. En el punto q, la trayectoria se vuelve vertical, indicando que el
+programador ha optado por ejecutar a B. Con un solo procesador, todas las rutas deben ser horizonta-
+les o verticales, nunca diagonales. Además, el movimiento siempre es hacia el norte o al este, nunca
+al sur ni al oeste (debido a que los procesos no pueden ejecutarse al revés en el tiempo, desde luego).
+Cuando A cruza con la línea I1 en la ruta de r a s, solicita la impresora y se le otorga. Cuando
+B llega al punto t, solicita el trazador.
+ www.FreeLibros.me
+
+===== [PDF pag 18] =====
+Las regiones sombreadas son en especial interesantes. La región con las líneas que se inclinan
+de suroeste a noreste representa cuando ambos procesos tienen la impresora. La regla de exclusión
+mutua hace imposible entrar a esta región. De manera similar, la región sombreada de la otra for-
+ma representa cuando ambos procesos tienen el trazador, y es igual de imposible.
+Si el sistema entra alguna vez al cuadro delimitado por I1 e I2 en los lados, y por I5 e I6 en la
+parte superior e inferior, entrará en interbloqueo en un momento dado, cuando llegue a la intersec-
+ción de I2 e I6. En este punto, A está solicitando el trazador y B la impresora, y ambos recursos ya
+están asignados. Todo el cuadro es inseguro y no se debe entrar en él. En el punto t, lo único segu-
+ro por hacer es ejecutar el proceso A hasta que llegue a I4. Más allá de eso, cualquier trayectoria
+hasta u bastará. 
+Lo importante a considerar aquí es que en el punto t, B está solicitando un recurso. El sistema
+debe decidir si lo otorga o no. Si se otorga el recurso, el sistema entrará en una región insegura y
+en el interbloqueo, en un momento dado. Para evitar el interbloqueo, B se debe suspender hasta que
+A haya solicitado y liberado el trazador.
+6.5.2  Estados seguros e inseguros
+Los algoritmos para evitar interbloqueos que estudiaremos utilizan la información de la figura 6-6.
+En cualquier instante hay un estado actual que consiste en E, A, C y R. Se dice que un estado es se-
+guro si hay cierto orden de programación en el que se puede ejecutar cada proceso hasta comple-
+tarse, incluso aunque todos ellos solicitaran de manera repentina su número máximo de recursos de
+inmediato. Es más fácil ilustrar este concepto mediante un ejemplo, en el que se utiliza un recurso.
+En la figura 6-9(a) tenemos un estado en el que A tiene tres instancias del recurso, pero puede ne-
+cesitar hasta nueve en un momento dado. En la actualidad B tiene dos y puede necesitar cuatro en
+total, más adelante. De manera similar, C también tiene dos pero puede necesitar cinco más. Exis-
+te un total de 10 instancias del recurso, por lo que con siete recursos ya asignados, todavía hay tres
+libres.
+450
+INTERBLOQUEOS
+CAPÍTULO 6
+A
+B
+C
+3
+2
+2
+9
+4
+7
+Libres: 3
+(a)
+A
+B
+C
+3
+4
+2
+9
+4
+7
+Libres: 1
+(b)
+A
+B
+C
+3
+0
+–
+–
+2
+9
+7
+Libres: 5
+(c)
+A
+B
+C
+3
+0
+7
+9
+7
+Libres: 0
+(d)
+–
+A
+B
+C
+3
+0
+0
+9
+–
+Libres: 7
+(e)
+Tiene Máx.
+Tiene Máx.
+Tiene Máx.
+Tiene Máx.
+Tiene Máx.
+Figura 6-9.  Demostración de que el estado en (a) es seguro.
+El estado de la figura 6-9(a) es seguro, debido a que existe una secuencia de asignaciones que
+permite completar todos los procesos. A saber, el programador podría simplemente ejecutar B en
+forma exclusiva, hasta que pidiera y obtuviera dos instancias más del recurso, lo cual nos lleva al
+estado de la figura 6-9(b). Al completarse B, obtenemos el estado de la figura 6-9(c). Después el
+programador puede ejecutar C, con lo que obtendríamos en un momento dado la figura 6-9(d).
+ www.FreeLibros.me
+
+===== [PDF pag 19] =====
+SECCIÓN 6.5
+CÓMO EVITAR INTERBLOQUEOS
+451
+Cuando C se complete, obtendremos la figura 6.9(e). Ahora A puede obtener las seis instancias del
+recurso que necesita y también completarse. Por ende, el estado de la figura 6-9(a) es seguro ya
+que el sistema, mediante una programación cuidadosa, puede evitar el interbloqueo.
+Ahora suponga que tenemos el estado inicial que se muestra en la figura 6-10(a), pero esta vez
+A solicita y obtiene otro recurso, con lo que obtenemos la figura 6-10(b). ¿Podemos encontrar una
+secuencia que se garantice que funcione? Vamos a intentarlo. El programador podría ejecutar a B
+hasta que pidiera todos sus recursos, como se muestra en la figura 6-10(c). 
+A
+B
+C
+3
+2
+2
+9
+4
+7
+Libres: 3
+(a)
+A
+B
+C
+4
+2
+2
+9
+4
+7
+Libres: 2
+(b)
+A
+B
+C
+4
+4
+–
+4
+2
+9
+7
+Libres: 0
+(c)
+A
+B
+C
+4
+–
+2
+9
+7
+Libres: 4
+(d)
+Tiene Máx.
+Tiene Máx.
+Tiene Máx.
+Tiene Máx.
+Figura 6-10.  Demostración de que el estado en (b) no es seguro.
+En un momento dado, B se completará y llegaremos a la situación de la figura 6-10(d). En
+este punto estamos atorados. Sólo tenemos cuatro instancias del recurso libres, y cada uno de los
+procesos activos necesita cinco. No hay una secuencia que garantice que los procesos se comple-
+tarán. Así, la decisión de asignación que cambió al sistema de la figura 6-10(a) a la figura 6-10(b)
+pasó de un estado seguro a uno inseguro. Tampoco funciona si ejecutamos A o C a continuación,
+empezando en la figura 6-10(b). En retrospectiva, la petición de A no debería haberse otorgado.
+Vale la pena observar que un estado inseguro no es un estado en interbloqueo. Empezando en
+la figura 6-10(b), el sistema puede ejecutarse durante cierto tiempo. De hecho, hasta un proceso se
+puede completar. Además es posible que A libere un recurso antes de pedir más, con lo cual C se
+podría completar y se evitaría el interbloqueo por completo. Por ende, la diferencia entre un estado
+seguro y uno inseguro es que, desde un estado seguro, el sistema puede garantizar que todos los
+procesos terminarán; desde un estado inseguro, no se puede dar esa garantía.
+6.5.3  El algoritmo del banquero para un solo recurso
+Dijkstra (1965) ideó un algoritmo de programación que puede evitar interbloqueos; este algoritmo
+se conoce como el algoritmo del banquero y es una extensión del algoritmo de detección de inter-
+bloqueos que se proporciona en la sección 3.4.1. Se modela de la forma en que un banquero de una
+pequeña ciudad podría tratar con un grupo de clientes a los que ha otorgado líneas de crédito. Lo
+que hace el algoritmo es comprobar si al otorgar la petición se produce un estado inseguro. Si es
+así, la petición se rechaza. Si al otorgar la petición se produce un estado seguro, se lleva a cabo. En
+ www.FreeLibros.me
+
+===== [PDF pag 20] =====
+la figura 6-11(a) podemos ver cuatro clientes, A, B, C y D, cada uno de los cuales ha recibido un
+cierto número de unidades de crédito (por ejemplo, 1 unidad es 1K dólares). El banquero sabe que
+no todos los clientes necesitan su crédito máximo de inmediato, por lo que ha reservado sólo 10 uni-
+dades en vez de 22 para darles servicio (en esta analogía, los clientes son procesos, las unidades
+son, por ejemplo, unidades de cinta, y el banquero es el sistema operativo). 
+452
+INTERBLOQUEOS
+CAPÍTULO 6
+A
+B
+C
+D
+0
+0
+0
+0
+6
+Tiene Máx.
+5
+4
+7
+Libres: 10
+A
+B
+C
+D
+1
+1
+2
+4
+6
+Tiene Máx.
+5
+4
+7
+Libres: 2
+A
+B
+C
+D
+1
+2
+2
+4
+6
+Tiene Máx.
+5
+4
+7
+Libres: 1
+(a)
+(b)
+(c)
+Figura 6-11.  Tres estados de asignación de recursos: (a) Seguro.  (b) Seguro.  (c) In-
+seguro.
+Los clientes hacen sus respectivas labores, pidiendo préstamos de vez en cuando (es decir, so-
+licitando recursos). En cierto momento, la situación es como se muestra en la figura 6-11(b). Este
+estado es seguro debido a que, con dos unidades restantes, el banquero puede retrasar cualquier pe-
+tición excepto la de C, con lo cual deja que C termine y libere todos sus cuatro recursos. Con cua-
+tro unidades a la mano, el banquero puede dejar que D o B tengan las unidades necesarias, y así en
+lo sucesivo.
+Considere lo que ocurriría si se otorgara una petición de B por una o más unidades en la figu-
+ra 6-11(b). Tendríamos la situación de la figura 6-11(c), que es insegura. Si todos los clientes pidie-
+ran de manera repentina sus préstamos máximos, el banquero no podría satisfacer a ninguno de
+ellos, y tendríamos un interbloqueo. Un estado inseguro no tiene que conducir a un interbloqueo,
+ya que un cliente tal vez no necesitaría toda la línea de crédito disponible, pero el banquero no po-
+dría contar con este comportamiento.
+El algoritmo del banquero considera cada petición a medida que va ocurriendo, y analiza si al
+otorgarla se produce un estado seguro. Si es así, se otorga la petición; en caso contrario, se pospo-
+ne hasta más tarde. Para ver si un estado es seguro, el banquero comprueba si tiene los suficientes
+recursos para satisfacer a algún cliente. De ser así, se asume que esos préstamos volverán a pagar-
+se y ahora se comprueba el cliente más cercano al límite, etcétera. Si todos los préstamos se pue-
+den volver a pagar en un momento dado, el estado es seguro y la petición inicial se puede otorgar.
+6.5.4  El algoritmo del banquero para varios recursos
+El algoritmo del banquero se puede generalizar para manejar varios recursos. La figura 6-12 mues-
+tra cómo funciona. 
+En la figura 6-12 se muestran dos matrices. La de la izquierda muestra cuántas instancias de
+cada recurso están asignadas en un momento dado a cada uno de los cinco procesos. La matriz 
+ www.FreeLibros.me
+
+===== [PDF pag 21] =====
+SECCIÓN 6.5
+CÓMO EVITAR INTERBLOQUEOS
+453
+de la derecha muestra cuántos recursos sigue necesitando cada proceso para poder completarse. Es-
+tas matrices son sólo C y R de la figura 6-6. Al igual que en el caso con un solo recurso, los proce-
+sos deben declarar sus necesidades totales de recursos antes de ejecutarse, por lo que el sistema
+puede calcular la matriz derecha en cada instante.
+Los tres vectores a la derecha de la figura muestran los recursos existentes (E), los recursos po-
+seídos (P) y los recursos disponibles (A), respectivamente. De E podemos ver que el sistema tiene
+seis unidades de cinta, tres trazadores, cuatro impresoras y dos unidades de CD-ROM. De éstos, ya
+hay asignados cinco unidades de cinta, tres trazadores, dos impresoras y dos unidades de CD-ROM.
+Este hecho puede verse al agregar las cuatro columnas de recursos en la matriz izquierda. El vector
+de recursos disponibles es simplemente la diferencia entre lo que tiene el sistema y lo que está en
+uso en un momento dado.
+Ahora se puede declarar el algoritmo para comprobar si un estado es seguro. 
+1. Buscar una fila R, cuyas necesidades de recursos no satisfechas sean menores o iguales que
+A. Si no existe dicha fila, el sistema entrará en interbloqueo en un momento dado, debido a
+que ningún proceso se podrá ejecutar hasta completarse (suponiendo que los procesos man-
+tienen todos los recursos hasta que terminan).
+2. Suponer que el proceso seleccionado de la fila solicita todos los recursos que necesita (lo
+que se garantiza que es posible) y termina. Marcar ese proceso como terminado y agregar
+todos sus recursos al vector A.
+3. Repetir los pasos 1 y 2 hasta que todos los procesos se marquen como terminados (en cuyo
+caso el estado inicial era seguro) o hasta que no haya ningún proceso cuyas necesidades de
+recursos se puedan satisfacer (en cuyo caso hay un interbloqueo).
+Si hay varios procesos que pueden elegirse en el paso 1, no importa cuál esté seleccionado: la re-
+serva de recursos disponibles aumentará, o en el peor caso, permanecerá igual.
+Proceso
+Unidades de cinta
+Trazadores
+A
+B
+C
+D
+E
+3
+0
+1
+1
+0
+0
+1
+1
+1
+0
+1
+0
+1
+0
+0
+1
+0
+0
+1
+0
+E = (6342)
+P = (5322)
+A = (1020)
+Recursos asignados
+Proceso
+Unidades de cinta
+Trazadores
+A
+B
+C
+D
+E
+1
+0
+3
+0
+2
+1
+1
+1
+0
+1
+0
+1
+0
+1
+1
+0
+2
+0
+0
+0
+Recursos que aún se necesitan
+Impresoras
+Unidades de
+ CD-ROMs
+Impresoras
+Unidades de
+ CD-ROMs
+Figura 6-12.  El algoritmo del banquero con varios recursos.
+ www.FreeLibros.me
+
+===== [PDF pag 22] =====
+Ahora regresemos al ejemplo de la figura 6-12. El estado actual es seguro. Suponga que el proceso
+B ahora pide la impresora. Esa petición puede otorgarse debido a que el estado resultante es aún se-
+guro (el proceso D puede terminar, y después los procesos A o E, seguidos por el resto).
+Ahora imagine que después de otorgar a B una de las dos impresoras restantes, E quiere la úl-
+tima impresora. Al otorgar esa petición se reduciría el vector de recursos disponibles a (1 0 0 0), lo
+cual produce un interbloqueo. Es evidente que la petición de E se debe diferir por unos momentos.
+El algoritmo del banquero fue publicado por primera vez por Dijkstra en 1965. Desde enton-
+ces, casi todos los libros sobre sistemas operativos lo han descrito con detalle. Se han escrito innu-
+merables artículos sobre varios aspectos de él. Por desgracia, pocos autores han tenido la audacia
+de recalcar que, aunque en teoría el algoritmo es maravilloso, en la práctica es en esencia inútil, de-
+bido a que los procesos raras veces saben de antemano cuáles serán sus máximas necesidades de re-
+cursos. Además, el número de procesos no está fijo, sino que varía en forma dinámica a medida que
+los nuevos usuarios inician y cierran sesión. Por otro lado, los recursos que se consideraban dispo-
+nibles pueden de pronto desvanecerse (las unidades de cinta se pueden descomponer). Por ende, en
+la práctica pocos (si acaso) sistemas existentes utilizan el algoritmo del banquero para evitar inter-
+bloqueos.
+6.6  CÓMO PREVENIR INTERBLOQUEOS
+Habiendo visto que evitar los interbloqueos es algo en esencia imposible, debido a que se requiere
+información sobre las peticiones futuras, que no se conocen, ¿cómo evitan los sistemas reales el in-
+terbloqueo? La respuesta es volver a las cuatro condiciones establecidas por Coffman y colabora-
+dores (1971) para ver si pueden proporcionarnos una pista. Si podemos asegurar que por lo menos
+una de estas condiciones nunca se cumpla, entonces los interbloqueos serán estructuralmente impo-
+sibles (Havender, 1968).
+6.6.1  Cómo atacar la condición de exclusión mutua
+Primero vamos a atacar la condición de exclusión mutua. Si ningún recurso se asignara de manera
+exclusiva a un solo proceso, nunca tendríamos interbloqueos. No obstante, es igual de claro que al
+permitir que dos procesos escriban en la impresora al mismo tiempo se producirá un caos. Al colo-
+car la salida de la impresora en una cola de impresión, varios procesos pueden generar salida al mis-
+mo tiempo. En este modelo, el único proceso que realmente solicita la impresora física es el
+demonio de impresión. Como el demonio nunca solicita ningún otro recurso, podemos eliminar 
+el interbloqueo para la impresora.
+Si el demonio se programa para imprimir aún y cuando toda la salida esté en una cola de im-
+presión, la impresora podría permanecer inactiva si un proceso de salida decide esperar varias ho-
+ras después de la primera ráfaga de salida. Por esta razón, los demonios comúnmente se programan
+para imprimirse sólo hasta después que esté disponible el archivo de salida completo. Sin embargo,
+esta decisión en sí podría provocar un interbloqueo. ¿Qué ocurriría si dos procesos llenaran cada
+uno una mitad del espacio de la cola de impresión disponible con datos de salida y ninguno termi-
+nara de producir su salida completa? En este caso tendríamos dos procesos en los que cada uno ha
+454
+INTERBLOQUEOS
+CAPÍTULO 6
+ www.FreeLibros.me
+
+===== [PDF pag 23] =====
+SECCIÓN 6.6
+CÓMO PREVENIR INTERBLOQUEOS
+455
+terminado una parte, pero no toda su salida, y no pueden continuar. Ninguno de los procesos termi-
+nará nunca, por lo que tenemos un interbloqueo en el disco.
+Sin embargo, hay un germen de una idea aquí, que se aplica con frecuencia: evite asignar un
+recurso cuando no sea absolutamente necesario, y trate de asegurarse que la menor cantidad posi-
+ble de procesos reclamen ese recurso.
+6.6.2  Cómo atacar la condición de contención y espera
+La segunda condición establecida por Coffman y colaboradores se ve un poco más prometedora. Si
+podemos evitar que los procesos que contienen recursos esperen por más recursos, podemos elimi-
+nar los interbloqueos. Una forma de lograr esta meta es requerir que todos los procesos soliciten to-
+dos sus recursos antes de empezar su ejecución. Si todo está disponible, al proceso se le asignará lo
+que necesite y podrá ejecutarse hasta completarse. Si uno o más recursos están ocupados, no se asig-
+nará nada y el proceso sólo esperará. 
+Un problema inmediato con este método es que muchos procesos no saben cuántos recursos
+necesitarán hasta que hayan empezado a ejecutarse. De hecho, si lo supieran se podría utilizar el
+algoritmo del banquero. Otro problema es que los recursos no se utilizarán de una manera óptima
+con este método. Tome como ejemplo un proceso que lee datos de una cinta de entrada, los anali-
+za por una hora y después escribe en una cinta de salida y traza los resultados. Si todos los recur-
+sos se deben solicitar de antemano, el proceso ocupará la unidad de cinta de salida y el trazador
+por una hora.
+Sin embargo, algunos sistemas de procesamiento por lotes de mainframes requieren que el
+usuario liste todos los recursos en la primera línea de cada trabajo. Después el sistema adquiere to-
+dos los recursos de inmediato, y los mantiene hasta que el trabajo termina. Aunque este método im-
+pone una carga sobre el programador y desperdicia recursos, evita los interbloqueos. 
+Una manera ligeramente distinta de romper la condición de contención y espera es requerir que
+un proceso que solicita un recurso libere temporalmente todos los recursos que contiene en un mo-
+mento dado. Después puede tratar de obtener todo lo que necesite a la vez.
+6.6.3  Cómo atacar la condición no apropiativa
+También es posible atacar la tercera condición (no apropiativa). Si a un proceso se le ha asignado
+la impresora y está a la mitad de imprimir su salida, quitarle la impresora a la fuerza debido a que
+el trazador que necesita no está disponible es algo engañoso como máximo, e imposible en el peor
+caso. Sin embargo, ciertos recursos se pueden virtualizar para evitar esta situación. Al colocar en
+una cola de impresión en el disco la salida de la impresora y permitir que sólo el demonio de im-
+presión tenga acceso a la impresora real, se eliminan los interbloqueos que involucran a la impre-
+sora, aunque se crea uno para el espacio en disco. No obstante, con los discos grandes es muy
+improbable quedarse sin espacio.
+Sin embargo, no todos los recursos se pueden virtualizar de esta manera. Por ejemplo, los re-
+gistros en las bases de datos o las tablas dentro del sistema operativo se deben bloquear para poder
+utilizarse, y ahí es donde se encuentra el potencial para el interbloqueo.
+ www.FreeLibros.me
+
+===== [PDF pag 24] =====
+6.6.4  Cómo atacar la condición de espera circular
+Sólo queda una condición. La espera circular se puede eliminar de varias formas. Una de ellas es
+simplemente tener una regla que diga que un proceso tiene derecho sólo a un recurso en cualquier
+momento. Si necesita un segundo recurso, debe liberar el primero. Para un proceso que necesita co-
+piar un enorme archivo de una cinta a una impresora, esta restricción es inaceptable.
+Otra manera de evitar la espera circular es proporcionar una numeración global de todos los re-
+cursos, como se muestra en la figura 6-13(a). Ahora la regla es ésta: los procesos pueden solicitar
+recursos cada vez que quieran, pero todas las peticiones se deben realizar en orden numérico. Un
+proceso puede pedir primero una impresora y después una unidad de cinta, pero tal vez no pueda
+pedir primero un trazador y después una impresora.
+456
+INTERBLOQUEOS
+CAPÍTULO 6
+A
+1. Fotocomponedora
+2. Escáner
+3. Trazador
+4. Unidad de cinta
+5. Unidad de CD-ROM
+i
+B
+j
+(a)
+(b)
+Figura 6-13.  (a) Recursos ordenados en forma numérica.  (b) Un gráfico de recursos.
+Con esta regla, el gráfico de asignación de recursos nunca puede tener ciclos. Veamos por qué
+es esto cierto para el caso de dos procesos, en la figura 6-13(b). Podemos obtener un interbloqueo
+sólo si A solicita el recurso j y B solicita el recurso i. Suponiendo que i y j sean recursos distintos,
+tendrán diferentes números. Si i > j, entonces A no puede solicitar a j debido a que es menor de lo
+que ya tiene. Si i < j, entonces B no puede solicitar a i debido a que es menor de lo que ya tiene. De
+cualquier forma, el interbloqueo es imposible. 
+Con más de dos procesos se aplica la misma lógica. En cada instante, uno de los recursos asig-
+nados será el más alto. El proceso que contiene ese recurso nunca pedirá un recurso que ya esté
+asignado. Terminará o, en el peor caso, solicitará recursos con mayor numeración, los cuales es-
+tán disponibles. En un momento dado, terminará y liberará sus recursos. En este punto, algún otro
+proceso contendrá el recurso más alto y también podrá terminar. En resumen, existe un escenario
+en el que todos los procesos terminan, por lo que no hay interbloqueo presente.
+Una variación menor de este algoritmo es retirar el requerimiento de que los recursos se ad-
+quieran en una secuencia cada vez más estricta, y simplemente insistir que ningún proceso puede
+solicitar un recurso menor del que ya contiene. Si al principio un proceso solicita 9 y 10, y después
+libera ambos recursos, en efecto está empezando otra vez, por lo que no hay razón de prohibirle que
+solicite el recurso 1.
+Aunque el ordenamiento numérico de los recursos elimina el problema de los interbloqueos,
+puede ser imposible encontrar un ordenamiento que satisfaga a todos. Cuando los recursos inclu-
+yen entradas en la tabla de procesos, espacio en la cola de impresión del disco, registros bloquea-
+ www.FreeLibros.me
+
+===== [PDF pag 25] =====
+SECCIÓN 6.7
+OTRAS CUESTIONES
+457
+dos de la base de datos y otros recursos abstractos, el número de recursos potenciales y usos distin-
+tos puede ser tan grande que ningún ordenamiento podría funcionar. 
+Los diversos métodos para evitar el interbloqueo se sintetizan en la figura 6-14. 
+Figura 6-14.  Resumen de los métodos para evitar interbloqueos.
+Condición 
+Método
+Exclusión mutua 
+Poner todo en la cola de impresión  
+Contención y espera 
+Solicitar todos los recursos al principio  
+No apropiativa 
+Quitar los recursos  
+Espera circular 
+Ordenar los recursos en forma numérica 
+6.7  OTRAS CUESTIONES
+En esta sección analizaremos varias cuestiones relacionadas con los interbloqueos. Éstas incluyen
+el bloqueo de dos fases, los interbloqueos sin recursos y la inanición.
+6.7.1  Bloqueo de dos fases
+Aunque los métodos para evitar y prevenir los interbloqueos no son muy prometedores en el ca-
+so general, para aplicaciones específicas se conocen muchos algoritmos excelentes de propósito
+especial. Como ejemplo, en muchos sistemas de bases de datos, una operación que ocurre con
+frecuencia es solicitar bloqueos sobre varios registros y después actualizar todos los registros blo-
+queados. Cuando hay varios procesos en ejecución al mismo tiempo, hay un peligro real de in-
+terbloqueo.
+A menudo, a este método se le conoce como bloqueo de dos fases. En la primera fase, el pro-
+ceso trata de bloquear todos los registros que necesita, uno a la vez. Si tiene éxito pasa a la segun-
+da fase, realizando sus actualizaciones y liberando los bloqueos. No se realiza ningún trabajo real
+en la primera fase. 
+Si durante la primera fase se necesita cierto registro que ya esté bloqueado, el proceso sólo li-
+bera todos sus bloqueos e inicia la primera fase desde el principio. En cierto sentido este método
+es similar a solicitar todos los recursos que necesita de antemano, o al menos antes de realizar al-
+go irreversible. En ciertas versiones del bloqueo de dos fases, no hay liberación y reinicio si se en-
+cuentra un registro bloqueado durante la primera fase. En estas versiones puede ocurrir un
+interbloqueo.
+Sin embargo, esta estrategia no es aplicable en general. Por ejemplo, en los sistemas de tiem-
+po real y los sistemas de control de procesos, no es aceptable sólo terminar un proceso a la mitad
+debido a que un recurso no está disponible, y empezar todo de nuevo. Tampoco es aceptable iniciar
+de nuevo si el proceso ha leído o escrito mensajes en la red, actualizado archivos o cualquier otra
+cosa que no se pueda repetir con seguridad. El algoritmo funciona sólo en aquellas situaciones en
+ www.FreeLibros.me
+
+===== [PDF pag 26] =====
+donde el programador ha ordenado las cosas con mucho cuidado, para que el programa se pueda
+detener en cualquier punto durante la primera fase y luego se reinicie. Muchas aplicaciones no se
+pueden estructurar de esta forma. 
+6.7.2  Interbloqueos de comunicaciones
+Hasta ahora, todo nuestro trabajo se ha concentrado en los interbloqueos de recursos. Un proceso
+desea algo que otro proceso tiene, y debe esperar a que el primero lo libere. Algunas veces los re-
+cursos son objetos de hardware o de software, como las unidades de CD-ROM o los registros de
+bases de datos, pero algunas veces son más abstractos. En la figura 6-2 vimos un interbloqueo 
+de recursos, en donde los recursos eran mutexes. Esto es un poco más abstracto que una unidad de
+CD-ROM, pero en este ejemplo, cada proceso adquirió con éxito un recurso (uno de los mutexes)
+y entró en un interbloqueo tratando de adquirir otro (el otro mutex). Esta situación es un interblo-
+queo de recursos clásico.
+Sin embargo, como dijimos al inicio del capítulo, aunque los interbloqueos de recursos son el
+tipo más común, no son el único. Otro tipo de interbloqueo puede ocurrir en los sistemas de comu-
+nicaciones (como las redes), en donde dos o más procesos se comunican mediante el envío de men-
+sajes. Un arreglo común es que el proceso A envía un mensaje de petición al proceso B, y después
+se bloquea hasta que B envía de vuelta un mensaje de respuesta. Suponga que el mensaje de peti-
+ción se pierde. A se bloquea en espera de la respuesta. B se bloquea en espera de una petición para
+que haga algo. Tenemos un interbloqueo.
+Sólo que éste no es el clásico interbloqueo de recursos. A no está en posesión de un recurso que
+B quiere, ni viceversa. De hecho, no hay recursos a la vista. Pero es un interbloqueo de acuerdo con
+nuestra definición formal, ya que tenemos un conjunto de (dos) procesos, cada uno bloqueado en
+espera de un evento que sólo el otro puede provocar. A esta situación se le conoce como interblo-
+queo de comunicación, para contrastarlo con el interbloqueo de recursos más común.
+Los interbloqueos de comunicación no se pueden evitar mediante el ordenamiento de recursos
+(ya que no hay ninguno), ni se puede evitar mediante una programación cuidadosa (ya que no hay
+momentos en los que se puede posponer una petición). Por fortuna hay otra técnica que por lo ge-
+neral se puede utilizar para romper los interbloqueos de comunicación: los tiempos de espera. En la
+mayoría de los sistemas de comunicación de red, cada vez que se envía un mensaje del que se es-
+pera una respuesta, también se inicia un temporizador. Si el temporizador termina su conteo antes
+de que llegue la respuesta, el emisor del mensaje asume que éste se ha perdido y lo envía de nuevo
+(una y otra vez, si es necesario). De esta forma se evita el interbloqueo.
+Desde luego que, si el mensaje original no se perdió pero la respuesta simplemente se retrasó,
+el receptor destinado puede recibir el mensaje dos o más veces, tal vez con consecuencias indesea-
+bles. Piense en un sistema bancario electrónico en el que el mensaje contiene instrucciones para rea-
+lizar un pago. Es evidente que no se debe repetir (y ejecutar) varias veces, sólo porque la red es lenta
+o el tiempo de espera es demasiado corto. El diseño de las reglas de comunicación para que todo
+funcione bien, que se conocen como protocolo, es un tema complejo y muy alejado del alcance de
+este libro. A los lectores interesados en los protocolos de red podría interesarles otro libro  escrito
+por el autor, Computer Networks (Tanenbaum, 2003).
+458
+INTERBLOQUEOS
+CAPÍTULO 6
+ www.FreeLibros.me
+
+===== [PDF pag 27] =====
+SECCIÓN 6.7
+OTRAS CUESTIONES
+459
+No todos los interbloqueos ocurren en los sistemas de comunicaciones, ni todas las redes son
+interbloqueos de comunicación. Aquí también pueden ocurrir interbloqueos de recursos. Por ejem-
+plo, considere la red de la figura 6-15. Esta figura es una vista simplificada de Internet. Muy sim-
+plificada. Internet consiste en dos tipos de computadoras: hosts (servidores) y enrutadores. Un
+host es una computadora de usuario, ya sea la PC de alguien en su hogar, una PC en una empresa
+o un servidor corporativo. Los hosts funcionan para las personas. Un enrutador es una compu-
+tadora de comunicaciones especializada que desplaza paquetes de datos desde el origen hasta el
+destino. Cada host está conectado a uno o más enrutadores, ya sea mediante una línea DSL, cone-
+xión de TV por cable, LAN, línea de marcación telefónica, red inalámbrica, fibra óptica o algo
+más.
+A
+B
+D
+C
+Host
+Host
+Host
+Host
+Búfer
+Enrutador
+Figura 6-15.  Un interbloqueo de recursos en una red.
+Cuando llega un paquete a un enrutador proveniente de uno de sus hosts, se coloca en un bú-
+fer para transmitirlo a continuación a otro enrutador, y después a otro hasta que llega al destino. Es-
+tos búferes son recursos y hay un número finito de ellos. En la figura 6-15, cada enrutador sólo tiene
+ocho búferes (en la práctica tienen millones, pero eso no cambia la naturaleza del interbloqueo po-
+tencial, sólo su frecuencia). Suponga que todos los paquetes en el enrutador A necesitan ir a B, que
+todos los paquetes en B necesitan ir a C, que todos los paquetes en C necesitan ir a D y todos los
+paquetes en D necesitan ir a A. Ningún paquete se puede mover debido a que no hay búfer al otro
+extremo y tenemos un interbloqueo de recursos clásico, aunque a la mitad de un sistema de comu-
+nicaciones.
+6.7.3  Bloqueo activo
+En ciertas situaciones se utiliza el sondeo (ocupado en espera). Esta estrategia se utiliza a menudo
+cuando se va a usar la exclusión mutua por un tiempo muy corto, y la sobrecarga de la suspensión
+es grande en comparación con realizar el trabajo. Considere una primitiva atómica en la que el pro-
+ceso que llama prueba un mutex y lo sostiene o devuelve una falla. 
+ www.FreeLibros.me
+
+===== [PDF pag 28] =====
+Ahora imagine un par de procesos que utilizan dos recursos, como se muestra en la figura 
+6-16. Cada uno necesita dos recursos y ambos utilizan la primitiva de sondeo entrar_region para
+tratar de adquirir los bloqueos necesarios. Si falla el intento, el proceso sólo intenta otra vez. En la
+figura 6-16, si el proceso A se ejecuta primero y adquiere el recurso 1, y después se ejecuta el pro-
+ceso 2 y adquiere el recurso 2, sin importar quién se ejecute a continuación, no progresará más, pe-
+ro ninguno de los procesos se bloqueará. Sólo utiliza su quantum de CPU una y otra vez sin
+progresar, pero sin bloquearse tampoco. Por ende, no tenemos un interbloqueo (debido a que nin-
+gún proceso está bloqueado), pero tenemos algo funcionalmente equivalente al interbloqueo: el blo-
+queo activo (livelock).
+void proceso_A(void) {
+entrar_region(&recurso_1);
+entrar_region(&recurso_2);
+usar_ambos_recursos();
+salir_region(&recurso_2);
+salir_region(&recurso_1);
+}
+void proceso_B(void) {
+entrar_region(&recurso_2);
+entrar_region(&recurso_1);
+usar_ambos_recursos();
+salir_region(&recurso_1);
+salir_region(&recurso_2);
+}
+Figura 6-16. El estado de ocupado en espera puede conducir al bloqueo activo.
+El bloqueo activo puede ocurrir en formas sorprendentes. En algunos sistemas, el número to-
+tal de procesos permitidos se determina con base en el número de entradas en la tabla de procesos.
+Así, las entradas de la tabla de procesos son recursos finitos. Si una operación fork falla debido a
+que la tabla está llena, un método razonable para el programa que realiza la operación fork es es-
+perar un tiempo aleatorio y probar de nuevo.
+Ahora suponga que un sistema UNIX tiene 100 entradas de procesos. Se ejecutan diez progra-
+mas, cada uno de los cuales necesita crear 12 (sub)procesos. Una vez que cada proceso ha creado
+9 procesos, los 10 procesos originales y los 90 procesos nuevos han agotado la tabla. Cada uno de
+los 10 procesos originales ahora se encuentra en un ciclo sin fin, bifurcando y fallando: un interblo-
+queo. La probabilidad de que esto ocurra es minúscula, pero podría ocurrir. ¿Debemos abandonar
+los procesos y la llamada a fork para eliminar el problema?
+El número máximo de archivos abiertos está restringido de manera similar por el tamaño de la
+tabla de nodos-i, por lo que ocurre un problema similar cuando se llena. El espacio de intercambio
+en el disco es otro recurso limitado. De hecho, casi todas las tablas en el sistema operativo repre-
+sentan un recurso finito. ¿Debemos abolir todo esto debido a que podría ocurrir que una colección
+de n procesos podrían reclamar cada uno 1/n del total, y después tratar de reclamarse unos a otros?
+Probablemente no sea una buena idea.
+460
+INTERBLOQUEOS
+CAPÍTULO 6
+ www.FreeLibros.me
+
+===== [PDF pag 29] =====
+SECCIÓN 6.8
+INVESTIGACIÓN SOBRE LOS INTERBLOQUEOS
+461
+La mayoría de los sistemas operativos, incluyendo UNIX y Windows, sólo ignoran el proble-
+ma con base en la suposición de que la mayoría de los usuarios preferirían un bloqueo activo oca-
+sional (o incluso un interbloqueo) en vez de una regla que restrinja a todos los usuarios a un solo
+proceso, un solo archivo abierto, y sólo una cosa de todo. Si estos problemas se pudieran eliminar
+sin costo, no habría mucha discusión. El problema es que el precio es alto, en su mayor parte en tér-
+minos de imponer restricciones inconvenientes en los procesos. Por lo tanto, nos enfrentamos a una
+concesión desagradable entre lo conveniente y lo correcto, y con una gran discusión sobre lo que es
+más importante, y para quién.
+Vale la pena mencionar que algunas personas no hacen una distinción entre la inanición y el in-
+terbloqueo, ya que en ambos casos no hay un progreso positivo. Otras sienten que son fundamen-
+talmente distintos, ya que un proceso podría programarse fácilmente para tratar de hacer algo n
+veces y, si todo fallara, probar otra cosa. Un proceso bloqueado no tiene esa opción.
+6.7.4  Inanición
+Un problema muy relacionado con el interbloqueo y el bloqueo activo es la inanición. En un siste-
+ma dinámico, las peticiones de recursos ocurren todo el tiempo. Se necesita cierta política para deci-
+dir acerca de quién obtiene qué recurso y cuándo. Esta política, aunque parece razonable, puede
+ocasionar que ciertos procesos nunca reciban atención, aun cuando no estén en interbloqueo.
+Como ejemplo, considere la asignación de la impresora. Imagine que el sistema utiliza cierto
+algoritmo para asegurar que la asignación de la impresora no produzca un interbloqueo. Ahora su-
+ponga que varios procesos la quieren al mismo tiempo. ¿Quién debe obtenerla?
+Un posible algoritmo de asignación es otorgar la impresora al proceso con el archivo más pe-
+queño a imprimir (suponiendo que esta información esté disponible). Este método maximiza el nú-
+mero de clientes satisfechos y parece razonable. Ahora considere lo que ocurre en un sistema
+ocupado, cuando un proceso tiene que imprimir un archivo enorme. Cada vez que la impresora es-
+té libre, el sistema buscará y elegirá el proceso con el archivo más pequeño. Si hay un flujo cons-
+tante de procesos con archivos cortos, el proceso con el archivo enorme nunca recibirá la impresora.
+Simplemente se pospondrá de manera indefinida, aun cuando no está bloqueado.
+La inanición se puede evitar mediante el uso de una política de asignación de recursos del tipo
+“primero en llegar, primero en ser atendido”. Con este método, el proceso que espere más tiempo se-
+rá el que se atienda primero. A su debido tiempo, cualquier proceso dado se convertirá en el más
+antiguo y, por ende, obtendrá el recurso que necesita.
+6.8  INVESTIGACIÓN SOBRE LOS INTERBLOQUEOS
+Si alguna vez existió un tema que se investigara sin misericordia durante los primeros días de los
+sistemas operativos, fue el de los interbloqueos. La razón de ello es que la detección de interblo-
+queos es un pequeño y agradable problema de teoría de gráficos, que un estudiante graduado con
+inclinaciones matemáticas podría estar digiriendo por 3 o 4 años. Se idearon todo tipo de algorit-
+mos, cada uno más exótico y menos práctico que el anterior. La mayor parte de ese trabajo ha de-
+saparecido, pero aún hay artículos que se publican sobre varios aspectos de los interbloqueos. Estos
+ www.FreeLibros.me
+
+===== [PDF pag 30] =====
+incluyen la detección en tiempo de ejecución de los interbloqueos ocasionados por el uso incorrec-
+to de los bloqueos y los semáforos (Agarwal y Stoller, 2006; Bensalem y colaboradores, 2006), evi-
+tar los interbloqueos entre los hilos de Java (Permandia y colaboradores, 2007; Williams y
+colaboradores, 2005), lidiar con interbloqueos en redes (Jayasimha, 2003; Karol y colaboradores,
+2003; Schafer y colaboradores, 2005), el modelado de interbloqueos en sistemas de flujos de datos
+(Zhou y Lee, 2006), y la detección de interbloqueos dinámicos (Li y colaboradores, 2005). Levine
+(2003a, 2003b) comparó distintas definiciones (a menudo contradictorias) de los interbloqueos en
+la literatura, e ideó un esquema de clasificación para ellos. También hizo otro análisis de la diferen-
+cia entre prevenir los interbloqueos y evitarlos (Levine, 2005). También se estudian los métodos pa-
+ra recuperarse de los interbloqueos (David y colaboradores, 2007).
+Además, hay algo de investigación (teórica) sobre la detección de interbloqueos distribuidos.
+No trataremos eso aquí debido a que 1) está fuera del alcance de este libro y 2) nada de esto es si-
+quiera remotamente práctico en los sistemas reales. Su función principal parece ser mantener a los
+teorizadores de gráficos desempleados fuera de las calles.
+6.9  RESUMEN
+El interbloqueo es un problema potencial en cualquier sistema operativo. Ocurre cuando todos los
+miembros de un conjunto de procesos se bloquean en espera de un evento que sólo otros miembros
+del conjunto pueden ocasionar. Esta situación hace que todos los procesos esperen para siempre.
+Comúnmente, el evento que los procesos esperan es la liberación de algún recurso contenido por
+otro miembro del conjunto. Otra situación en la que es posible el interbloqueo se da cuando un con-
+junto de procesos de comunicación están a la espera de un mensaje, y el canal de comunicación es-
+tá vacío sin que haya tiempos de espera pendientes.
+El interbloqueo de recursos se puede evitar al llevar la cuenta de cuáles estados son seguros y
+cuáles son inseguros. Un estado seguro es uno en el que existe una secuencia de eventos que garan-
+tizan que todos los procesos pueden terminar; un estado inseguro no tiene dicha garantía. El algo-
+ritmo del banquero evita el interbloqueo al no otorgar una petición si ésta colocará al sistema en un
+estado inseguro.
+El interbloqueo de recursos se puede prevenir estructuralmente, al construir el sistema de tal
+forma que nunca pueda ocurrir por diseño. Por ejemplo, al permitir que un proceso contenga sólo
+un recurso en cualquier instante se rompe la condición de espera circular requerida para el interblo-
+queo. El interbloqueo de recursos también se puede prevenir al enumerar todos los recursos, y ha-
+cer que los procesos los soliciten en orden estrictamente ascendente. 
+El interbloqueo de recursos no es el único tipo de interbloqueo. El interbloqueo de comunica-
+ción también es un problema potencial en algunos sistemas, aunque a menudo se puede manejar
+mediante el establecimiento de tiempos de espera apropiados.
+El bloqueo activo es similar al interbloqueo, en cuanto a que puede detener todo el progreso
+positivo, pero es técnicamente diferente ya que involucra procesos que en realidad no están blo-
+queados. La inanición se puede evitar mediante una política de asignación del tipo “primero en lle-
+gar, primero en ser atendido”.
+462
+INTERBLOQUEOS
+CAPÍTULO 6
+ www.FreeLibros.me
+
+===== [PDF pag 31] =====
+CAPÍTULO 6
+PROBLEMAS
+463
+PROBLEMAS
+1. Proporcione un ejemplo de un interbloqueo tomado de las políticas.
+2. Los estudiantes que trabajan en PCs individuales en un laboratorio de computadoras envían sus ar-
+chivos para que los imprima un servidor que coloca los archivos en una cola de impresión en su dis-
+co duro. ¿Bajo qué condiciones puede ocurrir un interbloqueo, si el espacio en disco para la cola de
+impresión está limitado? ¿Cómo puede evitarse el interbloqueo?
+3. En la figura 6-1 los recursos se devuelven en el orden inverso de su adquisición. ¿Sería igual de con-
+veniente devolverlos en el otro orden?
+4. Las cuatro condiciones (exclusión mutua, contención y espera, no apropiativo y espera circular) son
+necesarias para que ocurra un interbloqueo de recursos. Proporcione un ejemplo para mostrar que
+estas condiciones no son suficientes para que ocurra un interbloqueo de recursos. ¿Cuándo son su-
+ficientes estas condiciones para que ocurra un interbloqueo de recursos?
+5. La figura 6-3 muestra el concepto de un gráfico de recursos. ¿Existen los gráficos ilegales? Es de-
+cir, ¿los que violan estructuralmente el modelo que hemos utilizado del uso de recursos? De ser así,
+proporcione un ejemplo de uno.
+6. Suponga que hay un interbloqueo de recursos en un sistema. Proporcione un ejemplo para mostrar
+que el conjunto de procesos en interbloqueo puede incluir a los procesos que no están en la cadena
+circular en la ruta de asignación de recursos correspondiente.
+7. El análisis del algoritmo de la avestruz menciona la posibilidad de que se llenen las entradas en la
+tabla de procesos u otras tablas del sistema. ¿Puede sugerir una forma de permitir que un adminis-
+trador del sistema se recupere de dicha situación?
+8. Explique cómo se puede recuperar el sistema del interbloqueo en el problema anterior, usando a) Re-
+cuperación por medio apropiativo; b) Recuperación por medio del retroceso; y c) Recuperación por
+medio de la eliminación de procesos.
+9. Suponga que en la figura 6-6 Cij + Rij > Ej para cierto valor de i. ¿Qué implicaciones tiene esto pa-
+ra el sistema?
+10. ¿Cuál es la diferencia clave entre el modelo que se muestra en la figura 6-8, y los estados seguro e
+inseguro descritos en la sección 6.5.2? ¿Cuál es la consecuencia de esta diferencia?
+11. ¿Se puede utilizar también el esquema de trayectorias de recursos de la figura 6-8 para ilustrar el
+problema de los interbloqueos con tres procesos y tres recursos? De ser así, ¿cómo se puede hacer
+esto? En caso contrario, ¿por qué no?
+12. En teoría, los gráficos de trayectorias de recursos se podrían utilizar para evitar interbloqueos. Me-
+diante la programación astuta, el sistema operativo podría evitar las regiones inseguras. Sugiera un
+problema práctico en el que se haga esto.
+13. ¿Puede un sistema encontrarse en un estado en el que no esté en interbloqueo ni sea seguro? De ser
+así, proporcione un ejemplo. En caso contrario, demuestre que todos los estados están en interblo-
+queo o son seguros.
+14. Considere un sistema que utilice el algoritmo del banquero para evitar los interbloqueos. En cierto
+momento, un proceso P solicita un recurso R, pero esta petición se rechaza aun cuando R está 
+ www.FreeLibros.me
+
+===== [PDF pag 32] =====
+disponible en ese momento. ¿Significa que si el sistema asignara R a P, entraría en un interblo-
+queo?
+15. Una limitación clave del algoritmo del banquero es que requiere un conocimiento de las necesida-
+des máximas de recursos de todos los procesos. ¿Es posible diseñar un algoritmo para evitar inter-
+bloqueos que no requiera esta información? Explique su respuesta.
+16. Analice con cuidado la figura 6-11(b). Si D pide una unidad más, ¿conduce esto a un estado seguro
+o a uno inseguro? ¿Qué pasa si la petición proviene de C en vez de D?
+17. Un sistema tiene dos procesos y tres recursos idénticos. Cada proceso necesita un máximo de dos
+recursos. ¿Es posible el interbloqueo? Explique su respuesta.
+18. Considere el problema anterior otra vez, pero ahora con p procesos, en donde cada uno necesita un
+máximo de m recursos y un total de r recursos disponibles. ¿Qué condición se debe aplicar para que
+el sistema esté libre de interbloqueos?
+19. Suponga que el proceso A en la figura 6-12 solicita la última unidad de cinta. ¿Conduce esta acción
+a un interbloqueo?
+20. Una computadora tiene seis unidades de cinta, y n procesos compiten por ellas. Cada proceso pue-
+de necesitar dos unidades. ¿Para qué valores de n está el sistema libre de interbloqueos?
+21. El algoritmo del banquero se está ejecutando en un sistema con m clases de recursos y n procesos.
+En el límite de valores grandes para m y n, el número de operaciones que se deben realizar para com-
+probar que un estado sea seguro es proporcional a ma nb. ¿Cuáles son los valores de a y b?
+22. Un sistema tiene cuatro procesos y cinco recursos asignables. La asignación actual y las necesida-
+des máximas son las siguientes:
+Asignado
+Máximo
+Disponible
+Proceso A
+1 0 2 1 1
+1 1 2 1 3
+0 0 x 1 1
+Proceso B
+2 0 1 1 0
+2 2 2 1 0
+Proceso C
+1 1 0 1 0 
+2 1 3 1 0
+Proceso D
+1 1 1 1 0
+1 1 2 2 1
+¿Cuál es el valor menor de x para el que éste es un estado seguro?
+23. Una manera de eliminar la espera circular es tener una regla que determine que un proceso tiene de-
+recho sólo a un recurso en un momento dado. Proporcione un ejemplo para mostrar que esta restric-
+ción es inaceptable en muchos casos.
+24. Dos procesos A y B necesitan cada uno tres registros (1, 2 y 3) en una base de datos. Si A los pide
+en el orden 1, 2, 3 y B los pide en el mismo orden, no es posible un interbloqueo. No obstante, si B
+los pide en el orden 3, 2, 1, entonces es posible el interbloqueo. Con tres recursos, hay tres o seis
+posibles combinaciones en las que cada proceso puede solicitar los recursos. ¿Qué fracción de to-
+das las combinaciones se garantiza que esté libre de interbloqueo?
+25. Un sistema distribuido que utiliza buzones de correo tiene dos primitivas IPC, send y receive. La
+última primitiva especifica un proceso del que va a recibir mensajes, y se bloquea si no hay un men-
+464
+INTERBLOQUEOS
+CAPÍTULO 6
+ www.FreeLibros.me
+
+===== [PDF pag 33] =====
+CAPÍTULO 6
+PROBLEMAS
+465
+saje disponible de ese proceso, aun cuando pueda haber mensajes en espera de otros procesos. No
+hay recursos compartidos, pero los procesos se necesitan comunicar con frecuencia sobre otras cues-
+tiones. ¿Es posible el interbloqueo? Explique.
+26. En un sistema electrónico de transferencia de fondos hay cientos de procesos idénticos que funcio-
+nan de la siguiente manera. Cada proceso lee una línea de entrada que especifica un monto de dine-
+ro, la cuenta a la que se va a acreditar ese monto y la cuenta de la que se va a restar. Después bloquea
+ambas cuentas y transfiere el dinero, liberando los bloqueos cuando termine. Con muchos procesos
+ejecutándose en paralelo, hay un peligro muy real de que la cuenta x bloqueada no pueda bloquear
+a y, debido a que y ha sido bloqueada por un proceso que ahora espera por x. Idee un esquema que
+evite los interbloqueos. No libere un registro de una cuenta sino hasta que haya completado las tran-
+sacciones (en otras palabras, no se permiten las soluciones que bloquean una cuenta y después la li-
+beran de inmediato si la otra está bloqueada).
+27. Una manera de evitar los interbloqueos es eliminando la condición de contención y espera. En el tex-
+to se propuso que antes de pedir un nuevo recurso, un proceso debe liberar primero los recursos que
+contenga (suponiendo que sea posible). Sin embargo, esto introduce el peligro de que podría obte-
+ner el nuevo recurso pero perder algunos de los existentes con los procesos competidores. Propon-
+ga una mejora a este esquema.
+28. Un estudiante de ciencias computacionales asignado para trabajar en los interbloqueos piensa en la
+siguiente forma brillante de eliminar interbloqueos. Cuando un proceso solicita un recurso, especi-
+fica un límite de tiempo. Si el proceso se bloquea debido a que el recurso no está disponible, se ini-
+cia un temporizador. Si se excede el límite de tiempo, el proceso se libera y se le permite ejecutarse
+de nuevo. Si usted fuera el profesor, ¿qué calificación le daría a esta proposición y por qué?
+29. Explique las diferencias entre interbloqueo, bloqueo activo e inanición.
+30. Cenicienta y el Príncipe se están divorciando. Para dividir su propiedad, han acordado el siguiente al-
+goritmo. Cada mañana, cada uno puede enviar una carta al abogado del otro, solicitando un artículo
+de su propiedad. Como se requiere un día para entregar las cartas, han acordado que si ambos des-
+cubren que han solicitado el mismo artículo el mismo día, el siguiente día enviarán una carta para
+cancelar la petición. Entre sus pertenencias está su perro Woofer, la casa de Woofer, su canario
+Tweeter y la jaula de Tweeter. Los animales adoran sus hogares, por lo que se ha acordado que cual-
+quier división de propiedad que separe a un animal de su casa es inválida, y toda la división tendrá
+que empezar desde cero. Tanto Cenicienta como el Príncipe quieren desesperadamente a Woofer.
+Para que puedan salir de vacaciones (separadas), cada esposo ha programado una computadora per-
+sonal para manejar la negociación. Cuando regresan de vacaciones, las computadoras están todavía
+negociando. ¿Por qué? ¿Es posible el interbloqueo? ¿Es posible la inanición? Explique.
+31. Un estudiante con especialidad en antropología y licenciatura en ciencias computacionales se ha em-
+barcado en un proyecto de investigación para ver si los babuinos africanos pueden aprender sobre
+los interbloqueos. El estudiante localiza un cañón profundo y sujeta una cuerda a lo largo de éste,
+para que los babuinos puedan cruzar con las manos. Varios babuinos pueden cruzar al mismo tiem-
+po, siempre y cuando todos vayan en la misma dirección. Si los babuinos que avanzan hacia el es-
+te y los que avanzan hacia el oeste llegan a la cuerda al mismo tiempo, se producirá un interbloqueo
+(los babuinos quedarán atorados a la mitad) ya que es imposible que un babuino trepe sobre otro
+mientras está suspendido sobre el cañón. Si un babuino desea cruzar el cañón, debe comprobar que
+no haya otro babuino cruzando en dirección opuesta. Escriba un programa que utilice semáforos y
+ www.FreeLibros.me
+
+===== [PDF pag 34] =====
+evite el interbloqueo. No se preocupe por una serie de babuinos que avanzan hacia el este y detie-
+nen a los babuinos que avanzan hacia el oeste por tiempo indefinido.
+32. Repita el problema anterior, pero ahora evite la inanición. Cuando un babuino que desea cruzar al
+este llega a la cuerda y encuentra babuinos cruzando hacia el oeste, espera hasta que la cuerda esté
+vacía, pero no se permite que los babuinos que avanzan hacia el oeste empiecen, por lo menos has-
+ta que un babuino haya cruzado al otro lado.
+33. Programe una simulación del algoritmo del banquero. Su programa debe recorrer en forma cíclica
+cada uno de los clientes el banco que hacen una petición y evalúan si es seguro o inseguro. Escriba
+un registro de peticiones y decisiones en un archivo.
+34. Escriba un programa para implementar el algoritmo de detección de interbloqueos con varios recur-
+sos de cada tipo. Su programa debe leer de un archivo las siguientes entradas: el número de proce-
+sos, el número de tipos de recursos, el número de recursos de cada tipo en existencia (vector E), la
+matriz de asignaciones actuales C (primera fila, seguida por la segunda fila, y así en lo sucesivo), 
+la matriz de peticiones R (primera fila, seguida de la segunda fila, y así en lo sucesivo). La salida de
+su programa deberá indicar si hay un interbloqueo en el sistema o no. En caso de que haya un inter-
+bloqueo en el sistema, el programa deberá imprimir las identidades de todos los procesos que estén
+en interbloqueo.
+35. Escriba un programa que detecte si hay un interbloqueo en el sistema al utilizar un gráfico de asig-
+nación de recursos. Su programa deberá leer de un archivo las siguientes entradas: el número de pro-
+cesos y el número de recursos. Para cada proceso debe leer cuatro números: el número de recursos
+que contiene en un momento dado, los IDs de los recursos que contiene, el número de recursos que
+solicita en un momento dado, los IDs de los recursos que está solicitando. La salida del programa
+debe indicar si hay un interbloqueo en el sistema o no. En caso de que haya un interbloqueo en el
+sistema, el programa debe imprimir las identidades de todos los procesos que están en interbloqueo.
+466
+INTERBLOQUEOS
+CAPÍTULO 6
+ www.FreeLibros.me
+
+===== [PDF pag 35] =====
+La esencia del problema aquí es que una señal que se envía para despertar a un proceso que
+no está dormido (todavía) se pierde. Si no se perdiera, todo funcionaría. Una solución rápida es
+modificar las reglas para agregar al panorama un bit de espera de despertar. Cuando se envía
+una señal de despertar a un proceso que sigue todavía despierto, se fija este bit. Más adelante,
+cuando el proceso intenta pasar a dormir, si el bit de espera de despertar está encendido, se apa-
+gará pero el proceso permanecerá despierto. Este bit es una alcancía para almacenar señales de
+despertar.
+Aunque el bit de espera de despertar logra su cometido en este ejemplo simple, es fácil cons-
+truir ejemplos con tres o más procesos en donde un bit de espera de despertar es insuficiente. Po-
+dríamos hacer otra modificación y agregar un segundo bit de espera de despertar, tal vez hasta 8 o
+32 de ellos, pero en principio el problema sigue ahí.
+2.3.5  Semáforos
+Esta era la situación en 1965, cuando E. W. Dijkstra (1965) sugirió el uso de una variable entera pa-
+ra contar el número de señales de despertar, guardadas para un uso futuro. En su propuesta introdu-
+jo un nuevo tipo de variable, al cual él le llamó semáforo. Un semáforo podría tener el valor 0,
+indicando que no se guardaron señales de despertar o algún valor positivo si estuvieran pendientes
+una o más señales de despertar.
+Dijkstra propuso que se tuvieran dos operaciones, down y up (generalizaciones de sleep y 
+wakeup, respectivamente). La operación down en un semáforo comprueba si el valor es mayor que 0.
+De ser así, disminuye el valor (es decir, utiliza una señal de despertar almacenada) y sólo continúa.
+Si el valor es 0, el proceso se pone a dormir sin completar la operación down por el momento. Las
+acciones de comprobar el valor, modificarlo y posiblemente pasar a dormir, se realizan en conjun-
+to como una sola acción atómica indivisible. Se garantiza que, una vez que empieza una operación
+de semáforo, ningún otro proceso podrá acceder al semáforo sino hasta que la operación se haya
+completado o bloqueado. Esta atomicidad es absolutamente esencial para resolver problemas de
+sincronización y evitar condiciones de carrera. Las acciones atómicas, en las que un grupo de ope-
+raciones relacionadas se realizan sin interrupción o en definitiva no se realizan, son en extremo im-
+portantes en muchas otras áreas de las ciencias computacionales también.
+La operación up incrementa el valor del semáforo direccionado. Si uno o más procesos esta-
+ban inactivos en ese semáforo, sin poder completar una operación down anterior, el sistema selec-
+ciona uno de ellos (al azar) y permite que complete su operación down. Así, después de una
+operación up en un semáforo que contenga procesos dormidos, el semáforo seguirá en 0 pero ha-
+brá un proceso menos dormido en él. La operación de incrementar el semáforo y despertar a un pro-
+ceso también es indivisible. Ningún proceso se bloquea al realizar una operación up, de igual forma
+que ningún proceso se bloquea realizando una operación wakeup en el modelo anterior.
+Como punto adicional, en su artículo original, Dijsktra utilizó los nombres P y V en vez de down
+y up, respectivamente. Como éstos no tienen un significado nemónico para las personas que no ha-
+blan holandés y sólo tienen un significado marginal para aquellos que lo hablan [Proberen (inten-
+tar) y Verhogen (elevar, elevar más)], utilizaremos los términos down y up en su defecto. Éstos se
+introdujeron por primera vez en el lenguaje de programación Algol 68.
+128
+PROCESOS E HILOS
+CAPÍTULO 2
+ www.FreeLibros.me
+
+===== [PDF pag 36] =====
+SECCIÓN 2.3
+COMUNICACIÓN ENTRE PROCESOS
+129
+Cómo resolver el problema del productor-consumidor mediante el uso de semáforos
+Los semáforos resuelven el problema de pérdida de señales de despertar, como se muestra en la fi-
+gura 2-28. Para que funcionen de manera correcta, es esencial que se implementen de una forma in-
+divisible. Lo normal es implementar up y down como llamadas al sistema, en donde el sistema
+operativo deshabilita brevemente todas las interrupciones, mientras evalúa el semáforo, lo actuali-
+za y pone el proceso a dormir, si es necesario. Como todas estas acciones requieren sólo unas cuan-
+tas instrucciones, no hay peligro al deshabilitar las interrupciones. Si se utilizan varias CPUs, cada
+semáforo debe estar protegido por una variable de candado, en donde se utilicen las instrucciones
+TSL o XCHG para asegurar que sólo una CPU a la vez pueda examinar el semáforo.
+Asegúrese de comprender que el uso de TSL o XCHG, para evitar que varias CPUs tengan acce-
+so al semáforo al mismo tiempo, es algo muy distinto al caso en el que el productor o el consumi-
+dor están en espera ocupada, esperando a que el otro vacíe o llene el búfer. La operación de
+semáforo sólo tarda unos cuantos microsegundos, mientras que el productor o el consumidor po-
+drían tardarse una cantidad de tiempo arbitraria y extensa.
+Esta solución utiliza tres semáforos: uno llamado llenas para contabilizar el número de ranuras
+llenas, otro llamado vacías para contabilizar el número de ranuras vacías y el último llamado mu-
+tex, para asegurar que el productor y el consumidor no tengan acceso al búfer al mismo tiempo. Al
+principio llenas es 0, vacías es igual al número de ranuras en el búfer y mutex es 1. Los semáforos
+que se inicializan a 1 y son utilizados por dos o más procesos para asegurar que sólo uno de ellos
+pueda entrar a su región crítica en un momento dado se llaman semáforos binarios. Si cada proce-
+so realiza una operación down justo antes de entrar a su región crítica y una operación up justo des-
+pués de salir de ella, se garantiza la exclusión mutua.
+Ahora que tenemos una buena primitiva de comunicación entre procesos a nuestra disposición,
+volvamos a analizar la secuencia de interrupción de la figura 2-5. En un sistema que utiliza semáfo-
+ros, la forma natural de ocultar las interrupciones es asociar un semáforo (que al principio es 0) con
+cada dispositivo de E/S. Justo después de iniciar un dispositivo de E/S, el proceso administrati-
+vo realiza una operación down en el semáforo asociado, con lo cual se bloquea de inmediato. Cuan-
+do entra la interrupción, el manejador de interrupciones realiza una operación up en el semáforo
+asociado, lo cual hace que el proceso relevante esté listo para ejecutarse de nuevo. En este modelo,
+el paso 5 de la figura 2-5 consiste en realizar una operación up en el semáforo del dispositivo, de
+manera que en el paso 6 el planificador pueda ejecutar el administrador de dispositivos. Desde lue-
+go que, si hay varios procesos listos en ese momento, el planificador puede optar por ejecutar un
+proceso aún más importante a continuación. Más adelante en este capítulo analizaremos algunos de
+los algoritmos que se utilizan para la planificación.
+En el ejemplo de la figura 2-28, en realidad hemos utilizado semáforos de dos maneras distin-
+tas. Esta diferencia es lo bastante importante como para recalcarla explícitamente. El semáforo mu-
+tex se utiliza para la exclusión mutua. Está diseñado para garantizar que sólo un proceso pueda leer
+o escribir en el búfer y sus variables asociadas en un momento dado. Esta exclusión mutua es re-
+querida para evitar un caos. En la siguiente sección estudiaremos la exclusión mutua y cómo pode-
+mos lograrla. 
+ www.FreeLibros.me
+
+===== [PDF pag 37] =====
+#define N 100
+/* número de ranuras en el búfer */
+typedef int semaforo;
+/* los semáforos son un tipo especial de int */
+semaforo mutex = 1;
+/* controla el acceso a la región crítica */
+semaforo vacias = N;
+/* cuenta las ranuras vacías del búfer */
+semaforo llenas = 0;
+/* cuenta las ranuras llenas del búfer */
+void productor(void)
+{
+int elemento;
+while(TRUE){
+/* TRUE es la constante 1 */
+elemento = producir_elemento();
+/* genera algo para colocar en el búfer */
+down(&vacias);
+/* disminuye la cuenta de ranuras vacías */
+down(&mutex);
+/* entra a la región crítica */
+insertar_elemento(elemento);
+/* coloca el nuevo elemento en el búfer */
+up(&mutex);
+/* sale de la región crítica */
+up(&llenas);
+/* incrementa la cuenta de ranuras llenas */
+}
+}
+void consumidor(void)
+{
+int elemento;
+while(TRUE){
+/* ciclo infinito */
+down(&llenas);
+/* disminuye la cuenta de ranuras llenas */
+down(&mutex);
+/* entra a la región crítica */
+elemento = quitar_elemento();
+/* saca el elemento del búfer */
+up(&mutex);
+/* sale de la región crítica */
+up(&vacias);
+/* incrementa la cuenta de ranuras vacías */
+consumir_elemento(elemento);
+/* hace algo con el elemento */
+}
+}
+Figura 2-28. El problema del productor-consumidor mediante el uso de semáforos.
+El otro uso de los semáforos es para la sincronización. Los semáforos vacías y llenas se nece-
+sitan para garantizar que ciertas secuencias de eventos ocurran o no. En este caso, aseguran que el
+productor deje de ejecutarse cuando el búfer esté lleno y que el consumidor deje de ejecutarse cuan-
+do el búfer esté vacío. Este uso es distinto de la exclusión mutua.
+2.3.6 Mutexes
+Cuando no se necesita la habilidad del semáforo de contar, algunas veces se utiliza una versión sim-
+plificada, llamada mutex. Los mutexes son buenos sólo para administrar la exclusión mutua para
+cierto recurso compartido o pieza de código. Se implementan con facilidad y eficiencia, lo cual 
+130
+PROCESOS E HILOS
+CAPÍTULO 2
+ www.FreeLibros.me
+
+===== [PDF pag 38] =====
+SECCIÓN 11.3
+ESTRUCTURA DEL SISTEMA
+837
+En el sistema operativo Windows, la capa del kernel (que se muestra encima del nivel ejecuti-
+vo en la figura 11-13) proporciona un conjunto de abstracciones para administrar la CPU. La abs-
+tracción más central es la de los hilos, pero el kernel también implementa el manejo de excepciones,
+las trampas y varios tipos de interrupciones. La creación y destrucción de las estructuras de datos
+que dan soporte a los hilos se implementan en el nivel ejecutivo. La capa del kernel es responsable
+de la planificación y sincronización de los subprocesos. Al tener soporte para los hilos en un nivel
+separado, el nivel ejecutivo se puede implementar mediante el uso del mismo modelo multihilo pre-
+ferente que se utiliza para escribir código concurrente en modo de usuario, aunque las primitivas de
+sincronización son mucho más especializadas.
+El planificador de hilos del kernel es responsable de determinar cuál hilo se ejecuta en cada
+CPU del sistema. Cada hilo se ejecuta hasta que una interrupción del temporizador indique que es
+tiempo de cambiar a otro hilo (expiró su quantum), o hasta que el hilo tenga que esperar a que ocu-
+rra algo; por ejemplo, que se complete una operación de E/S o que se libere un bloqueo, o que un
+hilo de mayor prioridad pase al estado ejecutable y necesite la CPU. Al cambiar de un hilo a otro,
+el planificador se ejecuta en la CPU y se asegura de guardar el estado de los registros y demás hard-
+ware. Después, el planificador selecciona otro hilo para ejecutarlo en la CPU y restaura el estado
+que se había guardado antes, desde la última vez que se ejecutó ese hilo.
+Si el siguiente hilo a ejecutar está en un espacio de direcciones distinto (es decir, otro proceso)
+que el hilo con el que se va a realizar el cambio, el planificador también debe cambiar de espacios
+de direcciones. Más adelante en este capítulo, cuando lleguemos a los procesos e hilos, analizare-
+mos los detalles del mismo algoritmo de planificación.
+Además de proporcionar un mayor nivel de abstracción del hardware y manejar los cambios
+de hilos, el nivel del kernel también tiene otra función clave: proporcionar soporte de nivel bajo
+para dos clases de mecanismos de sincronización, los objetos de control y los objetos despacha-
+dor. Los objetos de control son las estructuras de datos que la capa del kernel proporciona co-
+mo abstracciones al nivel ejecutivo para administrar la CPU. El ejecutivo los asigna, pero se
+manipulan mediante las rutinas que proporciona la capa del kernel. Los objetos despachadores
+son la clase de objetos ejecutivos ordinarios que utilizan una estructura de datos común para la
+sincronización.
+Registros de 
+dispositivos
+Direcciones 
+de dispositivos Interrupciones
+DMA
+Temporizadores
+Espera 
+activa
+BIOS
+Disco
+RAM
+Impresora
+1.
+2.
+3.
+MOV EAX,ABC
+ADD EAX,BAX
+BNE LABEL
+MOV EAX,ABC
+MOV EAX,ABC
+ADD EAX,BAX
+BNE LABEL
+MOVE AX,ABC
+ADD EAX,BAX
+BNE LABEL
+Nivel de abstracción de hardware
+Figura 11-14.  Algunas de las funciones de hardware que maneja el HAL.
+ www.FreeLibros.me
+
+===== [PDF pag 39] =====
+838
+CASO DE ESTUDIO 2: WINDOWS VISTA
+CAPÍTULO 11
+Llamadas a procedimientos diferidas
+Los objetos de control incluyen objetos primitivos para hilos, interrupciones, temporizadores, sin-
+cronización, creación de perfiles y dos objetos especiales para implementar DPCs y APCs. Los ob-
+jetos DPC (Deferred Procedure Call, Llamada a procedimiento diferido) se utilizan para reducir el
+tiempo requerido para ejecutar ISRs (Interrupt Service Routines, Rutinas de servicio de interrup-
+ción) en respuesta a una interrupción de un dispositivo específico.
+El hardware del sistema asigna un nivel de prioridad de hardware a las interrupciones. La CPU
+también asocia un nivel de prioridad con el trabajo que realiza. La CPU responde sólo a las interrup-
+ciones con un nivel de prioridad mayor al que utiliza en un momento dado. Los niveles de prioridad
+normales, incluyendo el nivel de prioridad de todo el trabajo en modo de usuario, son 0. Las inte-
+rrupciones de dispositivos ocurren en la prioridad 3 o mayor, y la ISR para una interrupción de dis-
+positivo se ejecuta por lo general en el mismo nivel de prioridad que la interrupción, para poder evitar
+que ocurran otras interrupciones menos importantes mientras se procesa una más importante.
+Si una ISR se ejecuta demasiado tiempo, se retrasará el servicio de las interrupciones de me-
+nor prioridad y tal vez se pierdan datos o se obstaculice la velocidad de transferencia de E/S del sis-
+tema. Puede haber varias ISRs en progreso en cualquier momento dado, y cada ISR sucesiva se
+debe a las interrupciones en los niveles de prioridad cada vez más altos.
+Para reducir el tiempo que se invierte en el procesamiento de las ISRs se realizan sólo las ope-
+raciones críticas, como capturar el resultado de una operación de E/S y reinicializar el dispositivo.
+El posterior procesamiento de la interrupción se difiere hasta que se reduce el nivel de prioridad de
+la CPU y ya no bloquea el servicio de otras interrupciones. El objeto DPC se utiliza para represen-
+tar el trabajo posterior a realizar, y la ISR llama a la capa del kernel para poner en cola la DPC en
+la lista de DPCs para un procesador específico. Si la DPC es la primera de la lista, el kernel regis-
+tra una petición especial con el hardware para interrumpir la CPU en la prioridad 2 (a lo cual NT le
+llama el nivel DISPATCH). Cuando se complete la última de las ISRs en ejecución, el nivel de in-
+terrupción del procesador regresará a un nivel menor de 2, y se desbloqueará la interrupción para
+procesar la DPC. La ISR para la interrupción de la DPC procesará cada uno de los objetos DPC que
+el kernel haya puesto en cola.
+La técnica de usar interrupciones de software para diferir el procesamiento de las interrupcio-
+nes es un método bien establecido para reducir la latencia de las ISRs. UNIX y otros sistemas em-
+pezaron a utilizar el procesamiento diferido en la década de 1970 para lidiar con el hardware lento
+y el uso de búfer limitado de las conexiones seriales a las terminales. La ISR tenía que lidiar con el
+proceso de obtener caracteres del hardware y ponerlos en cola. Una vez que se completaba el pro-
+cesamiento de todas las interrupciones de nivel superior, una interrupción de software ejecutaría una
+ISR de menor prioridad para realizar el procesamiento de los caracteres, como implementar un ca-
+rácter de retroceso para enviar caracteres de control a la terminal y borrar el último carácter visua-
+lizado, y desplazar el cursor hacia atrás.
+En la actualidad, un ejemplo similar en Windows es el dispositivo de teclado. Después de opri-
+mir una tecla, la ISR del teclado lee el código de la tecla de un registro y después vuelve a habili-
+tar la interrupción del teclado, pero no sigue procesando la tecla de inmediato. En vez de ello, utiliza
+una DPC para poner en cola el procesamiento del código de la tecla hasta que se hayan procesado
+todas las interrupciones de dispositivos pendientes.
+ www.FreeLibros.me
+
+===== [PDF pag 40] =====
+SECCIÓN 11.3
+ESTRUCTURA DEL SISTEMA
+839
+Como las DPCs se ejecutan en el nivel 2, no evitan que se ejecuten las ISRs, pero previenen
+que se ejecute cualquier hilo hasta que se completen las DPCs puestas en cola y se reduzca el nivel
+de prioridad de la CPU a un nivel menor de 2. Los drivers de dispositivos y el sistema en sí deben
+tener cuidado de no ejecutar ISRs o DPCs por mucho tiempo. Como no se permite la ejecución de
+los hilos, las ISRs y las DPCs pueden hacer que el sistema parezca lento, y además producir fallas
+al reproducir música debido al atascamiento de los hilos que escriben en el búfer de música al dis-
+positivo de sonido. Otro uso común de las DPCs es para ejecutar rutinas en respuesta a una inte-
+rrupción del temporizador. Para evitar el bloqueo de los hilos, los eventos del temporizador que
+necesiten ejecutarse durante un tiempo extendido deben poner en cola las peticiones en la reserva
+de hilos trabajadores que mantiene el kernel para las actividades en segundo plano. Estos hilos tie-
+nen la prioridad de programación 12, 13 o 15. Como veremos en la sección sobre programación de
+hilos, estas prioridades significan que los elementos de trabajo se ejecutarán antes que la mayoría
+de los hilos, pero no interferirán con los hilos en tiempo real.
+Llamadas a procedimientos asíncronas
+El otro objeto de control especial del kernel es el objeto APC (llamada a procedimiento asíncrona).
+Las APCs son como las DPCs en cuanto a que difieren el procesamiento de una rutina del sistema,
+pero a diferencia de las DPCs (que operan en el contexto de CPUs específicas) las APCs se ejecu-
+tan en el contexto de un hilo determinado. Cuando se procesa una tecla que se oprimió, no importa
+en qué contexto se ejecute la DPC, ya que ésta es sólo otra parte del procesamiento de interrupcio-
+nes, y las interrupciones sólo necesitan manejar el dispositivo físico y realizar operaciones indepen-
+dientes de los hilos, como grabar los datos en un búfer en espacio de kernel.
+La rutina de la DPC se ejecuta en el contexto de cualquier hilo que haya estado en ejecución
+cuando ocurrió la interrupción original. Llama al sistema de E/S para reportar que se ha completa-
+do la operación de E/S, y el sistema de E/S pone en cola una APC para ejecutarla en el contexto del
+hilo que realiza la petición de E/S original, donde puede acceder al espacio de direcciones en mo-
+do de usuario del hilo que procesará la entrada.
+En el siguiente momento conveniente, la capa del kernel entrega la APC al hilo y planifica al
+hilo a ejecutar. Una APC está diseñada para tener la apariencia de una llamada inesperada a un pro-
+cedimiento, algo parecido a los manejadores de señales en UNIX. La APC en modo de kernel para
+completar la E/S se ejecuta en el contexto del hilo que inició la operación de E/S, pero en modo de
+kernel. Esto permite a la APC el acceso al búfer en modo de kernel y también a todo el espacio de di-
+recciones en modo de usuario, que pertenece al proceso que contiene el hilo. El momento exacto en 
+el que se entregará una APC depende de lo que esté haciendo el hilo en ese momento, e incluso del
+tipo del sistema. En un sistema multiprocesador, el hilo que recibe la APC puede empezar a ejecu-
+tarse incluso antes de que la DPC termine su ejecución.
+Las APCs en modo de usuario también se pueden utilizar para entregar información de la com-
+pleción de una operación de E/S en modo de usuario al hilo que inició la operación de E/S. Las
+APCs en modo de usuario invocan a un procedimiento en modo de usuario designado por la apli-
+cación, pero sólo cuando el hilo de destino se ha bloqueado en el kernel y se marca como dispues-
+to a aceptar APCs. El kernel interrumpe la espera del hilo y regresa al modo de usuario, pero con
+ www.FreeLibros.me
+
+===== [PDF pag 41] =====
+la pila en modo de usuario y los registros modificados, para ejecutar la rutina de despacho de la APC
+en la biblioteca del sistema ntdll.dll. La rutina de despacho de la APC invoca a la rutina en modo de
+usuario que la aplicación asoció con la operación de E/S. Además de especificar APCs en modo 
+de usuario como un medio para ejecutar código cuando se completan las operaciones de E/S, la fun-
+ción QueueUserAPC de la API Win32 permite utilizar APCs para fines arbitrarios.
+El nivel ejecutivo también utiliza APCs para operaciones distintas de la compleción de E/S. De-
+bido a que el mecanismo de la APC está diseñado con cuidado para entregar APCs sólo cuando es
+seguro hacerlo, se puede utilizar para terminar hilos en forma segura. Si no es un buen momento
+para terminar el hilo, éste habrá declarado que estaba entrando en una región crítica y difirió las en-
+tregas de APCs hasta que salga de ella. Los hilos del kernel se marcan a sí mismos cuando entran
+a regiones críticas para diferir las APCs antes de adquirir bloqueos u otros recursos, de manera que
+no puedan terminar mientras siguen reteniendo el recurso.
+Objetos despachador
+El objeto despachador es otro tipo de objeto de sincronización. Es cualquiera de los objetos ordi-
+narios en modo de kernel (el tipo al que los usuarios pueden hacer referencia mediante manejado-
+res) que contienen una estructura de datos llamada dispatcher_header, como se muestra en la
+figura 11-15. 
+840
+CASO DE ESTUDIO 2: WINDOWS VISTA
+CAPÍTULO 11
+Bandera de notificación/sincronización
+Estado señalado
+Encabezado de lista para los hilos en espera
+Datos específicos del objeto
+Encabezado del objeto
+Objeto 
+ejecutivo
+DISPATCHER_HEADER
+Figura 11-15.  La estructura de datos dispatcher_header incrustada en muchos objetos
+ejecutivos (objetos despachador).                                             
+Estos objetos incluyen semáforos, mutexes, eventos, temporizadores con espera, y otros objetos
+que los hilos pueden esperar para sincronizar la ejecución con otros hilos. También incluyen obje-
+tos que representan archivos abiertos, procesos, hilos y puertos IPC. La estructura de datos del des-
+pachador contiene una bandera que representa el estado señalado del objeto, y una cola de hilos
+que esperan a que se señale el objeto.
+Al igual que los semáforos, las primitivas de sincronización son objetos despachadores natura-
+les. Además, los temporizadores, archivos, puertos, hilos y procesos utilizan los mecanismos de ob-
+jetos despachadores para las notificaciones. Cuando se activa un temporizador, la operación de E/S
+se completa en un archivo, hay datos disponibles en un puerto, o termina un hilo o proceso, se se-
+ñala el objeto despachador asociado y se despiertan todos los hilos que esperan ese evento.
+Como Windows utiliza un mecanismo unificado simple para la sincronización con los obje-
+tos en modo de kernel, no se necesitan APIs especializadas (como wait3 para esperar los proce-
+ www.FreeLibros.me
+
+===== [PDF pag 42] =====
+SECCIÓN 11.4
+PROCESOS E HILOS EN WINDOWS VISTA
+869
+Las RPCs (llamadas a procedimientos remotos) son una forma de que el proceso A haga que el
+proceso B llame a un procedimiento en el espacio de direcciones de B a beneficio de A, y devuelva
+el resultado a A. Existen varias restricciones en los parámetros. Por ejemplo, no tiene sentido pasar
+un apuntador a un proceso distinto, por lo que las estructuras de datos se tienen que empaquetar y
+transmitir de una manera que no sea específica para los procesos. Por lo general, RPC se implemen-
+ta como un nivel de abstracción encima de un nivel de transporte. En el caso de Windows, el trans-
+porte puede ser mediante los sockets de TCP/IP, tuberías con nombre o ALPC. ALPC (Llamada
+avanzada a procedimiento local) es una herramienta para pasar mensajes en el ejecutivo en modo
+de kernel. Está optimizado para la comunicación entre los procesos en la máquina local, y no ope-
+ra a través de la red. El diseño básico es para enviar mensajes que generan respuesta, y se imple-
+menta una versión ligera de la llamada a procedimientos remotos, que el paquete RPC puede crear en
+el nivel superior para proporcionar un conjunto más extenso de características que las disponibles 
+en ALPC. Esta herramienta se implementa mediante el uso de una combinación de parámetros de co-
+pia y la asignación temporal de la memoria compartida, con base en el tamaño de los mensajes.
+Por último, los procesos pueden compartir objetos. Esto incluye a los objetos de sesión, que se
+pueden asignar en el espacio de direcciones virtuales de distintos procesos al mismo tiempo. Todas
+las escrituras que realice un proceso aparecerán entonces en los espacios de direcciones de los otros
+procesos. Mediante el uso de este mecanismo, se puede implementar con facilidad el búfer compar-
+tido que se utiliza en los problemas de productor-consumidor.
+Sincronización
+Los procesos también pueden utilizar varios tipos de objetos de sincronización. Así como Windows
+Vista proporciona muchos mecanismos de comunicación entre procesos, también proporciona mu-
+chos mecanismos de sincronización, incluyendo los semáforos, los mutexes, las regiones críticas y
+los eventos. Todos estos mecanismos funcionan con hilos y no con procesos, de manera que cuan-
+do se bloquea un hilo en un semáforo, los demás hilos en ese proceso (si los hay) no se vean afec-
+tados y puedan seguir su ejecución.
+Para crear un semáforo se utiliza la función CreateSempahore de la API Win32, la cual puede ini-
+cializarlo con un valor dado y definir un valor máximo. Los semáforos son objetos en modo de ker-
+nel y, por ende, tienen descriptores de seguridad y manejadores. El manejador para un semáforo se
+puede duplicar mediante DuplicateHandle y se puede pasar a otro proceso, de manera que se puedan
+sincronizar varios procesos con el mismo semáforo. Un semáforo también puede recibir un nombre
+en el espacio de nombres de Win32, y puede tener una ACL para protegerlo. Algunas veces es más
+apropiado compartir un semáforo por su nombre que duplicar el manejador.
+Existen llamadas para up y down, aunque tienen los siguientes nombres raros: ReleaseSemapho-
+re (para up) y WaitForSingleObject (para down). También es posible dar un tiempo límite a Wait-
+ForSingleObject, de manera que se pueda liberar el hilo que hizo la llamada en un momento dado,
+aun si el semáforo permanece en 0 (aunque los temporizadores vuelven a introducir condiciones 
+de competencia). WaitForSingleObject y WaitForMultipleObjects son las interfaces comunes que
+se utilizan para esperar a los objetos despachadores que vimos en la sección 11.3. Aunque hubiera
+sido posible envolver la versión de un solo objeto de estas APIs en una envoltura con un nombre un
+ www.FreeLibros.me
+
+===== [PDF pag 43] =====
+poco más amigable para los semáforos, muchos hilos utilizan la versión de varios objetos, que pue-
+de incluir el tener que esperar varios tipos de objetos de sincronización y otros eventos como la ter-
+minación de procesos o hilos, la compleción de operaciones de E/S y la disponibilidad de mensajes
+en sockets y puertos.
+Los mutexes también son objetos en modo de kernel que se utilizan para la sincronización,
+pero son más simples que los semáforos ya que no tienen contadores. En esencia son bloqueos
+con funciones de la API para bloquear WaitForSingleObject y desbloquear ReleaseMutex. Al
+igual que los manejadores de semáforos, los manejadores de los mutexes se pueden duplicar y
+pasar entre los procesos, de manera que los hilos en distintos procesos puedan acceder al mismo
+mutex.
+Hay un tercer mecanismo de sincronización llamado secciones críticas, el cual implementa el
+concepto de las regiones críticas. Son similares a los mutexes en Windows, excepto porque son lo-
+cales para el espacio de direcciones del hilo creador. Como las secciones críticas no son objetos en
+modo de kernel, no tienen manejadores explícitos ni descriptores de seguridad, y no se pueden pa-
+sar entre procesos. Las operaciones de bloqueo y desbloqueo se realizan con EnterCriticalSection
+y LeaveCriticalSection, respectivamente. Como estas funciones de la API se ejecutan al principio
+en espacio de usuario y hacen llamadas al kernel sólo cuando se necesita el bloqueo; son  mucho
+más rápidas que los mutexes. Las secciones críticas se optimizan para combinar espera activa (en
+multiprocesadores), y la sincronización del kernel se utiliza sólo cuando es necesario. En muchas
+aplicaciones es muy raro que haya contiendas en la mayoría de las secciones críticas, o tienen tiem-
+pos de contención tan cortos que nunca es necesario asignarles un objeto de sincronización del ker-
+nel. Esto produce ahorros considerables en la memoria del kernel.
+El último mecanismo de sincronización que analizaremos utiliza objetos en modo de kernel co-
+nocidos como eventos. Como vimos antes, hay dos tipos: eventos de notificación y eventos de sin-
+cronización. Un evento puede estar en uno de dos estados: señalado o no señalado. Un hilo puede
+esperar que se señale un evento mediante WaitForSingleObject. Si otro hilo señala un evento con
+SetEvent, lo que ocurra dependerá del tipo de evento. Con un evento de notificación, todos los hi-
+los en espera se liberan y el evento permanece activo hasta que se borra en forma manual median-
+te ResetEvent. Con un evento de sincronización, si hay uno o más hilos en espera, sólo se libera un
+hilo y se borra el evento. Una operación alternativa es PulseEvent, que es como SetEvent sólo que
+si no hay nadie esperando, se pierde el pulso y se borra el evento. Por el contrario, una operación
+SetEvent que ocurre sin hilos en espera se recuerda, para lo cual el evento se deja en el estado se-
+ñalado de manera que un hilo subsiguiente que llame a una función de espera de la API para ese
+evento ya no tendrá que esperar.
+El número de llamadas a la API Win32 que lidian con procesos, hilos y fibras es de casi 100,
+de las cuales la mayoría tratan con IPC de una forma u otra. En la figura 11-26 se muestra un resu-
+men de las llamadas antes descritas, así como de otras llamadas importantes.
+Hay que tener en cuenta que no todas estas llamadas son sólo del sistema. Aunque algunas son
+envolventes, otras contienen una cantidad considerable de código de la biblioteca, que asigna la se-
+mántica de Win32 a las APIs nativas de NT. Otras, como las APIs para las fibras, son funciones que
+se utilizan sólo en modo de usuario, ya que como vimos antes, el modo de kernel en Windows Vis-
+ta no sabe nada sobre las fibras. Se implementan por completo mediante las bibliotecas en modo de
+usuario.
+870
+CASO DE ESTUDIO 2: WINDOWS VISTA
+CAPÍTULO 11
+ www.FreeLibros.me

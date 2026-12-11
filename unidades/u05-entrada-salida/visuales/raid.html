@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Niveles de RAID</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --panel:#fff; --borde:#d6dae2; --texto:#1b1f24; --suave:#5b6572; --acento:#3d63c9;
+    --ok:#15803d; --ok-bg:#e9f8ee; --fal:#dc2626; --fal-bg:#fdecec; --lim:#b45309; --lim-bg:#fff6e0;
+    --cer:#7c3aed; --cer-bg:#f3edff; --hl:#facc15;
+    --c-dato:#dbe5ff; --c-par:#ffe1c7; --c-esp:#d9f2e6; --c-ham:#f3e3ff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+      --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+      --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+      --c-dato:#22305a; --c-par:#4a2e14; --c-esp:#173a2a; --c-ham:#3a2350;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+    --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+    --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+    --c-dato:#22305a; --c-par:#4a2e14; --c-esp:#173a2a; --c-ham:#3a2350;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--texto); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .envoltura{max-width:1150px; margin:0 auto; padding:18px 16px 48px}
+  h1{font-size:1.35rem; margin:0 0 4px}
+  h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); margin:0 0 8px}
+  .sub{color:var(--suave); margin:0 0 14px; font-size:.92rem}
+  .tarjeta{background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:14px 16px; margin-bottom:12px; min-width:0}
+  button,select,input{font:inherit; font-size:.86rem; padding:7px 11px; border-radius:8px; border:1px solid var(--borde); background:var(--panel); color:var(--texto); max-width:100%; min-width:0}
+  button{cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--acento)}
+  button.prim{background:var(--acento); color:#fff; border-color:var(--acento); font-weight:650}
+  input[type=range]{padding:0; width:100%}
+  label{font-size:.82rem; color:var(--suave); display:flex; flex-direction:column; gap:3px; min-width:0; max-width:100%}
+  .pestanas{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px}
+  .pestanas button.on{background:var(--acento); color:#fff; border-color:var(--acento)}
+  .datos{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; align-items:end}
+  @media (max-width:640px){ .datos{grid-template-columns:1fr} }
+  .discos{display:flex; gap:8px; overflow-x:auto; padding:4px 2px 8px}
+  .disco{flex:0 0 auto; width:84px; border:2px solid var(--borde); border-radius:12px 12px 8px 8px; padding:6px; cursor:pointer; background:var(--panel)}
+  .disco .nom{font-size:.75rem; font-weight:700; text-align:center; margin-bottom:4px}
+  .disco .bl{font:600 .78rem ui-monospace,Consolas,monospace; text-align:center; border-radius:5px; padding:3px 0; margin-bottom:3px}
+  .bl.dato{background:var(--c-dato)} .bl.par{background:var(--c-par)} .bl.esp{background:var(--c-esp)} .bl.ham{background:var(--c-ham)}
+  .disco.caido{border-color:var(--fal); background:var(--fal-bg); opacity:.75}
+  .disco.caido .bl{text-decoration:line-through}
+  .disco.caido .nom::after{content:" ✖"; color:var(--fal)}
+  .leyenda{display:flex; gap:12px; flex-wrap:wrap; font-size:.8rem; color:var(--suave); margin-top:4px}
+  .leyenda i{display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-1px}
+  .estado{margin-top:10px; padding:8px 12px; border-radius:8px; font-weight:600}
+  .estado.ok{background:var(--ok-bg); border:1px solid var(--ok)}
+  .estado.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .estado.mal{background:var(--fal-bg); border:1px solid var(--fal)}
+  .metricas{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:10px}
+  @media (max-width:640px){ .metricas{grid-template-columns:1fr 1fr} }
+  .met{border:1px solid var(--borde); border-radius:10px; padding:6px 10px; min-width:0}
+  .met small{color:var(--suave); display:block; font-size:.75rem}
+  .met b{font-size:1rem}
+  .paneles{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px}
+  @media (max-width:900px){ .paneles{grid-template-columns:1fr 1fr} }
+  @media (max-width:520px){ .paneles{grid-template-columns:1fr} }
+  .pan{border:2px solid var(--borde); border-radius:12px; padding:10px; min-width:0; cursor:pointer}
+  .pan.on{border-color:var(--acento); outline:2px solid var(--acento)}
+  .pan h3{margin:0 0 4px; font-size:.95rem}
+  .pan .q{font-size:.82rem; color:var(--suave)}
+  .pan ul{padding-left:18px; margin:6px 0 0; font-size:.84rem}
+  .mas{color:var(--ok)} .menos{color:var(--fal)}
+  .marca{display:block; margin-top:8px; border-radius:8px; padding:7px 10px; font-size:.88rem}
+  .marca.ojo{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca.cer{background:var(--cer-bg); border:1px solid var(--cer)}
+  .bits{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px}
+  @media (max-width:560px){ .bits{grid-template-columns:1fr 1fr} }
+  .bits input{font:700 1rem ui-monospace,Consolas,monospace; text-align:center; width:100%}
+  .cuentas{font:14px/1.7 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:10px 12px; white-space:pre-wrap; overflow-wrap:anywhere; margin-top:10px}
+  .num{font-size:1.6rem; font-weight:800}
+  .barraRes{height:16px; border-radius:8px; background:var(--borde); overflow:hidden; margin-top:6px}
+  .barraRes div{height:100%}
+  .ideas li{margin-bottom:5px}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <h1>RAID: los seis niveles de Patterson</h1>
+  <p class="sub">Un arreglo de discos que el SO ve como un solo disco grande (SLED). Elegí el nivel, mirá cómo se reparten los bloques (fig. 5-20) y <b>hacé clic en un disco para que falle</b>: vas a ver si los datos sobreviven. En las otras pestañas, la paridad XOR paso a paso y la confiabilidad de RAID 0. Tanenbaum 5.4.1, págs. 363–367.</p>
+
+  <div class="pestanas">
+    <button id="t1" class="on">1 · Niveles y fallas</button>
+    <button id="t2">2 · Paridad XOR</button>
+    <button id="t3">3 · Confiabilidad de RAID 0</button>
+  </div>
+
+  <section id="s1">
+    <div class="tarjeta">
+      <div class="datos">
+        <label>Nivel
+          <select id="niv">
+            <option value="0">RAID 0 · reparto de bloques</option>
+            <option value="1">RAID 1 · espejo</option>
+            <option value="2">RAID 2 · bits con Hamming</option>
+            <option value="3">RAID 3 · bits con paridad</option>
+            <option value="4">RAID 4 · bloques con disco de paridad</option>
+            <option value="5" selected>RAID 5 · paridad distribuida</option>
+          </select>
+        </label>
+        <label>Discos de datos: <span id="nT"></span>
+          <input type="range" id="nD" min="2" max="6" value="4">
+        </label>
+        <div class="barra" style="display:flex; gap:8px; flex-wrap:wrap">
+          <button id="reparar">Reparar todos</button>
+          <button id="fig">Cargar la fig. 5-20</button>
+        </div>
+      </div>
+    </div>
+    <div class="tarjeta">
+      <h2>Los discos (clic = falla / repara)</h2>
+      <div class="discos" id="discos"></div>
+      <div class="leyenda">
+        <span><i style="background:var(--c-dato)"></i>datos</span>
+        <span><i style="background:var(--c-esp)"></i>copia espejo</span>
+        <span><i style="background:var(--c-par)"></i>paridad</span>
+        <span><i style="background:var(--c-ham)"></i>bits de Hamming</span>
+      </div>
+      <div id="estado"></div>
+      <div class="metricas" id="metricas"></div>
+      <div id="nota"></div>
+    </div>
+    <div class="tarjeta">
+      <h2>Los seis niveles lado a lado (clic para elegir)</h2>
+      <div class="paneles" id="paneles"></div>
+    </div>
+  </section>
+
+  <section id="s2" hidden>
+    <div class="tarjeta">
+      <h2>Una banda de 4 bits en cada disco de datos (RAID 4 y 5)</h2>
+      <div class="bits">
+        <label>D1 <input id="d1" maxlength="4"></label>
+        <label>D2 <input id="d2" maxlength="4"></label>
+        <label>D3 <input id="d3" maxlength="4"></label>
+        <label>D4 <input id="d4" maxlength="4"></label>
+        <label>P = D1⊕D2⊕D3⊕D4 <input id="pp" readonly></label>
+      </div>
+      <div class="datos" style="margin-top:10px">
+        <label>Disco que falla
+          <select id="cae"><option value="0">D1</option><option value="1">D2</option><option value="2" selected>D3</option><option value="3">D4</option></select>
+        </label>
+        <label>Actualización chica: D2 pasa a
+          <input id="nuevo" maxlength="4" value="0111">
+        </label>
+        <button class="prim" id="ejXor">Cargar el ejemplo del apunte</button>
+      </div>
+      <div class="cuentas" id="cuentas"></div>
+      <span class="marca cer">🧠 XOR: dos iguales dan 0, distintos dan 1. Como A⊕A = 0, el disco perdido es el XOR de <b>todos los demás, incluida la paridad</b>.</span>
+      <span class="marca ojo">⚠️ Actualización chica en RAID 4/5: <b>2 lecturas</b> (dato viejo y paridad vieja) + <b>2 escrituras</b> (dato nuevo y paridad nueva). En RAID 4 todas las escrituras de paridad caen en el mismo disco: cuello de botella.</span>
+    </div>
+  </section>
+
+  <section id="s3" hidden>
+    <div class="tarjeta">
+      <h2>RAID 0 sin redundancia: falla si falla cualquier disco</h2>
+      <div class="datos">
+        <label>Tiempo medio entre fallas de cada disco: <span id="tT"></span> h
+          <input type="range" id="tm" min="1000" max="100000" step="1000" value="20000">
+        </label>
+        <label>Cantidad de discos: <span id="nnT"></span>
+          <input type="range" id="nn" min="1" max="16" value="4">
+        </label>
+        <button class="prim" id="ejMtbf">Cargar el ejemplo del libro</button>
+      </div>
+      <div style="margin-top:12px"><span class="num" id="mtbf"></span> <small>horas entre fallas del arreglo (T ÷ N)</small></div>
+      <div class="barraRes"><div id="barra"></div></div>
+      <div id="estMtbf"></div>
+    </div>
+  </section>
+
+  <div class="tarjeta">
+    <h2>Ideas clave</h2>
+    <ul class="ideas">
+      <li>🧠 «Nivel» <b>no es jerarquía</b>: son seis organizaciones distintas. RAID 0 <b>no es un RAID verdadero</b> (no hay redundancia) y es <b>menos confiable que un SLED</b>: T ÷ N.</li>
+      <li>🧠 Por <b>bits</b> (2 y 3): discos <b>sincronizados</b>, transferencia altísima, pero no más peticiones por segundo que un disco. Por <b>bandas</b> (0, 1, 4 y 5): no hace falta sincronizar.</li>
+      <li>⚠️ Una paridad <b>detecta</b> errores aleatorios, pero <b>corrige</b> un disco caído porque <b>se sabe qué disco falló</b>.</li>
+      <li>⚠️ RAID 4 → el disco de paridad es el <b>cuello de botella</b>; RAID 5 lo resuelve <b>repartiendo la paridad por turno rotatorio</b>, a cambio de una reconstrucción más compleja.</li>
+    </ul>
+  </div>
+</div>
+
+<script id="motor">
+// ---------- motor puro ----------
+// Devuelve [{nom, celdas:[{t, tipo}]}] para nDatos discos de datos y 3 bandas
+function distribucion(nivel, nDatos, bandas){
+  bandas = bandas || 3; nivel = Number(nivel);
+  const D = [];
+  if(nivel === 0 || nivel === 1 || nivel === 4){
+    for(let d = 0; d < nDatos; d++) D.push({nom:`Disco ${d + 1}`, celdas:[...Array(bandas)].map((_, b) => ({t:String(b * nDatos + d), tipo:"dato"}))});
+    if(nivel === 1) for(let d = 0; d < nDatos; d++) D.push({nom:`Copia ${d + 1}`, espejoDe:d, celdas:D[d].celdas.map(c => ({t:c.t, tipo:"esp"}))});
+    if(nivel === 4) D.push({nom:"Paridad", celdas:[...Array(bandas)].map((_, b) => ({t:`P${b * nDatos}-${b * nDatos + nDatos - 1}`, tipo:"par"}))});
+  } else if(nivel === 5){
+    const total = nDatos + 1;
+    for(let d = 0; d < total; d++) D.push({nom:`Disco ${d + 1}`, celdas:[]});
+    for(let b = 0; b < bandas; b++){
+      const pd = (total - 1) - (b % total); let k = b * nDatos;
+      for(let d = 0; d < total; d++){
+        if(d === pd) D[d].celdas.push({t:`P${b * nDatos}-${b * nDatos + nDatos - 1}`, tipo:"par"});
+        else D[d].celdas.push({t:String(k++), tipo:"dato"});
+      }
+    }
+  } else if(nivel === 2){
+    // palabra de Hamming de 7 bits: posiciones 1, 2 y 4 de paridad
+    for(let p = 1; p <= 7; p++){
+      const par = p === 1 || p === 2 || p === 4;
+      D.push({nom:`Bit ${p}`, celdas:[...Array(bandas)].map((_, b) => ({t:`${par ? "H" : "b"}${p}·p${b}`, tipo:par ? "ham" : "dato"}))});
+    }
+  } else if(nivel === 3){
+    for(let d = 0; d < nDatos; d++) D.push({nom:`Bit ${d + 1}`, celdas:[...Array(bandas)].map((_, b) => ({t:`b${d + 1}·p${b}`, tipo:"dato"}))});
+    D.push({nom:"Paridad", celdas:[...Array(bandas)].map((_, b) => ({t:`P·p${b}`, tipo:"par"}))});
+  }
+  return D;
+}
+// ¿Sobreviven los datos con estos discos caídos? -> {ok, degradado}
+function sobrevive(nivel, nDatos, caidos){
+  nivel = Number(nivel); const c = [...caidos];
+  if(c.length === 0) return {ok:true, degradado:false};
+  if(nivel === 0) return {ok:false, degradado:false};
+  if(nivel === 1){
+    for(let d = 0; d < nDatos; d++) if(c.includes(d) && c.includes(d + nDatos)) return {ok:false, degradado:false};
+    return {ok:true, degradado:true};
+  }
+  return c.length <= 1 ? {ok:true, degradado:true} : {ok:false, degradado:false};
+}
+function metricas(nivel, nDatos){
+  nivel = Number(nivel);
+  const discos = nivel === 1 ? 2 * nDatos : nivel === 0 ? nDatos : nivel === 2 ? 7 : nDatos + 1;
+  const utiles = nivel === 2 ? 4 : nDatos;
+  const escChica = {0:"1 escritura", 1:"2 escrituras", 2:"toda la palabra (sincronizados)", 3:"toda la palabra (sincronizados)", 4:"2 lecturas + 2 escrituras", 5:"2 lecturas + 2 escrituras"}[nivel];
+  const tolera = {0:"ninguna", 1:"1 por par espejo", 2:"1 disco", 3:"1 disco", 4:"1 disco", 5:"1 disco"}[nivel];
+  return {discos, utiles, sobrecarga: (discos - utiles) / discos * 100, escChica, tolera};
+}
+const xor = (a, b) => [...a].map((x, i) => x === b[i] ? "0" : "1").join("");
+const paridad = arr => arr.reduce(xor);
+function reconstruir(datos, P, caido){ return paridad(datos.filter((_, i) => i !== caido).concat([P])); }
+function actualizar(P, viejo, nuevo){ return xor(xor(P, viejo), nuevo); }
+const mtbfRaid0 = (T, N) => T / N;
+if(typeof module !== "undefined") module.exports = {distribucion, sobrevive, metricas, xor, paridad, reconstruir, actualizar, mtbfRaid0};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const INFO = {
+  0:{t:"RAID 0", q:"Bandas por turno rotatorio, sin redundancia", mas:["rendimiento excelente con peticiones grandes","implementación simple"], menos:["no es un RAID verdadero","falla un disco → se pierde todo (T ÷ N)","de a un sector, sin paralelismo"]},
+  1:{t:"RAID 1", q:"Espejo: cada disco duplicado", mas:["tolerancia a fallas excelente","lectura hasta el doble de rápida","recuperar = copiar el respaldo"], menos:["el doble de discos","escribir no mejora (se escribe 2 veces)"]},
+  2:{t:"RAID 2", q:"Un bit por disco, palabra de Hamming (4 + 3)", mas:["transferencia inmensa (CM-2: 39 discos)","corrige un disco caído al vuelo"], menos:["discos sincronizados","solo vale con muchos discos","controlador muy exigido"]},
+  3:{t:"RAID 3", q:"Un bit por disco + 1 disco de paridad", mas:["transferencia muy alta","más simple que el 2"], menos:["discos sincronizados","no más peticiones por segundo que un disco"]},
+  4:{t:"RAID 4", q:"Bandas + disco de paridad (XOR)", mas:["no necesita sincronización","tolera un disco"], menos:["escritura chica: 2 L + 2 E","disco de paridad = cuello de botella"]},
+  5:{t:"RAID 5", q:"Bandas + paridad distribuida rotando", mas:["sin cuello de botella de paridad","tolera un disco"], menos:["reconstruir un disco caído es complejo","escritura chica: 2 L + 2 E"]}
+};
+let caidos = new Set();
+function nivel(){ return Number($("niv").value); }
+function dibujar(){
+  const n = Number($("nD").value), nv = nivel();
+  $("nT").textContent = nv === 2 ? "4 (fijo: palabra de 7 bits)" : n;
+  $("nD").disabled = nv === 2;
+  const D = distribucion(nv, n, 3);
+  $("discos").innerHTML = D.map((d, i) => `<div class="disco ${caidos.has(i) ? "caido" : ""}" data-i="${i}"><div class="nom">${d.nom}</div>${d.celdas.map(c => `<div class="bl ${c.tipo}">${c.t}</div>`).join("")}</div>`).join("");
+  document.querySelectorAll(".disco").forEach(el => el.onclick = () => { const i = Number(el.dataset.i); caidos.has(i) ? caidos.delete(i) : caidos.add(i); dibujar(); });
+  const s = sobrevive(nv, n, caidos);
+  let msg, cls;
+  if(!caidos.size){ cls = "ok"; msg = "Todos los discos funcionan."; }
+  else if(s.ok){ cls = "lim"; msg = nv === 1 ? "Modo degradado: se lee de la copia. Se recupera copiando a un disco nuevo." : `Modo degradado: el disco caído se recalcula ${nv === 2 ? "con el código de Hamming" : "con la paridad (XOR de los demás)"}. Si cae otro, se pierde todo.`; }
+  else { cls = "mal"; msg = nv === 0 ? "Datos perdidos: RAID 0 no tiene redundancia." : nv === 1 ? "Datos perdidos: cayeron un disco y su copia." : "Datos perdidos: con una sola redundancia no se pueden reconstruir dos discos."; }
+  $("estado").innerHTML = `<div class="estado ${cls}">${msg}</div>`;
+  const m = metricas(nv, n);
+  $("metricas").innerHTML = [["Discos totales", m.discos], ["Discos con datos útiles", m.utiles], ["Sobrecarga", m.sobrecarga.toFixed(1) + " %"], ["Escritura de un sector", m.escChica]].map(([a, b]) => `<div class="met"><small>${a}</small><b>${b}</b></div>`).join("");
+  const notas = {
+    0:'<span class="marca ojo">⚠️ Leer los bloques 0 a 3 = 4 comandos en paralelo, uno por disco. Pero un solo disco que falle arruina todo.</span>',
+    3:'<span class="marca cer">🧠 Con un disco caído, el controlador supone que sus bits son 0; si la paridad da mal, el bit era 1.</span>',
+    4:'<span class="marca ojo">⚠️ Fijate: todas las paridades están en el mismo disco. Cada escritura lo toca: cuello de botella.</span>',
+    5:'<span class="marca cer">🧠 La paridad de la banda 0 en el último disco, la de la banda 1 en el anteúltimo… igual que en la fig. 5-20f.</span>',
+    2:'<span class="marca cer">🧠 Bits 1, 2 y 4 = paridad de Hamming. Perder un disco es perder 1 bit por palabra, que Hamming corrige.</span>',
+    1:'<span class="marca cer">🧠 Clic en «Disco 1» y en «Copia 1»: recién ahí se pierden datos.</span>'
+  };
+  $("nota").innerHTML = notas[nv];
+  $("paneles").innerHTML = [0,1,2,3,4,5].map(k => `<div class="pan ${k === nv ? "on" : ""}" data-k="${k}"><h3>${INFO[k].t}</h3><div class="q">${INFO[k].q}</div><ul>${INFO[k].mas.map(x => `<li class="mas">+ ${x}</li>`).join("")}${INFO[k].menos.map(x => `<li class="menos">− ${x}</li>`).join("")}</ul></div>`).join("");
+  document.querySelectorAll(".pan").forEach(el => el.onclick = () => { $("niv").value = el.dataset.k; caidos.clear(); dibujar(); });
+}
+$("niv").onchange = () => { caidos.clear(); dibujar(); };
+$("nD").oninput = () => { caidos.clear(); dibujar(); };
+$("reparar").onclick = () => { caidos.clear(); dibujar(); };
+$("fig").onclick = () => { $("nD").value = 4; caidos.clear(); dibujar(); };
+// XOR
+const valido = s => /^[01]{4}$/.test(s);
+function calcXor(){
+  const ds = ["d1","d2","d3","d4"].map(id => $(id).value.trim());
+  if(!ds.every(valido) || !valido($("nuevo").value.trim())){ $("cuentas").textContent = "Cada valor tiene que tener exactamente 4 bits (0 y 1)."; $("pp").value = ""; return; }
+  const P = paridad(ds); $("pp").value = P;
+  const c = Number($("cae").value), rec = reconstruir(ds, P, c);
+  const otros = ds.map((d, i) => i === c ? null : `${d}`).filter(Boolean);
+  const nuevo = $("nuevo").value.trim(), np = actualizar(P, ds[1], nuevo);
+  let acc = ds[0], pasos = [`${ds[0]}`];
+  for(let i = 1; i < 4; i++){ acc = xor(acc, ds[i]); pasos.push(`⊕ ${ds[i]} = ${acc}`); }
+  $("cuentas").textContent =
+`1) Paridad: ${pasos.join("  ")}  →  P = ${P}
+2) Falla D${c + 1}: D${c + 1} = ${otros.join(" ⊕ ")} ⊕ ${P} = ${rec}   ${rec === ds[c] ? "✓ coincide con el original" : "✗"}
+3) D2: ${ds[1]} → ${nuevo}. Nueva P = P vieja ⊕ D2 viejo ⊕ D2 nuevo = ${P} ⊕ ${ds[1]} ⊕ ${nuevo} = ${np}
+   Costo: 2 lecturas (D2 viejo, P vieja) + 2 escrituras (D2 nuevo, P nueva). Comprobación: ${paridad([ds[0], nuevo, ds[2], ds[3]]) === np ? "✓" : "✗"}`;
+}
+["d1","d2","d3","d4","nuevo"].forEach(id => $(id).oninput = calcXor); $("cae").onchange = calcXor;
+$("ejXor").onclick = () => { [["d1","1011"],["d2","0110"],["d3","1100"],["d4","0001"],["nuevo","0111"]].forEach(([i, v]) => $(i).value = v); $("cae").value = 2; calcXor(); };
+// MTBF
+function calcMtbf(){
+  const T = Number($("tm").value), N = Number($("nn").value), r = mtbfRaid0(T, N);
+  $("tT").textContent = T.toLocaleString("es-AR"); $("nnT").textContent = N;
+  $("mtbf").textContent = r.toLocaleString("es-AR", {maximumFractionDigits:0});
+  const f = r / T; $("barra").style.width = (f * 100) + "%";
+  const cls = N === 1 ? "ok" : f >= 0.5 ? "lim" : "mal";
+  $("barra").style.background = `var(--${cls === "ok" ? "ok" : cls === "lim" ? "lim" : "fal"})`;
+  $("estMtbf").innerHTML = `<div class="estado ${cls}">${N === 1 ? "Un solo disco: es el SLED." : `El arreglo falla ${N} veces más seguido que un SLED de ${T.toLocaleString("es-AR")} h: el SLED es ${N} veces más confiable.`}</div>`;
+}
+$("tm").oninput = $("nn").oninput = calcMtbf;
+$("ejMtbf").onclick = () => { $("tm").value = 20000; $("nn").value = 4; calcMtbf(); };
+// pestañas
+const T = ["1","2","3"];
+T.forEach(k => $("t" + k).onclick = () => T.forEach(j => { $("s" + j).hidden = j !== k; $("t" + j).classList.toggle("on", j === k); }));
+dibujar(); $("ejXor").click(); calcMtbf();
+</script>
+</body>
+</html>

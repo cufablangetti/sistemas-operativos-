@@ -1,0 +1,54 @@
+// Verifica raid.html contra la fig. 5-20 y los ejemplos resueltos 2 (XOR) y 3 (RAID 0)
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const F = path.resolve(__dirname, '../unidades/u05-entrada-salida/visuales/raid.html');
+const src = fs.readFileSync(F, 'utf8').match(/<script id="motor">([\s\S]*?)<\/script>/)[1];
+const ctx = {module:{exports:{}}}; vm.createContext(ctx); vm.runInContext(src, ctx);
+const M = ctx.module.exports;
+let ok = 0, mal = 0; const t = (n, c) => { c ? ok++ : mal++; console.log(c ? 'OK  ' : 'FALLA', n); };
+const col = (D, i) => D[i].celdas.map(c => c.t).join(',');
+const r0 = M.distribucion(0, 4, 3);
+t('RAID 0: disco 1 = 0,4,8 y disco 4 = 3,7,11', col(r0, 0) === '0,4,8' && col(r0, 3) === '3,7,11');
+t('RAID 1: 8 discos, copia 1 = disco 1', M.distribucion(1, 4).length === 8 && col(M.distribucion(1, 4), 4) === '0,4,8');
+t('RAID 2: 7 discos, Hamming en 1, 2 y 4', (() => { const d = M.distribucion(2, 4); return d.length === 7 && [0, 1, 3].every(i => d[i].celdas[0].tipo === 'ham') && d[2].celdas[0].tipo === 'dato'; })());
+t('RAID 3: 5 discos, último de paridad', (() => { const d = M.distribucion(3, 4); return d.length === 5 && d[4].celdas.every(c => c.tipo === 'par'); })());
+const r4 = M.distribucion(4, 4);
+t('RAID 4: disco de paridad P0-3, P4-7, P8-11', col(r4, 4) === 'P0-3,P4-7,P8-11');
+const r5 = M.distribucion(5, 4);
+const filas = [0, 1, 2].map(b => r5.map(d => d.celdas[b].t).join(' '));
+t('RAID 5 fila 0: 0 1 2 3 P0-3', filas[0] === '0 1 2 3 P0-3');
+t('RAID 5 fila 1: 4 5 6 P4-7 7', filas[1] === '4 5 6 P4-7 7');
+t('RAID 5 fila 2: 8 9 P8-11 10 11', filas[2] === '8 9 P8-11 10 11');
+t('RAID 0 pierde con 1 caído', !M.sobrevive(0, 4, [2]).ok);
+t('RAID 1 sobrevive a disco 1 + copia 2', M.sobrevive(1, 4, [0, 5]).ok);
+t('RAID 1 pierde con disco 1 + copia 1', !M.sobrevive(1, 4, [0, 4]).ok);
+t('RAID 5 sobrevive con 1, pierde con 2', M.sobrevive(5, 4, [1]).ok && M.sobrevive(5, 4, [1]).degradado && !M.sobrevive(5, 4, [1, 3]).ok);
+const ds = ['1011', '0110', '1100', '0001'], P = M.paridad(ds);
+t('paridad del ejemplo = 0000', P === '0000');
+t('reconstruye D3 = 1100', M.reconstruir(ds, P, 2) === '1100');
+t('reconstruye cualquier disco', ds.every((d, i) => M.reconstruir(ds, P, i) === d));
+t('actualización: nueva P = 0001', M.actualizar(P, '0110', '0111') === '0001');
+t('actualización coincide con recalcular todo', M.paridad(['1011', '0111', '1100', '0001']) === '0001');
+t('RAID 0: 20000 / 4 = 5000 h', M.mtbfRaid0(20000, 4) === 5000);
+t('sobrecarga RAID 1 = 50 %, RAID 5 (4+1) = 20 %', M.metricas(1, 4).sobrecarga === 50 && M.metricas(5, 4).sobrecarga === 20);
+(async () => {
+  const { chromium } = require(path.join(process.env.APPDATA, 'npm/node_modules/@playwright/mcp/node_modules/playwright-core'));
+  const b = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
+  const errs = [];
+  for (const w of [1200, 380]) {
+    const p = await b.newPage({ viewport: { width: w, height: 900 } });
+    p.on('pageerror', e => errs.push(e.message));
+    await p.goto('file:///' + F.split(path.sep).join('/'));
+    await p.click('.disco[data-i="1"]');
+    t(`${w}: RAID 5 con 1 caído = degradado`, (await p.textContent('#estado')).includes('degradado'));
+    await p.click('.disco[data-i="3"]');
+    t(`${w}: RAID 5 con 2 caídos = perdidos`, (await p.textContent('#estado')).includes('perdidos'));
+    await p.click('#t2');
+    t(`${w}: XOR muestra D3 = 1100 ✓`, (await p.textContent('#cuentas')).includes('= 1100   ✓'));
+    await p.click('#t3');
+    t(`${w}: RAID 0 = 5.000 h`, (await p.textContent('#mtbf')).replace(/\D/g, '') === '5000');
+    const sw = await p.evaluate(() => document.documentElement.scrollWidth);
+    t(`${w}: sin scroll horizontal (${sw})`, sw <= w);
+  }
+  t('sin errores JS', errs.length === 0); if (errs.length) console.log(errs);
+  await b.close(); console.log(`\n${ok} OK, ${mal} fallos`);
+})();

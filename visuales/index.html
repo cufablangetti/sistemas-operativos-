@@ -92,6 +92,10 @@
     <strong>Interrupción y cambio de contexto ★</strong>
     <span>Los 8 pasos de la fig. 2-5 con tres disparadores: interrupción de disco, llamada al sistema y fin de quantum. Se ve la CPU, la pila, el vector y la tabla de procesos, y el color dice quién actúa (hardware, ensamblador, C o planificador).</span>
   </a>
+  <a class="item" href="../unidades/u02-procesos/visuales/guardado_contexto_asm.html">
+    <strong>Guardado del contexto en ensamblador ★</strong>
+    <span>El cambio de P1 a P2 instrucción por instrucción (PUSH, MOV, POP, IRET): registros, las tres pilas con la flecha de SP y los BCP, con lo que cambia resaltado. Segundo escenario en x86 de 32 bits con PUSHAD, FXSAVE, CR3 y el TLB que se vacía.</span>
+  </a>
   <a class="item" href="../unidades/u02-procesos/visuales/condicion_de_carrera.html">
     <strong>Condición de carrera: el spooler de impresión</strong>
     <span>El ejemplo clásico del Tanenbaum, paso a paso. Se puede elegir dónde conmuta el planificador y comparar: con la misma intercalación buena no pasa nada, con la mala se pierde un archivo y nadie se entera.</span>
@@ -203,6 +207,63 @@
   <a class="item" href="../unidades/u05-entrada-salida/visuales/hardware_es.html">
     <strong>Hardware de E/S: puertos, asignación de memoria y caché</strong>
     <span>Paneles lado a lado de los tres esquemas de la fig. 5-2 (puertos separados, E/S por asignación de memoria e híbrido del Pentium) con sus + y −; elegís una instrucción (MOV o IN) y qué querés leer y te dice a qué espacio va. Simulador del ciclo de sondeo TEST PUERTO_4 con y sin caché (el ciclo infinito). Tabla de dispositivos de bloque contra de carácter y ls -l /dev.</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/dma_interrupciones.html">
+    <strong>DMA e interrupciones ★</strong>
+    <span>Simulador paso a paso de la lectura de un bloque del disco a memoria (fig. 5-4) sin DMA, con DMA por robo de ciclo y con DMA en modo ráfaga: registros del DMA (dirección, cuenta, control), búfer del controlador con su ECC, memoria, quién tiene el bus en cada paso y el conteo de interrupciones y adquisiciones del bus. Controlador de interrupciones con prioridades y vector (fig. 5-5) y las cuatro propiedades de una interrupción precisa (fig. 5-6).</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/tres_formas_es.html">
+    <strong>Las tres formas de E/S: programada, por interrupciones y DMA ★</strong>
+    <span>Simulador paso a paso del ejemplo del libro (imprimir ABCDEFGH, figs. 5-7 a 5-10): el código de cada forma con la línea que se ejecuta, los registros de estado y de datos de la impresora, el estado del proceso (bloqueado o no), un diagrama de qué hace la CPU en cada paso y el conteo de interrupciones. Tabla comparativa con la velocidad de la impresora y el costo de la interrupción ajustables, con el ejemplo resuelto de 500 caracteres.</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/recorrido_read.html">
+    <strong>Recorrido de un read por las capas</strong>
+    <span>Simulador: un read baja por usuario, independiente, driver y hardware y sube con la interrupción; escenarios de caché, errores transitorios, sector dañado y error de programación. Más los 4 esquemas de búfer (fig. 5-15).</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/raid.html">
+    <strong>RAID: niveles, fallas y paridad XOR</strong>
+    <span>Los seis niveles de la fig. 5-20 con la distribución de bloques; clic en un disco para que falle y ver si los datos sobreviven. Paridad XOR paso a paso (reconstrucción y actualización chica) y confiabilidad de RAID 0.</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/tiempo_acceso.html">
+    <strong>Tiempo de acceso a disco</strong>
+    <span>Calculadora de TmLW (búsqueda + media vuelta + transferencia + controlador) con el ejercicio de la práctica; desajuste de cilindros y velocidad máxima de una pista; entrelazado simple y doble; la confusión de los GB.</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/brazo_disco.html">
+    <strong>Planificación del brazo del disco</strong>
+    <span>Simulador paso a paso de FCFS, SSF, elevador (LOOK), SCAN, C-SCAN y C-LOOK con el gráfico del recorrido del cabezal y la tabla comparativa (ejemplo del libro: 111, 61, 60). Más el almacenamiento estable de la fig. 5-31, con la caída de la CPU en cada momento.</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/relojes.html">
+    <strong>Relojes y temporizadores</strong>
+    <span>Pulsos del driver, lista de alarmas (fig. 5-34), reloj programable, desbordamiento e interrupción vs. sondeo vs. temporizador de software</span>
+  </a>
+  <a class="item" href="../unidades/u05-entrada-salida/visuales/es_linux_windows.html">
+    <strong>E/S en Linux y Windows</strong>
+    <span>Arquitecturas lado a lado, recorrido de un read (mayor/menor) y de un IRP por la pila de drivers, y decodificador de ls -l /dev</span>
+  </a>
+  <h2>Unidad 6 &mdash; Interbloqueos</h2>
+  <a class="item" href="../unidades/u06-interbloqueos/visuales/orden_adquisicion.html">
+    <strong>Orden de adquisición e interbloqueo</strong>
+    <span>Dos procesos y dos semáforos: vos elegís quién ejecuta cada línea; mismo orden vs. orden distinto (fig. 6-2) y productor-consumidor con los down invertidos, con el grafo en vivo</span>
+  </a>
+  <a class="item" href="../unidades/u06-interbloqueos/visuales/deteccion_ciclos.html">
+    <strong>Detección de ciclos (DFS)</strong>
+    <span>Simulador paso a paso del algoritmo de detección con un recurso de cada tipo: lista L, arcos marcados y ciclo. Fig. 6-5 del libro y el ciclo de 3 procesos.</span>
+  </a>
+  <a class="item" href="../unidades/u06-interbloqueos/visuales/deteccion_matrices.html">
+    <strong>Detección con matrices E, A, C, R</strong>
+    <span>Calculadora paso a paso del algoritmo de detección con varios recursos de cada tipo: cargás E, C y R, y ves cómo crece A y quiénes quedan interbloqueados. Fig. 6-7 y su variante.</span>
+  </a>
+  <a class="item" href="../unidades/u06-interbloqueos/visuales/trayectorias.html">
+    <strong>Trayectorias de recursos y estados seguros</strong>
+    <span>Simulador de la fig. 6-8: movés a A (derecha) o a B (arriba), ves las zonas imposibles, el cuadro inseguro y el interbloqueo; con la opción de evasión el SO suspende a B en el punto t.</span>
+  </a>
+  <a class="item" href="../unidades/u06-interbloqueos/visuales/banquero_un_recurso.html">
+    <strong>Banquero de un recurso (formato cátedra)</strong>
+    <span>Diagrama de estado Tiene / Máx / Necesita con libres, verificación de seguridad paso a paso y peticiones que el banquero otorga o posterga. Trae la fig. 6-11 y los ejercicios del parcial, final y recuperatorio.</span>
+  </a>
+  <a class="item" href="../unidades/u06-interbloqueos/visuales/prevencion.html">
+    <strong>Prevención: las 4 condiciones</strong>
+    <span>Paneles lado a lado con el mecanismo que niega cada condición de Coffman, sus ventajas y desventajas, la tabla de la fig. 6-14 y una práctica de escenarios.</span>
   </a>
 </div>
 </body>

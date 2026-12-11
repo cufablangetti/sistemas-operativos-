@@ -1,0 +1,311 @@
+<!-- ===== Bloque agregado: notas personales (no modifica nada de lo anterior) ===== -->
+<style>
+  :root{ --nota:#fff6c2; --nota-borde:#e0b800; --nota-texto:#3d3300; --subr:#ffe46b; }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){ --nota:#3a3210; --nota-borde:#a68a00; --nota-texto:#f5e8a8; --subr:#6b5a00; }
+  }
+  :root[data-theme="dark"]{ --nota:#3a3210; --nota-borde:#a68a00; --nota-texto:#f5e8a8; --subr:#6b5a00; }
+  .mi-nota{display:block; margin:6px 0 4px; padding:8px 10px; background:var(--nota); color:var(--nota-texto);
+           border-left:4px solid var(--nota-borde); border-radius:6px; font-size:.92rem; line-height:1.45;
+           cursor:auto; white-space:normal; font-weight:400}
+  .mi-nota .cita{display:block; font-style:italic; opacity:.8; margin-bottom:3px}
+  .mi-nota .txt{white-space:pre-wrap; overflow-wrap:anywhere}
+  .mi-nota .pie{display:flex; gap:8px; align-items:center; margin-top:5px; font-size:.8rem; opacity:.85; flex-wrap:wrap}
+  .mi-nota button, #notas-panel button, #nota-dlg button, #nota-flot{font:inherit; font-size:.82rem; cursor:pointer;
+           border:1px solid var(--borde); background:var(--panel); color:var(--texto); border-radius:6px; padding:3px 9px}
+  .subr{background:var(--subr); border-radius:3px; padding:0 1px}
+  .btn-nota{display:none; margin-left:6px; font-size:.8rem; cursor:pointer; border:1px solid var(--borde);
+            background:var(--panel); color:var(--texto); border-radius:6px; padding:0 6px; vertical-align:middle}
+  @media (hover:hover){ summary:hover > .btn-nota, li:hover > .btn-nota{display:inline-block} }
+  #nota-flot{position:absolute; z-index:30; display:none; background:var(--acento); color:#fff; border:none;
+             padding:6px 12px; box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  #notas-boton{position:fixed; right:16px; bottom:16px; z-index:20; font:inherit; font-size:.9rem; cursor:pointer;
+               border:none; border-radius:999px; padding:10px 16px; background:var(--acento); color:#fff;
+               box-shadow:0 2px 10px rgba(0,0,0,.25)}
+  #notas-panel{position:fixed; right:16px; bottom:66px; z-index:21; width:min(420px, calc(100vw - 32px));
+               max-height:70vh; overflow:auto; display:none; background:var(--panel); color:var(--texto);
+               border:1px solid var(--borde); border-radius:10px; padding:12px 14px; box-shadow:0 6px 24px rgba(0,0,0,.25)}
+  #notas-panel h2{font-size:1rem; margin:0 0 6px}
+  #notas-panel .acc{display:flex; gap:6px; flex-wrap:wrap; margin:8px 0}
+  #notas-panel .archivo{font-size:.82rem; color:var(--suave); margin:4px 0}
+  #notas-panel ul{list-style:none; padding:0; margin:6px 0 0}
+  #notas-panel li{border-top:1px solid var(--borde); padding:7px 0; font-size:.88rem}
+  #notas-panel li a{color:var(--acento); cursor:pointer; text-decoration:underline}
+  #notas-panel .donde{display:block; color:var(--suave); font-size:.78rem}
+  #nota-dlg{position:fixed; inset:0; z-index:40; display:none; align-items:center; justify-content:center;
+            background:rgba(0,0,0,.45); padding:16px}
+  #nota-dlg .caja{background:var(--panel); color:var(--texto); border-radius:10px; padding:14px; width:min(520px, 100%)}
+  #nota-dlg .cita{font-style:italic; color:var(--suave); font-size:.88rem; margin:4px 0 8px; overflow-wrap:anywhere}
+  #nota-dlg textarea{width:100%; min-height:120px; font:inherit; padding:8px; border-radius:6px;
+                     border:1px solid var(--borde); background:var(--bg); color:var(--texto)}
+  #nota-dlg .acc{display:flex; gap:8px; justify-content:flex-end; margin-top:8px}
+  #nota-dlg .prim, #notas-panel .prim{background:var(--acento); color:#fff; border-color:var(--acento)}
+  @media print{ #notas-boton, #notas-panel, #nota-flot, .btn-nota{display:none !important} }
+</style>
+
+<button id="nota-flot" type="button">💬 Comentar</button>
+<button id="notas-boton" type="button">📝 Mis notas</button>
+<div id="notas-panel" role="dialog" aria-label="Mis notas">
+  <h2>📝 Mis notas</h2>
+  <p class="archivo" id="notas-estado"></p>
+  <div class="acc">
+    <button id="notas-vincular" type="button" class="prim">📁 Guardar en archivo</button>
+    <button id="notas-exportar" type="button">⬇ Exportar</button>
+    <button id="notas-importar" type="button">⬆ Importar</button>
+    <input id="notas-input" type="file" accept=".json,application/json" hidden>
+  </div>
+  <p class="archivo">Seleccioná un texto del mapa y tocá <b>💬 Comentar</b> (o pasá el mouse por una línea y usá el 💬).
+  La nota queda a la vista debajo de esa línea.</p>
+  <ul id="notas-lista"></ul>
+</div>
+<div id="nota-dlg">
+  <div class="caja">
+    <b id="nota-dlg-tit">Nueva nota</b>
+    <div class="cita" id="nota-dlg-cita"></div>
+    <textarea id="nota-dlg-txt" placeholder="Tu nota: una duda, una regla para acordarte, un ejemplo…"></textarea>
+    <div class="acc"><button id="nota-dlg-cancelar" type="button">Cancelar</button>
+      <button id="nota-dlg-guardar" type="button" class="prim">Guardar</button></div>
+  </div>
+</div>
+
+<script id="notas-motor">
+// ---- Motor puro (sin DOM): claves y fusión. Se prueba con Node.
+const NOTAS_MOTOR = (() => {
+  const normN = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  // clave = id propio, o id del ancestro más cercano + texto de la línea (sobrevive a regenerar el mapa)
+  function clave(idPropio, idAncestro, textoLinea){
+    if (idPropio) return idPropio;
+    return (idAncestro || "raiz") + "|" + normN(textoLinea).slice(0, 100);
+  }
+  // fusiona dos listas de notas: por id, gana la editada más recientemente (las borradas quedan como lápida)
+  function fusionar(a, b){
+    const m = new Map();
+    [...(a || []), ...(b || [])].forEach(n => {
+      if (!n || !n.id) return;
+      const v = m.get(n.id);
+      if (!v || (n.editada || "") > (v.editada || "")) m.set(n.id, n);
+    });
+    return [...m.values()].sort((x, y) => (x.creada || "").localeCompare(y.creada || ""));
+  }
+  function validar(obj){
+    if (!obj || !Array.isArray(obj.notas)) throw new Error("El archivo no tiene el formato de notas del mapa");
+    return obj.notas.filter(n => n && typeof n.id === "string" && typeof n.clave === "string");
+  }
+  return {normN, clave, fusionar, validar};
+})();
+if (typeof module !== "undefined") module.exports = NOTAS_MOTOR;
+</script>
+
+<script>
+(() => {
+  const M = NOTAS_MOTOR, LS = "mapa_conceptual_notas_v1";
+  const $ = id => document.getElementById(id);
+  let notas = [];           // incluye lápidas {borrada:true}
+  let archivo = null;       // FileSystemFileHandle
+  let porReconectar = null; // handle guardado que espera permiso
+  const porClave = new Map();   // clave -> {el, sum, linea}
+
+  // ---------- almacenamiento
+  const leerLS = () => { try { return JSON.parse(localStorage.getItem(LS) || "[]"); } catch (e) { return []; } };
+  const escribirLS = () => { try { localStorage.setItem(LS, JSON.stringify(notas)); } catch (e) {} };
+  const idb = () => new Promise((ok, mal) => { try { const r = indexedDB.open("mapa_notas", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("h"); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); } catch (e) { mal(e); } });
+  async function guardarHandle(h){ try { const db = await idb(); db.transaction("h", "readwrite").objectStore("h").put(h, "archivo"); } catch (e) {} }
+  async function leerHandle(){ try { const db = await idb(); return await new Promise(ok => {
+    const r = db.transaction("h").objectStore("h").get("archivo"); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); }); } catch (e) { return null; } }
+  const json = () => JSON.stringify({version: 1, mapa: "mapa_conceptual.html", notas}, null, 2);
+  async function escribirArchivo(){
+    if (!archivo) return;
+    try { const w = await archivo.createWritable(); await w.write(json()); await w.close(); estado(); }
+    catch (e) { estado("⚠️ No se pudo escribir el archivo (" + e.message + "). Las notas siguen en este navegador."); }
+  }
+  async function leerArchivo(h){
+    const f = await h.getFile(); const t = await f.text();
+    return t.trim() ? M.validar(JSON.parse(t)) : [];
+  }
+  function guardarTodo(){ escribirLS(); escribirArchivo(); }
+
+  function estado(msg){
+    const n = notas.filter(x => !x.borrada).length;
+    $("notas-boton").textContent = `📝 Mis notas (${n})`;
+    $("notas-estado").textContent = msg || (archivo
+      ? `✅ Guardando en el archivo «${archivo.name}» y en este navegador.`
+      : ("showOpenFilePicker" in window
+          ? "Por ahora se guardan solo en este navegador. Tocá «Guardar en archivo» y elegí plan/mis_notas_mapa.json para que viajen con el repositorio."
+          : "Este navegador no permite guardar en archivo: se guardan acá. Usá Exportar / Importar para pasarlas a otra PC (o abrí el mapa en Chrome o Edge)."));
+    if (!porReconectar) $("notas-vincular").textContent = archivo ? "📁 Cambiar archivo" : "📁 Guardar en archivo";
+  }
+
+  // ---------- claves de cada línea del mapa
+  function textoLinea(el){
+    const s = el.querySelector(":scope > details > summary, :scope > summary, :scope > .linea");
+    if (!s) return {sum: null, txt: ""};
+    const c = s.cloneNode(true); c.querySelectorAll(".mi-nota, .btn-nota").forEach(x => x.remove());
+    return {sum: s, txt: c.textContent};
+  }
+  function indexarLineas(){
+    porClave.clear(); const vistas = {};
+    todos.forEach(t => {
+      const el = t.el, {sum, txt} = textoLinea(el); if (!sum) return;
+      const anc = el.parentElement ? el.parentElement.closest("[id]") : null;
+      let k = M.clave(el.id, anc && anc.id !== "mapa" ? anc.id : "", txt);
+      vistas[k] = (vistas[k] || 0) + 1; if (vistas[k] > 1) k += "#" + vistas[k];
+      porClave.set(k, {el, sum, txt});
+      el.dataset.clave = k;
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn-nota"; b.textContent = "💬"; b.title = "Agregar una nota";
+      b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); abrirEditor({clave: k, cita: ""}); });
+      if (sum.tagName === "SUMMARY") sum.appendChild(b); else sum.after(b);
+    });
+  }
+
+  // ---------- pintar las notas al lado de su línea
+  function subrayar(sum, cita){
+    if (!cita) return;
+    const w = document.createTreeWalker(sum, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()){
+      const n = w.currentNode; if (n.parentElement.closest(".mi-nota, .btn-nota, .subr")) continue;
+      const i = n.nodeValue.indexOf(cita); if (i < 0) continue;
+      const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + cita.length);
+      const s = document.createElement("span"); s.className = "subr"; r.surroundContents(s); return;
+    }
+  }
+  function pintar(){
+    document.querySelectorAll("#mapa .mi-nota").forEach(x => x.remove());
+    document.querySelectorAll("#mapa .subr").forEach(x => x.replaceWith(...x.childNodes));
+    notas.filter(n => !n.borrada).forEach(n => {
+      const d = porClave.get(n.clave); if (!d) return;
+      subrayar(d.sum, n.cita);
+      const caja = document.createElement("span"); caja.className = "mi-nota"; caja.dataset.nota = n.id;
+      caja.innerHTML = (n.cita ? `<span class="cita"></span>` : "") + `<span class="txt"></span>
+        <span class="pie">💬 ${new Date(n.editada || n.creada).toLocaleDateString("es-AR")}
+        <button type="button" data-acc="editar">Editar</button><button type="button" data-acc="borrar">Borrar</button></span>`;
+      if (n.cita) caja.querySelector(".cita").textContent = "«" + n.cita + "»";
+      caja.querySelector(".txt").textContent = n.texto;
+      caja.addEventListener("click", e => {
+        e.preventDefault(); e.stopPropagation();   // que no abra ni cierre la rama
+        const acc = e.target.dataset && e.target.dataset.acc;
+        if (acc === "editar") abrirEditor(n);
+        if (acc === "borrar" && confirm("¿Borrar esta nota?")) borrar(n.id);
+      });
+      if (d.sum.tagName === "SUMMARY") d.sum.appendChild(caja);
+      else { const btn = d.sum.nextElementSibling && d.sum.nextElementSibling.classList.contains("btn-nota") ? d.sum.nextElementSibling : d.sum; btn.after(caja); }
+    });
+    lista(); estado();
+  }
+  function lista(){
+    const ul = $("notas-lista"); ul.innerHTML = "";
+    const vivas = notas.filter(n => !n.borrada);
+    if (!vivas.length){ ul.innerHTML = "<li>Todavía no hay notas.</li>"; return; }
+    vivas.forEach(n => {
+      const d = porClave.get(n.clave), li = document.createElement("li");
+      const donde = document.createElement("span"); donde.className = "donde";
+      donde.textContent = d ? d.txt.trim().slice(0, 90) : "⚠️ Sin ubicar (cambió el texto de esa rama): " + n.clave.split("|").pop().slice(0, 60);
+      const t = document.createElement("div"); t.textContent = n.texto;
+      li.append(donde, t);
+      if (d){ const a = document.createElement("a"); a.textContent = "Ir a la nota"; a.addEventListener("click", () => irNota(n)); li.append(a); }
+      ul.append(li);
+    });
+  }
+  function irNota(n){
+    const d = porClave.get(n.clave); if (!d) return;
+    if (typeof limpiarFiltros === "function") limpiarFiltros();
+    for (let p = d.el; p; p = p.parentElement) if (p.tagName === "DETAILS") p.open = true;
+    const caja = document.querySelector(`.mi-nota[data-nota="${n.id}"]`) || d.el;
+    caja.scrollIntoView({behavior: "smooth", block: "center"});
+    $("notas-panel").style.display = "none";
+  }
+
+  // ---------- crear, editar, borrar
+  let enEdicion = null;
+  function abrirEditor(n){
+    enEdicion = n; $("nota-dlg-tit").textContent = n.id ? "Editar nota" : "Nueva nota";
+    $("nota-dlg-cita").textContent = n.cita ? "«" + n.cita + "»" : "";
+    $("nota-dlg-txt").value = n.texto || ""; $("nota-dlg").style.display = "flex"; $("nota-dlg-txt").focus();
+    $("nota-flot").style.display = "none";
+  }
+  function cerrarEditor(){ $("nota-dlg").style.display = "none"; enEdicion = null; }
+  $("nota-dlg-cancelar").addEventListener("click", cerrarEditor);
+  $("nota-dlg").addEventListener("click", e => { if (e.target.id === "nota-dlg") cerrarEditor(); });
+  $("nota-dlg-guardar").addEventListener("click", () => {
+    const texto = $("nota-dlg-txt").value.trim(); if (!texto || !enEdicion) return cerrarEditor();
+    const ahora = new Date().toISOString();
+    if (enEdicion.id){ const n = notas.find(x => x.id === enEdicion.id); n.texto = texto; n.editada = ahora; }
+    else notas.push({id: "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                     clave: enEdicion.clave, cita: enEdicion.cita || "", texto, creada: ahora, editada: ahora});
+    cerrarEditor(); guardarTodo(); pintar();
+  });
+  function borrar(id){
+    const n = notas.find(x => x.id === id); if (!n) return;
+    n.borrada = true; n.texto = ""; n.editada = new Date().toISOString(); guardarTodo(); pintar();
+  }
+
+  // ---------- seleccionar texto → botón flotante «Comentar»
+  let pendiente = null;
+  function revisarSeleccion(){
+    const sel = window.getSelection(), flot = $("nota-flot");
+    if (!sel || sel.isCollapsed || !sel.rangeCount){ flot.style.display = "none"; return; }
+    const r = sel.getRangeAt(0), base = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement;
+    if (!base.closest("#mapa") || base.closest(".mi-nota")){ flot.style.display = "none"; return; }
+    const el = base.closest("[data-clave]"); if (!el){ flot.style.display = "none"; return; }
+    const cita = sel.toString().replace(/\s+/g, " ").trim().slice(0, 200); if (!cita){ flot.style.display = "none"; return; }
+    pendiente = {clave: el.dataset.clave, cita};
+    const b = r.getBoundingClientRect();
+    flot.style.left = Math.max(8, Math.min(window.scrollX + b.left, window.scrollX + document.documentElement.clientWidth - 140)) + "px";
+    flot.style.top = (window.scrollY + b.bottom + 6) + "px"; flot.style.display = "block";
+  }
+  document.addEventListener("mouseup", () => setTimeout(revisarSeleccion, 10));
+  document.addEventListener("touchend", () => setTimeout(revisarSeleccion, 350));
+  document.addEventListener("selectionchange", () => { clearTimeout(revisarSeleccion.t); revisarSeleccion.t = setTimeout(revisarSeleccion, 500); });
+  $("nota-flot").addEventListener("mousedown", e => e.preventDefault());
+  $("nota-flot").addEventListener("click", () => { if (pendiente) abrirEditor(pendiente); window.getSelection().removeAllRanges(); });
+
+  // ---------- panel, archivo, exportar e importar
+  $("notas-boton").addEventListener("click", () => { const p = $("notas-panel"); p.style.display = p.style.display === "block" ? "none" : "block"; });
+  $("notas-vincular").addEventListener("click", async () => {
+    if (!("showOpenFilePicker" in window)) return estado();
+    if (porReconectar){
+      const h = porReconectar;
+      try { if ((await h.requestPermission({mode: "readwrite"})) === "granted"){
+        porReconectar = null; notas = M.fusionar(notas, await leerArchivo(h)); archivo = h; guardarTodo(); pintar(); } }
+      catch (e) { porReconectar = null; estado("⚠️ " + e.message); }
+      return;
+    }
+    try {
+      const [h] = await window.showOpenFilePicker({types: [{description: "Notas del mapa (JSON)", accept: {"application/json": [".json"]}}]});
+      if ((await h.requestPermission({mode: "readwrite"})) !== "granted") return estado("⚠️ Sin permiso de escritura sobre el archivo.");
+      notas = M.fusionar(notas, await leerArchivo(h)); archivo = h; await guardarHandle(h); guardarTodo(); pintar();
+    } catch (e) { if (e.name !== "AbortError") estado("⚠️ " + e.message); }
+  });
+  $("notas-exportar").addEventListener("click", () => {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json()], {type: "application/json"}));
+    a.download = "mis_notas_mapa.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $("notas-importar").addEventListener("click", () => $("notas-input").click());
+  $("notas-input").addEventListener("change", async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { notas = M.fusionar(notas, M.validar(JSON.parse(await f.text()))); guardarTodo(); pintar(); estado("✅ Notas importadas."); }
+    catch (err) { estado("⚠️ " + err.message); }
+    e.target.value = "";
+  });
+
+  // ---------- inicio
+  indexarLineas();
+  notas = M.fusionar(leerLS(), []);
+  pintar();
+  // si ya se había elegido un archivo, se reconecta (Chrome puede pedir confirmación con un clic)
+  leerHandle().then(async h => {
+    if (!h) return;
+    try {
+      let p = await h.queryPermission({mode: "readwrite"});
+      if (p !== "granted"){
+        estado(`Tocá «Reconectar» para seguir guardando en «${h.name}».`);
+        $("notas-vincular").textContent = "🔓 Reconectar archivo";
+        porReconectar = h;
+        return;
+      }
+      notas = M.fusionar(notas, await leerArchivo(h)); archivo = h; guardarTodo(); pintar();
+    } catch (e) { estado("⚠️ No se encontró el archivo de notas anterior: volvé a elegirlo."); }
+  });
+})();
+</script>
+<!-- ===== fin del bloque de notas ===== -->

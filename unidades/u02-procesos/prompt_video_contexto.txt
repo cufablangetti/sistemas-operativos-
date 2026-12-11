@@ -1,0 +1,17 @@
+Formato Explainer, en español. Público: estudiante universitario que prepara el final de Sistemas Operativos y entiende la idea general del cambio de contexto, pero no logra imaginar qué hace cada instrucción de ensamblador.
+
+Objetivo: que se vea, instrucción por instrucción, cómo el sistema operativo saca a P1 de la CPU y pone a P2.
+
+Mostrá en pantalla, todo el tiempo, tres cosas: los registros de la CPU como casillas con su valor, la memoria con las tres pilas como columnas de casillas y una flecha SP que se mueve, y las dos tarjetas de BCP. Usá un color para los datos de P1, otro para los de P2 y otro para los del sistema operativo.
+
+Orden:
+1. Por qué hay que guardar el contexto: una sola CPU, dos procesos.
+2. Qué hace el hardware solo al llegar la interrupción: apila FLAGS, CS e IP.
+3. Los PUSH, uno por uno, con la flecha SP bajando.
+4. MOV DS, MOV BX, [actual] y el guardado de SP y SS en el BCP. Explicá los corchetes.
+5. El cambio a la pila del sistema operativo y el planificador eligiendo a P2.
+6. MOV SP, [BX]: la línea clave.
+7. Los POP en orden inverso y el IRET.
+8. Al final, en un minuto: CR3 y el TLB que se vacía.
+
+Resolvé el ejemplo numérico de SP: de 0100h a 00E8h. Cerrá con los errores típicos: RET en vez de IRET, orden de los POP, fin de quantum va a LISTO.

@@ -1,0 +1,621 @@
+<html><body>
+<h1>Unidad 6 — Interbloqueos</h1>
+<p class="sub">Sistemas Operativos — UTN FRM — Repaso de la clase completa en el chat: 11 temas, correcciones y cierre</p>
+<div class="clave"><b>Cómo leer este repaso.</b> Es la clase tal como se dio, tema por tema, con los mismos
+diagramas y ejemplos. Al final de cada tema están las <b>preguntas de control</b> y, a continuación, su
+<b>corrección</b>: ahí quedaron marcados los errores que conviene no repetir (⚠️). La referencia al Tanenbaum
+está en cada bloque. Los simuladores interactivos de cada tema están en <b>visuales/index.html</b>.
+El resumen de todo y <b>lo que más se toma</b> está en el <b>Cierre de la Unidad 6</b>, en las últimas páginas.</div>
+
+<h2>Mapa de la unidad</h2>
+<pre>              ¿QUÉ ES?                         ¿QUÉ HACEMOS?
+  ┌────────────────────────────┐   ┌──────────────────────────────────────────┐
+  │ 1 Recursos y orden de      │   │ 3 Avestruz (ignorar) + detección 1 recurso│
+  │   adquisición (down/up)    │──►│ 4 Detección con varios recursos (matrices)│
+  │ 2 Definición, 4 condiciones│   │ 5 Recuperación                            │
+  │   de Coffman y GRAFOS      │   │ 6 Evitar: trayectorias, seguro/inseguro   │
+  └────────────────────────────┘   │ 7 BANQUERO 1 recurso ★★★ (formato cátedra)│
+                                   │ 8 Banquero varios recursos                │
+                                   │ 9 Prevenir: negar una de las 4 condiciones│
+                                   └──────────────────────────────────────────┘
+                  10 Otras cuestiones: 2 fases, comunicación, bloqueo activo, inanición
+                  11 Casos: semáforos y Windows (DPC, APC)</pre>
+<p>🧠 <b>El hilo de toda la unidad:</b> hay <b>4 condiciones</b> que tienen que darse juntas, y <b>4 estrategias</b> para enfrentarlas. Hay una más que no se ve en la lista: ignorar el problema, que es lo que hacen UNIX y Windows.</p>
+<hr/>
+<hr/>
+<h2>Tema 1 — Recursos y orden de adquisición</h2>
+<h4>La intuición</h4>
+<p>Pensá en un <b>puente angosto de una sola mano</b>. Un auto entra de cada lado y los dos quedan en el medio. Cada uno espera que el otro retroceda, ninguno retrocede, y nadie avanza nunca.</p>
+<p>Así son dos procesos con dos recursos:</p>
+<pre>  A tiene el ESCÁNER   y pide el GRABADOR ──┐
+  B tiene el GRABADOR  y pide el ESCÁNER  ──┘  →  esperan para siempre</pre>
+<h4>1) Qué es un recurso (págs. 434–435)</h4>
+<p>Un <b>recurso</b> es cualquier cosa que un proceso tiene que <b>solicitar → usar → liberar</b>. Puede ser hardware (una impresora o una unidad de cinta) o software (un registro bloqueado de una base de datos, una entrada de una tabla).</p>
+<table><tr><th>Recurso <b>apropiativo</b></th><th>Recurso <b>no apropiativo</b></th></tr><tr><td>se le puede quitar al proceso <b>sin daño</b></td><td>si se le quita, <b>el cómputo falla</b></td></tr><tr><td><b>la memoria</b>: se intercambia a disco y vuelve</td><td><b>el grabador de CD</b> a mitad de grabación queda con un CD basura</td></tr><tr><td>el conflicto se resuelve <b>reasignando</b></td><td>⚠️ <b>acá viven los interbloqueos</b></td></tr></table>
+<p>Si el recurso está ocupado, el proceso <b>se bloquea</b> hasta que se libere. En algunos sistemas, en cambio, la petición falla y el proceso reintenta en un ciclo. Eso es casi lo mismo, porque no hace trabajo útil.</p>
+<h4>2) Adquirir con semáforos: el orden importa (figs. 6-1 y 6-2, págs. 435–437) ★</h4>
+<p>Cada recurso tiene un <b>semáforo inicializado en 1</b>. Pedirlo es <code>down</code> y liberarlo es <code>up</code> (🔗 U2).</p>
+<pre>   (a) MISMO ORDEN — libre de interbloqueos     (b) ORDEN DISTINTO — puede trabarse
+   A: down(r1); down(r2); usar; up..            A: down(r1); down(r2); usar; up..
+   B: down(r1); down(r2); usar; up..            B: down(r2); down(r1); usar; up..</pre>
+<p><b>El intercalado desafortunado de (b):</b></p>
+<table><tr><th>Paso</th><th>Quién</th><th>Hace</th><th>r1</th><th>r2</th><th>Estado</th></tr><tr><td>1</td><td>A</td><td><code>down(r1)</code></td><td><b>0</b></td><td>1</td><td>A tiene r1</td></tr><tr><td>2</td><td>B</td><td><code>down(r2)</code></td><td>0</td><td><b>0</b></td><td>B tiene r2</td></tr><tr><td>3</td><td>A</td><td><code>down(r2)</code></td><td>0</td><td>0</td><td><b>A se BLOQUEA</b></td></tr><tr><td>4</td><td>B</td><td><code>down(r1)</code></td><td>0</td><td>0</td><td><b>B se BLOQUEA</b> → 💀 interbloqueo</td></tr></table>
+<p>En (a) eso no puede pasar: el que gana r1 <b>también se queda con r2</b>, y el otro espera en r1 sin tener nada.</p>
+<p>⚠️ <b>La frase de examen:</b> un detalle de estilo, como qué recurso se pide primero, separa un programa que funciona de uno que se cuelga <b>a veces</b>. Por eso es tan difícil de detectar.</p>
+<p>🔗 <b>U2:</b> es el mismo error que <b>invertir los dos <code>down</code> del productor</b>: se duerme con el mutex tomado y el consumidor no puede entrar.</p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> Un proceso tiene <b>256 MB de RAM</b> y otro tiene <b>la impresora</b>, y cada uno quiere lo del otro. ¿Es un interbloqueo «de verdad»? ¿Por qué el libro dice que este caso se resuelve y el del grabador de CD no?</p>
+<p><b>2.</b> Tres procesos usan tres recursos R1, R2 y R3 (un semáforo cada uno). A pide R1→R2, B pide R2→R3 y C pide R3→R1. ¿Puede haber interbloqueo? Si lo hay, describí un intercalado que lo produzca. ¿Qué cambio mínimo en <b>un solo</b> proceso lo hace imposible?</p>
+<p>Te muestro cómo dibujarla. La técnica es la misma para cualquier ejercicio de este tipo, y es la que vamos a usar en el tema 2.</p>
+<h3>Cómo graficar un problema de orden de adquisición</h3>
+<p><b>Paso 1: dos tipos de nodos.</b> Los procesos van en <b>círculos</b> y los recursos en <b>cuadrados</b>.</p>
+<p><b>Paso 2: dos tipos de flechas.</b></p>
+<pre>   [R1] ──► (A)    "A TIENE a R1"     (la flecha sale del recurso)
+   (A) ──► [R2]    "A ESPERA a R2"    (la flecha sale del proceso)</pre>
+<p><b>Paso 3: ejecutar paso a paso y dibujar en cada momento.</b> Hay que imaginar que <b>cada uno alcanza a hacer su primer <code>down</code> antes de que nadie haga el segundo</b>:</p>
+<table><tr><th>Paso</th><th>Quién</th><th>Hace</th><th>Qué dibujás</th></tr><tr><td>1</td><td>A</td><td><code>down(R1)</code> ✔</td><td>[R1] ──► (A)</td></tr><tr><td>2</td><td>B</td><td><code>down(R2)</code> ✔</td><td>[R2] ──► (B)</td></tr><tr><td>3</td><td>C</td><td><code>down(R3)</code> ✔</td><td>[R3] ──► (C)</td></tr><tr><td>4</td><td>A</td><td><code>down(R2)</code> ✖ se bloquea</td><td>(A) ──► [R2]</td></tr><tr><td>5</td><td>B</td><td><code>down(R3)</code> ✖ se bloquea</td><td>(B) ──► [R3]</td></tr><tr><td>6</td><td>C</td><td><code>down(R1)</code> ✖ se bloquea</td><td>(C) ──► [R1]</td></tr></table>
+<p><b>Paso 4: mirar el dibujo final.</b></p>
+<pre>            (A)
+          ▲     ╲  espera
+   tiene /       ▼
+       [R1]      [R2]
+         ▲          ╲ tiene
+  espera │           ▼
+        (C)         (B)
+          ▲         ╱
+     tiene ╲       ▼ espera
+             [R3]
+
+   A → R2 → B → R3 → C → R1 → A      ← se cierra un CICLO</pre>
+<p>🧠 <b>La regla:</b> si hay un <b>ciclo</b> y cada recurso tiene <b>una sola</b> instancia, hay <b>interbloqueo</b>. Seguí las flechas desde A: después de dar toda la vuelta volvés a A. Cada proceso espera al siguiente y nadie puede soltar nada.</p>
+<p>Esto mismo ya lo viste con 2 procesos en el simulador (A↔B). Acá la ronda tiene <b>3 eslabones</b>, como tres autos en una rotonda donde cada uno le cierra el paso al de adelante.</p>
+<hr/>
+<h4>Ahora te toca a vos (la última parte)</h4>
+<p>Con el dibujo en la mano, hacete esta pregunta: <b>¿qué flecha tendría que cambiar para que el ciclo no pueda cerrarse?</b></p>
+<p>Pista: mirá el orden en que cada proceso pide los recursos por su <b>número</b>:</p>
+<ul><li>A: 1 → 2 (sube)</li><li>B: 2 → 3 (sube)</li><li>C: 3 → 1 (¿?)</li></ul>
+<p>Respondeme:</p>
+<ul><li>¿Qué proceso «rompe el patrón»?</li><li>¿Cómo le cambiarías <b>una sola línea</b> de código?</li><li>Con ese cambio, ¿por qué ya <b>no se puede</b> cerrar el ciclo?</li></ul>
+<p>(Lo que vas a descubrir es una de las técnicas de <b>prevención</b> del tema 9, así que vale la pena que lo pienses vos.)</p>
+<p>También mandame tu respuesta a la <b>pregunta 1</b>, la de la RAM y la impresora.</p>
+<h3>Corrección</h3>
+<p><b>Pregunta 1: ✅ correcta.</b> Diste el criterio justo: la RAM es <b>apropiativa</b> y el grabador <b>no</b>.</p>
+<p>Te faltó la parte de <b>cómo se resuelve</b>, que es lo que te van a pedir si te lo toman como desarrollo. El SO <b>le quita la memoria a B intercambiándola a disco</b> (swap), carga a A, A imprime y libera la impresora. Ningún cómputo se pierde, así que el «casi interbloqueo» se deshace solo. Con el grabador eso no se puede hacer: si se lo sacás a mitad de la grabación, el CD queda arruinado.</p>
+<p><b>Pregunta 2: 🟡 parcial.</b></p>
+<ul><li>✅ Viste el ciclo y quién espera a quién.</li><li>🟡 Describiste solo el estado final. Un intercalado es la <b>secuencia de pasos</b>: A <code>down(R1)</code>, B <code>down(R2)</code>, C <code>down(R3)</code> y después los tres segundos <code>down</code>, que se bloquean. Escribila completa: en el examen eso es lo que suma.</li><li>🟡 La solución apunta bien, pero está dicha de forma vaga. La frase exacta es: <b>C tiene que pedir R1 primero y R3 después</b> (<code>down(R1); down(R3)</code>), es decir, invertir sus dos <code>down</code>.</li></ul>
+<p><b>Por qué funciona:</b> ahora <b>todos piden en orden creciente</b> (1→2, 2→3, 1→3).</p>
+<pre>  A y C compiten primero por R1 → uno solo la gana, el otro espera SIN TENER NADA
+  Si C gana R1 y después pide R3:  ¿quién podría tener R3? solo B, y B ya tiene R2
+       → B no espera a nadie más "arriba" → termina → libera R3 → C sigue</pre>
+<p>🧠 <b>Regla:</b> si todos piden en <b>orden numérico creciente</b>, nadie puede tener un recurso alto y esperar uno bajo, así que la flecha que cerraba el ciclo <b>no puede existir</b>. Esto es la <b>numeración de recursos</b> del tema 9.</p>
+<hr/>
+<hr/>
+<h2>Tema 2 — Definición, condiciones de Coffman y grafos</h2>
+<h4>La definición formal (pág. 437)</h4>
+<div class="clave">Un conjunto de procesos está <b>interbloqueado</b> si cada proceso del conjunto está esperando un evento que <b>solo puede ocasionar otro proceso del conjunto</b>.</div>
+<p>Como todos están esperando, <b>ninguno</b> puede generar el evento que despertaría a otro. El evento casi siempre es <b>liberar un recurso</b>, y por eso se llama <b>interbloqueo de recursos</b>.</p>
+<p>⚠️ <b>Fijate en «del conjunto»:</b> si un proceso espera algo que puede darle uno de <b>afuera</b> del grupo, no hay interbloqueo.</p>
+<h4>Las 4 condiciones de Coffman (1971), que tienen que darse TODAS juntas (pág. 438)</h4>
+<table><tr><th>#</th><th>Condición</th><th>Qué significa</th><th>Ejemplo del puente</th></tr><tr><td>1</td><td><b>Exclusión mutua</b></td><td>cada recurso está asignado a un solo proceso o está libre</td><td>entra un auto a la vez</td></tr><tr><td>2</td><td><b>Contención y espera</b> (<i>hold and wait</i>)</td><td>el que ya tiene recursos puede pedir más</td><td>el auto ocupa media calzada y quiere la otra mitad</td></tr><tr><td>3</td><td><b>No apropiativa</b></td><td>no se le puede quitar el recurso: tiene que soltarlo él</td><td>no lo podés sacar con una grúa</td></tr><tr><td>4</td><td><b>Espera circular</b></td><td>una cadena de 2 o más procesos donde cada uno espera un recurso del siguiente</td><td>A espera a B y B espera a A</td></tr></table>
+<p>🧠 <b>Para recordarlas:</b> <b>«Ex-Con-No-Cir»</b> (EXclusión, CONtención, NO apropiativa, CIRcular).</p>
+<p>⚠️ <b>Frase de examen:</b> si <b>falta una sola</b> de las cuatro, <b>no puede haber</b> interbloqueo. Esa es la base de la <b>prevención</b> (tema 9): atacás una condición y listo.</p>
+<h4>El grafo de asignación de recursos (Holt, 1972) (págs. 438–439)</h4>
+<p>Es lo que dibujaste recién:</p>
+<pre>   (A)  proceso = círculo        [R]  recurso = cuadrado
+   [R] ──► (A)    R está ASIGNADO a A
+   (B) ──► [S]    B SOLICITA S y está bloqueado esperándolo</pre>
+<p><b>Ciclo en el grafo = interbloqueo</b>, siempre que haya <b>una instancia de cada recurso</b>.</p>
+<h4>Ejemplo del libro: el orden lo cambia todo (fig. 6-4, págs. 440–441) ★</h4>
+<p>A pide R y después S, B pide S y después T, y C pide T y después R.</p>
+<p><b>Con el orden «malo»</b> (el SO alterna A, B, C, como un Round Robin):</p>
+<pre> 1. A pide R ✔   2. B pide S ✔   3. C pide T ✔
+ 4. A pide S ✖   5. B pide T ✖   6. C pide R ✖
+   → ciclo  A → S → B → T → C → R → A   💀</pre>
+<p><b>Mismo pedido, otro orden</b> (el SO <b>suspende a B</b> porque sabe que se podría trabar):</p>
+<pre> 1. A pide R ✔   2. C pide T ✔   3. A pide S ✔
+ 4. C pide R ✖ (espera, pero A no espera a nadie)
+ 5. A libera R → C la obtiene   6. A libera S → B ya puede correr
+   → sin ciclo ✔</pre>
+<p>🧠 Esta es la idea de la <b>evasión</b> (temas 6 a 8): el SO decide <b>a quién le da el recurso y cuándo</b> para no entrar nunca en el ciclo.</p>
+<h4>Las 4 estrategias (pág. 441), que es el índice del resto de la unidad</h4>
+<table><tr><th>Estrategia</th><th>Idea</th><th>Tema</th></tr><tr><td><b>Ignorar</b> (avestruz)</td><td>si pasa poco, no vale la pena</td><td>3</td></tr><tr><td><b>Detectar y recuperar</b></td><td>dejar que pase, encontrarlo y romperlo</td><td>3–5</td></tr><tr><td><b>Evitar</b></td><td>asignar con cuidado (banquero)</td><td>6–8</td></tr><tr><td><b>Prevenir</b></td><td>negar una de las 4 condiciones</td><td>9</td></tr></table>
+<p>📖 <i>Tanenbaum 6.2, págs. 437–441 · Resumen de la cátedra U6, 6.2.</i></p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> El spooler de impresión hace que ningún proceso tenga la impresora de verdad: solo el demonio la usa. ¿Cuál de las 4 condiciones elimina eso? ¿Por qué no sirve el mismo truco para la tabla de procesos del kernel?</p>
+<p><b>2.</b> Verdadero o falso, con justificación: <i>«Si en el grafo de asignación hay un ciclo, seguro hay interbloqueo»</i>. Pensá qué pasa si el recurso tiene <b>2 instancias</b> (por ejemplo, dos impresoras iguales).</p>
+<h3>Corrección del tema 2</h3>
+<p><b>Pregunta 1: 🟡 parcial.</b></p>
+<ul><li>✅ La condición es la correcta: <b>exclusión mutua</b>.</li><li>🟡 Pero el razonamiento está al revés. El spooling <b>no</b> hace que «solo un proceso a la vez» use la impresora: hace que <b>ningún proceso de usuario</b> la tenga asignada. Todos escriben su archivo en el directorio de spool, y el único que toca la impresora real es el demonio. Nadie la retiene, así que nadie puede esperarla con otro recurso tomado.</li><li>🟡 Lo de la tabla de procesos: es cierto que la exclusión mutua evita condiciones de carrera, pero esa no es la razón que da el libro. La razón es que <b>la tabla de procesos no se puede poner en spool</b>. El spool funciona porque el trabajo se puede guardar y entregar después. Un proceso necesita su entrada en la tabla <b>ahora</b> para existir, y no hay un demonio que la use por él.</li><li>🧠 <b>Extra de examen:</b> el spool tampoco es mágico. Si dos procesos llenan cada uno la mitad del disco de spool y ninguno terminó su salida, se pueden interbloquear por el <b>espacio en disco</b> (pág. 453).</li></ul>
+<p><b>Pregunta 2: ❌ incorrecta. Es FALSO.</b> Esta trampa se toma mucho.</p>
+<ul><li>Con <b>una instancia por recurso</b>, ciclo ⇒ interbloqueo. ✔</li><li>Con <b>varias instancias</b>, el ciclo es <b>necesario pero no suficiente</b>:</li></ul>
+<pre>  Impresora con 2 instancias:  [Imp ●●]
+     ● → A    A espera el Escáner
+     ● → C    C no espera nada
+     Escáner → B    B espera una Impresora
+  Ciclo: A → Escáner → B → Impresora → A   ...pero C TERMINA,
+  libera su impresora → B la obtiene → termina → libera el escáner → A sigue ✔</pre>
+<p>Hay ciclo pero no hay interbloqueo, porque alguien que está <b>fuera del ciclo</b> puede soltar una instancia. Por eso existe el algoritmo de matrices del tema 4.</p>
+<p>⚠️ Esto lo anoto en tus errores para el mapa conceptual: <b>«ciclo ⇒ interbloqueo» solo vale con una instancia de cada recurso.</b></p>
+<hr/>
+<hr/>
+<h2>Tema 3 — El avestruz y la detección con un recurso de cada tipo</h2>
+<h4>1) El algoritmo del avestruz (6.3, págs. 441–442)</h4>
+<p><b>Meter la cabeza en la tierra y hacer como que no pasa nada.</b></p>
+<table><tr><th>Matemático</th><th>Ingeniero</th></tr><tr><td>«inaceptable: hay que prevenirlo a cualquier costo»</td><td>«¿cada cuánto pasa? ¿cuánto cuesta evitarlo?»</td></tr></table>
+<p>Si un interbloqueo ocurre <b>una vez cada 5 años</b>, y el sistema se cae <b>una vez por semana</b> por fallas de hardware o de compilador, no tiene sentido pagar restricciones fuertes, como perder rendimiento o limitar a los usuarios, para evitarlo.</p>
+<p>🧠 <b>UNIX y Windows usan el avestruz.</b> La tabla de procesos, la de archivos abiertos y el swap son finitos y se podrían trabar, pero se prefiere un problema raro a imponer reglas incómodas.</p>
+<p>⚠️ <b>Frase de examen:</b> es un <b>compromiso entre conveniencia y corrección</b>. No es descuido.</p>
+<h4>2) Detección y recuperación: dejar que pase y después encontrarlo (6.4.1, págs. 442–444)</h4>
+<p>El SO <b>no intenta evitar</b> nada. Cada tanto arma el <b>grafo</b> y busca un <b>ciclo</b>. Si hay ciclo y <b>una instancia de cada recurso</b>, los procesos del ciclo están interbloqueados.</p>
+<p><b>El ejemplo del libro (fig. 6-5):</b> 7 procesos y 6 recursos.</p>
+<pre>  A tiene R, quiere S        E tiene T, quiere V
+  B quiere T                 F tiene W, quiere S
+  C quiere S                 G tiene V, quiere U
+  D tiene U, quiere S y T</pre>
+<pre>  Ciclo:   D → T → E → V → G → U → D        → interbloqueados: D, E, G
+  A, C, F esperan S, que está LIBRE → uno la obtiene, termina, la devuelve ✔</pre>
+<p><b>El algoritmo formal (DFS), en 6 pasos:</b></p>
+<pre> 1. Para cada nodo N, hacer 2–6 con N como raíz.
+ 2. L = [ ]; desmarcar todos los arcos.
+ 3. Agregar el nodo actual a L. ¿Aparece DOS VECES? → ciclo, FIN.
+ 4. ¿Hay arcos salientes desmarcados? sí → 5 / no → 6.
+ 5. Elegir uno, marcarlo, seguirlo → nuevo nodo actual → paso 3.
+ 6. ¿Es la raíz? → no hay ciclo desde N. Si no: PUNTO MUERTO,
+    sacarlo de L y volver al anterior → paso 4.</pre>
+<p><b>Cómo lo recorre el libro:</b></p>
+<table><tr><th>Raíz</th><th>L</th><th>Qué pasa</th></tr><tr><td>R</td><td>[R, A, S]</td><td>S no tiene salida (punto muerto) → vuelve a A → vuelve a R → sin ciclo</td></tr><tr><td>A</td><td>[A, S]</td><td>lo mismo, sin ciclo</td></tr><tr><td>B</td><td>[B, T, E, V, G, U, D]</td><td>desde D prueba <b>S</b> (punto muerto) y después <b>T</b></td></tr><tr><td>B</td><td>[B, T, E, V, G, U, D, <b>T</b>]</td><td><b>T aparece dos veces → CICLO</b> 💀</td></tr></table>
+<p>🧠 El libro aclara que este algoritmo <b>está lejos de ser óptimo</b>. Sirve para demostrar que la detección <b>se puede hacer</b>.</p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> En la fig. 6-5, cambiá una sola cosa: <b>E quiere W</b> en lugar de V (lo demás igual). ¿Sigue habiendo interbloqueo? Si lo hay, ¿quiénes están? Si no, ¿qué cadena de liberaciones lo desarma? Seguí las flechas desde E.</p>
+<p><b>2.</b> Un sistema de control de un <b>respirador artificial</b> y una <b>PC de oficina</b> con Linux. ¿En cuál usarías el avestruz y en cuál no? Justificá con el criterio del ingeniero: frecuencia contra costo.</p>
+<h3>Corrección del tema 3</h3>
+<p><b>Pregunta 1: 🟡 bien razonada, pero incompleta.</b></p>
+<ul><li>✅ La conclusión es correcta: <b>no hay interbloqueo</b>. Además hiciste la DFS desde E (E→W→F→S, punto muerto, volver), que es justo cómo lo haría el algoritmo.</li><li>🟡 Te pedía también <b>la cadena de liberaciones</b>, que es lo que demuestra que todos terminan:</li></ul>
+<pre> S está libre → F la obtiene → F termina, libera W y S
+ → E obtiene W → E termina, libera T
+ → D obtiene S y T → D termina, libera U
+ → G obtiene U → G termina, libera V
+ → y A, B y C toman lo suyo cuando se libera ✔</pre>
+<p>🧠 La DFS te dice <b>si</b> hay ciclo. La cadena de liberaciones te dice <b>por qué</b> no hay interbloqueo. En un desarrollo ponés las dos.</p>
+<p><b>Pregunta 2: ✅ correcta.</b> Usaste bien el criterio: <b>frecuencia contra costo</b>. En la PC, colgarse cada varios años y reiniciar es aceptable. En el respirador, un solo cuelgue es inaceptable, así que se paga el costo de evitar o prevenir.</p>
+<hr/>
+<hr/>
+<h2>Tema 4 — Detección con varios recursos de cada tipo</h2>
+<h4>La intuición</h4>
+<p>Con <b>varias copias</b> de un recurso, el grafo ya no alcanza. Lo viste en el error de recién: puede haber ciclo sin interbloqueo. Necesitamos <b>contar</b>.</p>
+<p>Pensalo como un <b>banco con efectivo en caja</b>. Mirás quién puede cobrar lo que pide con lo que hay. Ese cliente termina y <b>devuelve todo lo que tenía</b>, y con la caja más llena atendés al siguiente. Si llega un momento en que nadie puede cobrar, esos clientes están trabados.</p>
+<h4>Las 4 estructuras (fig. 6-6)</h4>
+<pre>  E = (E1 … Em)   recursos EXISTENTES (el total, fijo)
+  A = (A1 … Am)   recursos DISPONIBLES (libres ahora)
+
+  C (n × m)  matriz de ASIGNACIÓN ACTUAL   → fila i = lo que TIENE Pi
+  R (n × m)  matriz de PETICIONES          → fila i = lo que PIDE Pi
+
+  Invariante:  Σ columna j de C  +  Aj  =  Ej</pre>
+<p><b>Comparar vectores:</b> A ≤ B significa que <b>cada</b> componente cumple Ai ≤ Bi.</p>
+<h4>El algoritmo (3 pasos)</h4>
+<pre> 1. Buscar un proceso Pi SIN MARCAR cuya fila Ri ≤ A.
+ 2. Si existe: A = A + Ci  (devuelve lo que TENÍA), marcar Pi, volver a 1.
+ 3. Si no existe: FIN. Los NO marcados están INTERBLOQUEADOS.</pre>
+<p>🧠 Hay un <b>supuesto optimista</b>: si un proceso obtiene lo que pide, termina y devuelve todo.</p>
+<h4>Ejemplo resuelto: fig. 6-7 ★</h4>
+<p>Recursos: Cintas, Plotters, Escáneres y CD-ROM.</p>
+<pre> E = (4 2 3 1)
+
+        C (tiene)       R (pide)
+  P1   0 0 1 0         2 0 0 1
+  P2   2 0 0 1         1 0 1 0
+  P3   0 1 2 0         2 1 0 0
+       ───────
+  Σ =  2 1 3 1   →   A = E − Σ = (2 1 0 0)</pre>
+<table><tr><th>Paso</th><th>A</th><th>¿Quién puede?</th><th>Por qué</th></tr><tr><td>1</td><td>(2 1 0 0)</td><td>P1 ✖</td><td>pide 1 CD-ROM y hay 0</td></tr><tr><td></td><td></td><td>P2 ✖</td><td>pide 1 escáner y hay 0</td></tr><tr><td></td><td></td><td><b>P3 ✔</b></td><td>(2 1 0 0) ≤ (2 1 0 0)</td></tr><tr><td>2</td><td>(2 1 0 0) + (0 1 2 0) = <b>(2 2 2 0)</b></td><td><b>P2 ✔</b></td><td>(1 0 1 0) ≤ (2 2 2 0)</td></tr><tr><td>3</td><td>(2 2 2 0) + (2 0 0 1) = <b>(4 2 2 1)</b></td><td><b>P1 ✔</b></td><td>(2 0 0 1) ≤ (4 2 2 1)</td></tr></table>
+<p><b>Sin interbloqueo. Orden: P3, P2, P1.</b></p>
+<p><b>La variante del libro:</b> si P3 pide <b>además un CD-ROM</b>, R3 = (2 1 0 <b>1</b>). Ahora <b>nadie</b> entra en A = (2 1 0 0), así que <b>los tres quedan interbloqueados</b>.</p>
+<p>⚠️ <b>Errata de la traducción:</b> el libro en español dice «proceso 2», pero el que cambia es <b>el proceso 3</b>. Si te lo toman así, aclaralo.</p>
+<p>⚠️ <b>Al terminar, un proceso devuelve su fila de C</b>, lo que <b>tenía</b>. No su fila de R. Es el error típico.</p>
+<h4>¿Cuándo correr el algoritmo? (pág. 447)</h4>
+<table><tr><th>Opción</th><th>+</th><th>−</th></tr><tr><td>en cada petición</td><td>lo detecta enseguida</td><td>muy caro en CPU</td></tr><tr><td>cada k minutos</td><td>barato</td><td>el interbloqueo dura hasta k minutos</td></tr><tr><td>cuando la CPU baja del 40 %</td><td>si hay procesos trabados, la CPU queda ociosa</td><td>indirecto</td></tr></table>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> Resolvé a mano (y después comprobalo en el simulador):</p>
+<pre> E = (3 2 2)
+        C          R
+  P1   1 0 1      1 1 0
+  P2   1 1 0      0 0 1
+  P3   0 1 0      2 0 1</pre>
+<p>Calculá A. ¿Hay interbloqueo? Si lo hay, ¿quiénes? Mostrá cada paso con el vector A.</p>
+<p><b>2.</b> Un compañero dice: <i>«En el paso 2 hay que sumar a A la fila de R, porque eso es lo que el proceso estaba usando»</i>. ¿Qué está mal? ¿Qué pasaría con el invariante «Σ C + A = E» si lo hiciera así?</p>
+<h3>Corrección del tema 4</h3>
+<p><b>Pregunta 1: ✅ perfecta.</b></p>
+<ul><li>A = (1 0 1) → P2 → (2 1 1) → P1 → (3 1 2) → P3 → (3 2 2). <b>Sin interbloqueo.</b></li><li>Me gustó que marcaste que <b>A final = E</b>. Es una autoverificación excelente para el examen: si al final A no da E, te equivocaste en alguna suma.</li></ul>
+<p><b>Pregunta 2: ✅ correcta.</b> Explicaste bien la cuenta completa:</p>
+<pre> Pi recibe lo que pide:   A − Ri     y   Ci + Ri
+ Pi termina y devuelve:   (A − Ri) + (Ci + Ri)  =  A + Ci   ✔</pre>
+<p>El Ri <b>se cancela</b>. Si sumaras Ri sin haberlo restado antes, A podría superar a E, como si aparecieran recursos de la nada, o quedarse corto. El invariante se rompe.</p>
+<p>🧠 Si tenés que explicarlo en una frase: <b>«R es lo que pide, C es lo que tiene; al terminar devuelve lo que tiene más lo que le dieron, y lo prestado se cancela»</b>.</p>
+<hr/>
+<hr/>
+<h2>Tema 5 — Recuperación de un interbloqueo</h2>
+<h4>La intuición</h4>
+<p>Ya detectaste el nudo. ¿Cómo lo desatás? El libro es honesto: <b>«ninguna de ellas es en especial atractiva»</b>. Las tres opciones van de la más delicada a la más bruta.</p>
+<h4>Las 3 formas</h4>
+<pre>  APROPIACIÓN           RETROCESO (rollback)        ELIMINACIÓN
+  "te lo saco un rato"  "volvé al pasado"           "te mato"
+       │                      │                          │
+  le quito el recurso   lo reinicio desde un          mato un proceso
+  a uno, se lo doy a    PUNTO DE COMPROBACIÓN         del ciclo (o uno de
+  otro y se lo devuelvo ANTERIOR a cuando             afuera que tenga lo
+  sin que lo note       tomó el recurso               que se necesita)</pre>
+<p><b>1) Apropiación.</b> El ejemplo del libro es la impresora láser:</p>
+<ul><li>el operador junta las hojas ya impresas y lo suspende;</li><li>le da la impresora a otro;</li><li>cuando el otro termina, devuelve las hojas a la bandeja y lo reanuda.</li><li>Depende de la <b>naturaleza del recurso</b>. Muchas veces es <b>manual</b>, y a menudo es difícil o imposible.</li></ul>
+<p><b>2) Retroceso (rollback).</b></p>
+<ul><li>Los procesos hacen <b>puntos de comprobación</b> (<i>checkpoints</i>) periódicos. Guardan en un archivo <b>la imagen de memoria y el estado de los recursos</b>, es decir, qué tiene asignado.</li><li>⚠️ Los checkpoints nuevos <b>no sobrescriben</b> a los viejos: se acumula la secuencia completa. Así podés volver a <b>antes</b> de que tomara el recurso.</li><li><b>Costo:</b> se pierde todo el trabajo hecho desde ese punto. Por ejemplo, la salida impresa se descarta y se vuelve a imprimir.</li></ul>
+<p><b>3) Eliminación de procesos</b>, la más cruda.</p>
+<ul><li><b>Opción a:</b> matar uno <b>del ciclo</b> y repetir hasta que se rompa.</li><li><b>Opción b:</b> matar uno <b>fuera del ciclo</b> que retiene lo que el ciclo necesita.</li></ul>
+<pre>  P1 tiene Impresora, quiere Trazador  ┐ interbloqueados
+  P2 tiene Trazador,  quiere Impresora ┘
+  P3 tiene OTRA impresora y OTRO trazador, corre feliz
+  → matar a P3 libera una de cada → se rompe el interbloqueo</pre>
+<p>🔗 Es el caso de <b>varias instancias</b> del error del tema 2: el que está afuera del ciclo puede destrabar.</p>
+<h4>¿A quién conviene matar? Al que se puede re-ejecutar sin daño</h4>
+<table><tr><th>Proceso</th><th>¿Se puede matar y re-ejecutar?</th></tr><tr><td><b>Compilación</b> (lee el fuente y escribe el objeto)</td><td>✅ sí: la segunda ejecución no depende de la primera</td></tr><tr><td><b>Actualizar una BD</b> (suma 1 a un campo)</td><td>❌ no: lo mataste a mitad, lo re-ejecutás y suma <b>2</b></td></tr></table>
+<p>🧠 La palabra técnica que no está en el libro pero sirve para recordarlo es <b>idempotente</b>: hacerlo dos veces da lo mismo que hacerlo una.</p>
+<p>⚠️ <b>Según la cátedra:</b> el resumen lo dice igual, que se prefieren procesos que <b>puedan reiniciarse sin efectos secundarios</b>, porque los que modifican datos persistentes dan resultados incorrectos si se re-ejecutan.</p>
+<p>🔗 <b>U4:</b> el retroceso con checkpoints es pariente de la <b>bitácora</b> de los sistemas de archivos: guardar un estado consistente para poder volver.</p>
+<p>📖 <i>Tanenbaum 6.4.3, págs. 447–448 · Resumen de la cátedra U6, 6.4.3.</i></p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> Hay un interbloqueo entre P1 (un sistema de <b>transferencias bancarias</b> que ya debitó una cuenta y todavía no acreditó la otra) y P2 (un <b>compilador</b>). Tenés que eliminar uno. ¿Cuál elegís y por qué? ¿Qué problema concreto aparece si elegís mal?</p>
+<p><b>2.</b> ¿Por qué el retroceso exige que los puntos de comprobación <b>no se sobrescriban</b>? Armá un ejemplo corto con un proceso que hace checkpoints en t = 10, 20 y 30, y que tomó el recurso conflictivo en t = 15.</p>
+<h3>Corrección del tema 5</h3>
+<p><b>Pregunta 1: ✅ correcta.</b> Elegiste bien: el compilador <b>se puede re-ejecutar sin efectos</b>.</p>
+<p>Precisión de examen: si matás la transferencia <b>a mitad</b>, el problema aparece <b>antes</b> de re-ejecutarla. Quedó <b>debitada una cuenta y no acreditada la otra</b>, y la plata «desapareció». Si después la re-ejecutás, <b>debita dos veces</b>. Son los dos efectos de matar un proceso que modifica <b>datos persistentes</b>.</p>
+<p><b>Pregunta 2: ✅ correcta.</b> Volvés a <b>t = 10</b>, el último checkpoint <b>anterior</b> a t = 15.</p>
+<p>Para cerrar la idea: si se sobrescribieran, solo existiría el de <b>t = 30</b>, que <b>ya tiene el recurso</b>. Volver ahí no libera nada y el retroceso no sirve.</p>
+<hr/>
+<hr/>
+<h2>Tema 6 — Trayectorias y estados seguros</h2>
+<h4>El cambio de enfoque</h4>
+<p>Hasta acá <b>dejábamos</b> que pasara y después lo arreglábamos. Ahora el SO <b>decide antes de cada asignación</b>: «¿si te lo doy, puedo garantizar que todos terminen?».</p>
+<p>⚠️ Se puede, pero <b>solo si se conoce información de antemano</b>: el <b>máximo</b> que va a pedir cada proceso.</p>
+<h4>1) Trayectorias de recursos (fig. 6-8)</h4>
+<p>Dos procesos, una <b>impresora</b> y un <b>trazador</b>:</p>
+<pre>  A: I1 pide impresora · I2 pide trazador · I3 libera impresora · I4 libera trazador
+  B: I5 pide trazador  · I6 pide impresora · I7 libera trazador · I8 libera impresora</pre>
+<pre>   B ↑                                    u (ambos terminaron)
+  I8 ┤        ░░░░░░░░░
+  I7 ┤        ░░ imp ░░▓▓▓▓▓
+  I6 ┤      ┌───┐░░░░░▓▓▓▓▓      ░ = los dos con impresora (imposible)
+  I5 ┤      │ ✖ │▓▓ traz ▓▓      ▓ = los dos con trazador (imposible)
+     ┤  t●  └───┘                ✖ = cuadro INSEGURO
+     ┤   │
+   p └───┴──┬───┬───┬───┬────── A →
+           I1  I2  I3  I4</pre>
+<ul><li>Cada <b>punto</b> es un estado conjunto. Con <b>una CPU</b> solo te movés <b>→</b> (corre A) o <b>↑</b> (corre B), nunca en diagonal ni para atrás.</li><li>El cuadro <b>I1–I2 × I5–I6</b> es el estado en que A tiene la impresora (sin el trazador) y B tiene el trazador (sin la impresora). Si entrás, llegás sí o sí a la esquina <b>I2 × I6</b>: <b>interbloqueo</b>.</li><li><b>En el punto t</b>, B pide el trazador. Si el SO se lo da, entra al cuadro. Lo correcto es <b>suspender a B</b> hasta que A pase I4.</li></ul>
+<p>⚠️ El método gráfico <b>no escala</b>: con n procesos serían n dimensiones. Sirve como <b>intuición</b>.</p>
+<h4>2) Estados seguros e inseguros (fig. 6-9 y 6-10) ★★★</h4>
+<div class="clave">Un estado es <b>seguro</b> si existe <b>algún orden</b> en el que todos los procesos pueden terminar, <b>aunque todos pidieran su máximo de golpe</b>.</div>
+<p><b>Fig. 6-9(a)</b>, con 10 instancias de <b>un</b> recurso:</p>
+<pre>       Tiene  Máx  Necesita
+  A      3     9      6
+  B      2     4      2      ← libres: 10 − 7 = 3
+  C      2     7      5</pre>
+<table><tr><th>Paso</th><th>Corre</th><th>Libres antes → después</th></tr><tr><td>1</td><td><b>B</b> necesita 2 ≤ 3 ✔, termina y devuelve 4</td><td>3 → 1 → <b>5</b></td></tr><tr><td>2</td><td><b>C</b> necesita 5 ≤ 5 ✔, termina y devuelve 7</td><td>5 → 0 → <b>7</b></td></tr><tr><td>3</td><td><b>A</b> necesita 6 ≤ 7 ✔</td><td>→ <b>10</b></td></tr></table>
+<p><b>Seguro: B, C, A.</b> ✔</p>
+<p><b>Fig. 6-10(b):</b> el mismo estado, pero <b>A pide 1 más y se lo dan</b> (A tiene 4, libres 2):</p>
+<pre>  B necesita 2 ≤ 2 ✔ → termina → libres 4
+  A necesita 5 &gt; 4 ✖     C necesita 5 &gt; 4 ✖     → ¡atorados!  INSEGURO</pre>
+<p>En retrospectiva, <b>la petición de A no debió otorgarse</b>.</p>
+<h4>⚠️ La frase que más se toma: inseguro ≠ interbloqueo</h4>
+<p>Desde (b) el sistema <b>puede seguir corriendo</b> un rato, e incluso B puede terminar. También puede pasar que A <b>libere</b> algo antes de pedir más, y ahí todos zafan.</p>
+<p>La diferencia es otra:</p>
+<ul><li>desde un estado <b>seguro</b>, el SO <b>garantiza</b> que todos terminan;</li><li>desde un estado <b>inseguro</b>, <b>no puede garantizarlo</b>.</li></ul>
+<p>🧠 <b>Analogía:</b> inseguro es estar en la banquina con el auto patinando. Todavía no chocaste, pero ya no podés asegurar que no vas a chocar.</p>
+<p>📖 <i>Tanenbaum 6.5.1–6.5.2, págs. 448–452 · Resumen de la cátedra U6, 6.5.</i></p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> Hay <b>12 instancias</b> de un recurso:</p>
+<pre>       Tiene  Máx
+  A      5    10
+  B      2     4
+  C      2     9</pre>
+<p>(a) ¿El estado es seguro? Si lo es, dá la secuencia con los libres en cada paso. (b) Ahora <b>C pide 1 más</b>. Si se lo dan, ¿el estado sigue siendo seguro? ¿El SO debería otorgarlo?</p>
+<p><b>2.</b> Verdadero o falso, justificando: <i>«Si el sistema está en un estado inseguro, tarde o temprano se va a producir un interbloqueo»</i>.</p>
+<h3>Corrección del tema 6</h3>
+<p><b>1(a): ✅ correcta.</b> Seguro, con la secuencia <b>B → A → C</b> y libres 3 → 5 → 10 → 12.</p>
+<p>Para el examen, mostrá también el <b>paso intermedio</b> de cada préstamo: «a B le presto 2 → quedan 1 → B termina y devuelve 4 → quedan 5». Ahí está el puntaje del procedimiento.</p>
+<p><b>1(b): 🟡 la conclusión es correcta, pero hay dos cuentas mal y falta una respuesta.</b></p>
+<pre> C pide 1 → A 5/10, B 2/4, C 3/9 → libres 2
+ B necesita 2 ≤ 2 ✔ → quedan 0 → B termina y devuelve 4 → libres 4   (vos pusiste 2)
+ A necesita 5 &gt; 4 ✖      C necesita 9 − 3 = 6 &gt; 4 ✖                (vos pusiste 5)
+ → INSEGURO</pre>
+<ul><li>⚠️ C ya tiene <b>3</b> después del pedido, así que necesita <b>6</b>, no 5. Recalculá <b>Necesita = Máx − Tiene</b> con el estado <b>nuevo</b>.</li><li>Faltó responder: <b>¿el SO lo otorga? No.</b> El banquero <b>posterga</b> a C (queda esperando) y el estado vuelve a ser el seguro de antes.</li></ul>
+<p><b>2: ✅ correcta.</b> Es falso: inseguro <b>no garantiza</b> que todos terminen, pero tampoco garantiza el interbloqueo. Un proceso puede liberar antes de pedir su máximo.</p>
+<hr/>
+<hr/>
+<h2>Tema 7 — El algoritmo del banquero, un recurso</h2>
+<h4>La intuición (Dijkstra, 1965)</h4>
+<p>Un <b>banquero de pueblo</b> les da <b>líneas de crédito</b> a sus clientes. Sabe que no todos van a pedir el máximo a la vez, así que reserva <b>menos plata</b> que la suma de los créditos.</p>
+<p>Cada vez que un cliente pide plata, el banquero se pregunta: <b>«si se la doy, ¿sigo pudiendo garantizar que todos terminen?»</b></p>
+<ul><li>Sí → <b>la otorga</b>.</li><li>No → <b>la posterga</b>: el cliente espera, no se lo echa.</li></ul>
+<pre>  cliente = proceso · plata = unidades del recurso · línea de crédito = máximo</pre>
+<h4>El algoritmo</h4>
+<pre> Ante cada petición:
+ 1. SIMULAR que se otorga.
+ 2. Verificar si el estado resultante es SEGURO (lo del tema 6).
+ 3. Seguro → otorgar.   Inseguro → POSTERGAR (el proceso espera).</pre>
+<h4>Ejemplo del libro: fig. 6-11</h4>
+<p>Hay 10 unidades. Los máximos suman 22: el banquero reserva menos que la suma.</p>
+<pre>     (a)                (b)                 (c)  B pide 1 más
+   Tiene Máx          Tiene Máx           Tiene Máx
+ A   0    6         A   1    6          A   1    6
+ B   0    5         B   1    5          B   2    5
+ C   0    4         C   2    4          C   2    4
+ D   0    7         D   4    7          D   4    7
+ Libres 10          Libres 2            Libres 1
+   SEGURO             SEGURO              INSEGURO
+                   (C necesita 2 ✔)     (nadie necesita ≤ 1)</pre>
+<p>En (b), si B pide una más, el banquero <b>no se la da</b>: B espera.</p>
+<h4>★ Formato de la cátedra: así se toma en el examen</h4>
+<table><tr><th>Cátedra</th><th>Libro</th></tr><tr><td><b>créditos</b></td><td>máximo</td></tr><tr><td><b>asignados</b></td><td>tiene</td></tr><tr><td><b>reserva</b></td><td>unidades totales del recurso</td></tr><tr><td><b>diagrama de estado</b></td><td>la tabla Tiene / Máx / Necesita + libres</td></tr><tr><td>«se reserva el <b>50 % de los créditos</b>»</td><td>total = (Σ créditos) / 2</td></tr></table>
+<p><b>Ejercicio del parcial, resuelto como para entregarlo:</b></p>
+<div class="clave">Créditos A = 4, B = 6, C = 4. Asignados A = 2, B = 1, C = 3. Reserva = 8.</div>
+<pre> Diagrama de estado            Libres = 8 − (2+1+3) = 2
+       Tiene  Máx  Necesita
+   A     2     4      2
+   B     1     6      5
+   C     3     4      1</pre>
+<table><tr><th>Paso</th><th>Proceso</th><th>¿Necesita ≤ Libres?</th><th>Libres</th></tr><tr><td>1</td><td><b>C</b></td><td>1 ≤ 2 ✔ → presto 1 (quedan 1), C termina y devuelve 4</td><td><b>5</b></td></tr><tr><td>2</td><td><b>A</b></td><td>2 ≤ 5 ✔ → presto 2 (quedan 3), A termina y devuelve 4</td><td><b>7</b></td></tr><tr><td>3</td><td><b>B</b></td><td>5 ≤ 7 ✔ → presto 5 (quedan 2), B termina y devuelve 6</td><td><b>8</b> ✔ = reserva</td></tr></table>
+<p><b>Conclusión: estado SEGURO, secuencia C → A → B.</b></p>
+<p><b>«¿Y si A y B reclaman 1 unidad más cada uno?»</b></p>
+<pre>       Tiene  Máx  Necesita
+   A     3     4      1
+   B     2     6      4        Libres = 8 − 8 = 0
+   C     3     4      1        → nadie puede → INSEGURO</pre>
+<p>🧠 <b>El detalle fino:</b> el banquero atiende <b>de a una</b> petición.</p>
+<ul><li>Si <b>A</b> pide primero, queda libres 1 y C puede terminar → seguro → <b>se otorga</b>.</li><li>Después <b>B</b> pide → libres 0 → inseguro → <b>B se posterga</b>.</li><li>Otorgar <b>las dos</b> lleva a inseguro, y eso es lo que el enunciado quiere que digas.</li></ul>
+<p>⚠️ <b>Errores típicos:</b></p>
+<ul><li>olvidar <b>recalcular Necesita</b> después de la petición (lo que te pasó recién);</li><li>terminar sin la <b>secuencia</b> ni los <b>libres de cada paso</b>;</li><li>decir «interbloqueo» cuando es «<b>inseguro</b>».</li></ul>
+<h4>⚠️ Límites del banquero (pág. 453)</h4>
+<p>Casi nadie lo usa en la práctica, porque:</p>
+<ul><li>los procesos <b>rara vez conocen su máximo</b> de antemano;</li><li><b>la cantidad de procesos cambia</b> todo el tiempo;</li><li><b>los recursos pueden desaparecer</b> (por ejemplo, una cinta que se rompe).</li></ul>
+<p>📖 <i>Tanenbaum 6.5.3, págs. 452–453 · Resumen de la cátedra U6, 6.5.</i></p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1. Ejercicio del final:</b> créditos A = 4, B = 6, C = 4, asignados 2, 1, 3, y <b>«se reserva el 50 % de los créditos»</b>.</p>
+<ul><li>(a) ¿Cuánto vale la reserva?</li><li>(b) Armá el diagrama de estado y decí si es seguro, con la secuencia y los libres.</li><li>(c) Si <b>A</b> pide 1 unidad, ¿el banquero la otorga? ¿Y si la pide <b>B</b>?</li></ul>
+<p>Resolvelo a mano primero y después comprobalo en el simulador.</p>
+<p><b>2. Una consulta, no es pregunta de examen.</b> En una foto de examen hay un banquero con <b>Round Robin</b>:</p>
+<div class="clave">Créditos A = 7, B = 3, C = 3, D = 1; reserva 50 %. Secuencia de ejecución <b>A B C | D A B C | D A | B D A D A</b>. «La selección sobre la secuencia del Round Robin para la aplicación del banquero es <b>3-4-2</b>».</div>
+<p>Mi lectura es esta:</p>
+<ul><li>cada letra es <b>un pedido de 1 unidad</b> de ese proceso;</li><li>los cortes «3-4-2» son los <b>momentos en que se arma una matriz</b> (después de 3 pedidos, de 4 más y de 2 más).</li></ul>
+<p>Esa convención <b>no está en el libro ni en el resumen</b>. ¿La profe la explicó así? ¿Tenés la resolución en tus apuntes o en algún parcial resuelto? Si me la confirmás, la resolvemos juntos y la agrego al simulador.</p>
+<h3>Corrección de la pregunta 1</h3>
+<p><b>(a): ❌ La reserva es 7, no 8.</b></p>
+<pre> "50 % de los créditos" = (4 + 6 + 4) / 2 = 14 / 2 = 7</pre>
+<p>⚠️ Ese 8 era la reserva del <b>parcial</b>, que es otro ejercicio con los mismos créditos. El error arrastra todo lo demás, porque con 7 el resultado <b>cambia por completo</b>.</p>
+<p><b>(b): con reserva 7, libres = 7 − 6 = 1.</b></p>
+<ul><li>🟡 Tu secuencia A → C → B funcionaba con 8, pero <b>con 1 libre A no puede arrancar</b>, porque necesita 2.</li></ul>
+<table><tr><th>Paso</th><th>Proceso</th><th>Necesita ≤ Libres</th><th>Libres</th></tr><tr><td>1</td><td><b>C</b></td><td>1 ≤ 1 ✔, termina y devuelve 4</td><td>0 + 4 = <b>4</b></td></tr><tr><td>2</td><td><b>A</b></td><td>2 ≤ 4 ✔, termina y devuelve 4</td><td>2 + 4 = <b>6</b></td></tr><tr><td>3</td><td><b>B</b></td><td>5 ≤ 6 ✔, termina y devuelve 6</td><td>1 + 6 = <b>7</b> ✔</td></tr></table>
+<p>Seguro: <b>C → A → B</b>.</p>
+<p><b>(c): ❌ Con reserva 7, el banquero no otorga ninguna de las dos.</b></p>
+<ul><li>Si A pide 1: queda A = 3, libres <b>0</b>, y las necesidades son 1, 5 y 1 → nadie puede → <b>inseguro → se posterga A</b>.</li><li>Si B pide 1: lo mismo, libres 0 → <b>se posterga B</b>.</li></ul>
+<p>🧠 <b>La idea del ejercicio:</b> con la reserva <b>justa</b> (libre 1), cualquier préstamo deja al banquero sin margen. Es la diferencia entre el parcial (8: otorga A y posterga B) y el final (7: posterga los dos).</p>
+<p>⚠️ Anotado para tu mapa: <b>«50 % de los créditos» = Σ créditos / 2</b>. Leé bien qué reserva usa cada enunciado.</p>
+<hr/>
+<h3>El banquero con Round Robin: lo resolvemos juntos</h3>
+<p><b>Antes de arrancar, una advertencia honesta:</b> la convención «3-4-2» <b>no está en el libro ni en el resumen de la cátedra</b>, así que no puedo decirte cómo la corrige la profe. Lo que sí podemos hacer es lo que harías en el examen ante un enunciado ambiguo: <b>escribir los supuestos</b> y resolver de forma coherente con ellos. 👉 <b>Igual preguntale a la profe o a un compañero</b> cómo lo resuelven.</p>
+<h4>El enunciado, traducido</h4>
+<pre> Créditos:  A = 7   B = 3   C = 3   D = 1      Σ = 14
+ Reserva:   50 % → 7
+ Secuencia: A B C | D A B C | D A | B D A D A
+             ─────   ───────   ───   ─────────
+            Matriz 1  Matriz 2  Mat 3  Matriz 4 ("implícita")
+              (3)       (4)      (2)    (el resto)</pre>
+<p>Los cortes «|» coinciden exactamente con <b>3-4-2</b>: es <b>dónde se arma cada matriz</b> (diagrama de estado).</p>
+<h4>Los supuestos</h4>
+<ol><li><b>Cada letra es un turno</b> del RR. En su turno, el proceso <b>pide 1 unidad</b>.</li><li>Si en su turno el proceso <b>ya completó su crédito</b>, en ese turno <b>termina y devuelve todo</b> («devoluciones según la secuencia»). Si aparece de nuevo después, vuelve a pedir desde cero.</li><li>Antes de cada préstamo, el <b>banquero</b> verifica seguridad. Si el estado quedaría inseguro (o no hay libres), la <b>solicitud no se cumple</b> y el proceso queda <b>bloqueado</b>.</li><li>Según la nota del enunciado, <b>primero se atiende la demanda de la secuencia</b> y después, si hay lugar, a los bloqueados.</li></ol>
+<p>🧠 <b>El supuesto 2 explica por qué D aparece 4 veces con crédito 1:</b> pide, devuelve, pide, devuelve.</p>
+<h4>Matriz 1: turnos A B C (la hago yo)</h4>
+<table><tr><th>Turno</th><th>Pedido</th><th>¿Seguro si se otorga?</th><th>Resultado</th></tr><tr><td>A</td><td>A pide 1</td><td>libres 6: D(1) → B(3) → C(3) → A(6) ✔</td><td><b>otorgado</b></td></tr><tr><td>B</td><td>B pide 1</td><td>libres 5: D → B(2) → C(3) → A(6) ✔</td><td><b>otorgado</b></td></tr><tr><td>C</td><td>C pide 1</td><td>libres 4: D → B(2) → C(2) → A(6) ✔</td><td><b>otorgado</b></td></tr></table>
+<pre> Diagrama de estado — Matriz 1
+        Tiene  Créd  Necesita
+   A      1     7       6
+   B      1     3       2
+   C      1     3       2         Libres = 7 − 3 = 4
+   D      0     1       1
+ Verificación: D(1≤4) → 4 · B(2≤4) → 5 · C(2≤5) → 6 · A(6≤6) → 7 ✔
+ Conclusión: SEGURO (D → B → C → A). Sin solicitudes rechazadas ni devoluciones.</pre>
+<p>Lo verifiqué con el motor del simulador.</p>
+<hr/>
+<h4>Ahora vos: Matriz 2 (turnos <b>D A B C</b>) y Matriz 3 (turnos <b>D A</b>)</h4>
+<p>Partí del estado de la Matriz 1 y, turno por turno:</p>
+<ol><li>¿Qué pide o devuelve cada uno?</li><li>¿El banquero lo otorga? Justificá con la verificación (libres y orden).</li><li>Al final de cada matriz, el <b>diagrama de estado</b>, si es <b>seguro o inseguro</b>, las <b>devoluciones</b> y las <b>solicitudes no cumplidas</b>.</li></ol>
+<p>💡 <b>Pista para la Matriz 3:</b> en el turno de D, fijate si D <b>ya completó su crédito</b> (supuesto 2). Y en el turno de A, mirá bien cuántos libres quedan. Ahí aparece lo interesante del ejercicio.</p>
+<p>Podés ir comprobando cada pedido en el simulador del banquero:</p>
+<ul><li>cargá 4 procesos, créditos 7, 3, 3, 1 y reserva 7;</li><li>usá los botones «X pide 1».</li></ul>
+<p>Las devoluciones todavía no las hace solo. Si los supuestos te cierran, después le agrego un modo «secuencia Round Robin» que arme las 4 matrices automáticamente.</p>
+<p>Dale, seguimos. Te dejo los supuestos del Round Robin anotados para preguntarle a la profe. Si después aparece la resolución oficial, la cargamos.</p>
+<hr/>
+<hr/>
+<h2>Tema 8 — El banquero con varios recursos</h2>
+<h4>La intuición</h4>
+<p>Es <b>el algoritmo de detección del tema 4</b>, pero usado <b>antes</b> de prestar y con «lo que le <b>falta</b> para su máximo» en lugar de «lo que pide ahora».</p>
+<pre>  DETECCIÓN (tema 4)                 BANQUERO (tema 8)
+  ¿ya estamos trabados?              ¿si presto esto, puedo garantizar que todos terminan?
+  R = petición actual                R = Máx − C  (lo que todavía puede pedir)
+  no marcados = INTERBLOQUEADOS      no marcados → estado INSEGURO → NO PRESTAR</pre>
+<h4>Las estructuras (fig. 6-12)</h4>
+<pre>  E = existentes      P = poseídos (Σ columnas de C)      A = disponibles = E − P
+  C = asignados (matriz de la izquierda)
+  R = recursos que todavía NECESITA cada proceso (matriz de la derecha)</pre>
+<h4>El algoritmo (3 pasos, igual que en la detección)</h4>
+<pre> 1. Buscar una fila de R ≤ A. Si no hay ninguna → el estado es INSEGURO
+    (algún proceso podría no terminar nunca).
+ 2. Suponer que ese proceso pide todo, termina y devuelve: A = A + su fila de C.
+    Marcarlo.
+ 3. Repetir hasta que todos estén marcados (SEGURO) o nadie pueda avanzar (INSEGURO).</pre>
+<h4>Ejemplo del libro: fig. 6-12 ★</h4>
+<p>Recursos: Cintas, Plotters, Impresoras y CD-ROM.</p>
+<pre> E = (6 3 4 2)    P = (5 3 2 2)    A = (1 0 2 0)
+
+         C (asignados)        R (necesita)
+   A      3 0 1 1               1 1 0 0
+   B      0 1 0 0               0 1 1 2
+   C      1 1 1 0               3 1 0 0
+   D      1 1 0 1               0 0 1 0
+   E      0 0 0 0               2 1 1 0</pre>
+<table><tr><th>Paso</th><th>A disponible</th><th>¿Quién?</th><th>A después</th></tr><tr><td>1</td><td>(1 0 2 0)</td><td><b>D</b>: (0 0 1 0) ≤ ✔</td><td>+ (1 1 0 1) = <b>(2 1 2 1)</b></td></tr><tr><td>2</td><td>(2 1 2 1)</td><td><b>A</b>: (1 1 0 0) ≤ ✔</td><td>+ (3 0 1 1) = <b>(5 1 3 2)</b></td></tr><tr><td>3</td><td>(5 1 3 2)</td><td><b>B</b>: (0 1 1 2) ≤ ✔</td><td>+ (0 1 0 0) = <b>(5 2 3 2)</b></td></tr><tr><td>4</td><td>(5 2 3 2)</td><td><b>C</b>: (3 1 0 0) ≤ ✔</td><td>+ (1 1 1 0) = <b>(6 3 4 2)</b></td></tr><tr><td>5</td><td>(6 3 4 2)</td><td><b>E</b>: (2 1 1 0) ≤ ✔</td><td><b>(6 3 4 2)</b> = E ✔</td></tr></table>
+<p><b>Seguro.</b> Fijate que al final A = E, la misma autoverificación del tema 4.</p>
+<p><b>Ahora llegan dos peticiones:</b></p>
+<p><b>1) B pide una impresora.</b></p>
+<pre> C_B = (0 1 1 0)   R_B = (0 1 0 2)   A = (1 0 1 0)
+ D: (0 0 1 0) ≤ (1 0 1 0) ✔ → A = (2 1 1 1) → A ✔ → … → SEGURO → se OTORGA ✔</pre>
+<p><b>2) Después, E pide la última impresora.</b></p>
+<pre> A = (1 0 0 0)
+ A: necesita un plotter ✖ · B: plotter ✖ · C: plotter ✖ · D: impresora ✖ · E: plotter ✖
+ → nadie puede → INSEGURO → se POSTERGA a E ✖</pre>
+<p>⚠️ El banquero <b>no le da</b> la impresora a E y E <b>espera</b>. No es un interbloqueo: es una petición postergada.</p>
+<h4>⚠️ Por qué casi no se usa (pág. 454)</h4>
+<p>El libro dice que es <b>«maravilloso en teoría» pero «inútil en la práctica»</b>:</p>
+<ol><li>los procesos rara vez saben su <b>máximo</b> de antemano;</li><li><b>la cantidad de procesos cambia</b> todo el tiempo;</li><li><b>los recursos pueden desaparecer</b>: un disco que falla.</li></ol>
+<p>Por eso los sistemas reales usan el <b>avestruz</b> o la <b>prevención</b>.</p>
+<p>📖 <i>Tanenbaum 6.5.4, págs. 453–454 · Resumen de la cátedra U6, 6.5.</i></p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> Sobre el estado <b>original</b> de la fig. 6-12, <b>A pide la última cinta</b> que queda libre.</p>
+<ul><li>¿Cuánto queda A después del préstamo?</li><li>¿Cómo quedan la fila de C y la fila de R del proceso A?</li><li>¿El estado resultante es seguro? Mostrá la secuencia con el vector A en cada paso.</li></ul>
+<p>Pista: es el problema 19 del libro, y podés comprobarlo editando las matrices en el simulador.</p>
+<p><b>2.</b> Verdadero o falso, justificando: <i>«Detección y banquero son el mismo algoritmo, así que si la detección dice "no hay interbloqueo", el banquero diría "estado seguro" con las mismas matrices»</i>. ¿Qué tiene de engañosa la frase?</p>
+<h3>Corrección del tema 8</h3>
+<p><b>1(a) y 1(b): ✅ correctas.</b> A = (0 0 2 0), la fila de C de A = (4 0 1 1) y su fila de R = (0 1 0 0).</p>
+<p><b>1(c): ❌ Es SEGURO.</b> Calculaste bien el primer paso, pero te frenaste antes de tiempo:</p>
+<pre> A = (0 0 2 0)
+ D: (0 0 1 0) ≤ ✔ → A = (0 0 2 0) + (1 1 0 1) = (1 1 2 1)   ← hasta acá llegaste ✔
+ A: (0 1 0 0) ≤ (1 1 2 1) ✔ → + (4 0 1 1) = (5 1 3 2)      ← ¡A sí puede!
+ B: (0 1 1 2) ≤ ✔ → (5 2 3 2)
+ C: (3 1 0 0) ≤ ✔ → (6 3 4 2)
+ E: (2 1 1 0) ≤ ✔ → (6 3 4 2) = E ✔</pre>
+<p>⚠️ <b>Cuando creas que nadie puede, revisá fila por fila</b>, componente por componente. Justo el proceso que acaba de pedir quedó con un R chico: solo le falta 1 plotter, y después de D hay 1.</p>
+<p><b>2: ❌ Es falso, pero la razón no es esa.</b> La <b>detección sí dice</b> si hay interbloqueo: ese es su trabajo. Lo engañoso de la frase es otra cosa:</p>
+<ul><li><b>Detección</b> usa R = <b>lo que piden ahora</b>.</li><li><b>Banquero</b> usa R = <b>Máx − C</b>, el <b>peor caso</b>: lo que todavía <b>podrían</b> llegar a pedir.</li></ul>
+<p>Las matrices <b>no son las mismas</b>. Un estado puede no tener interbloqueo hoy (detección OK) y aun así ser <b>inseguro</b>, si mañana todos piden su máximo.</p>
+<p>🧠 Misma mecánica, <b>distinta pregunta</b>: «¿estamos trabados?» contra «¿puedo garantizar que nunca nos trabemos?».</p>
+<hr/>
+<hr/>
+<h2>Tema 9 — Prevención</h2>
+<h4>La intuición</h4>
+<p>El banquero es casi impráctico, porque necesita los máximos de antemano. La alternativa: <b>diseñar el sistema para que una de las 4 condiciones nunca se cumpla</b>. Así el interbloqueo es <b>estructuralmente imposible</b>.</p>
+<p>🧠 Volvé a <b>«Ex-Con-No-Cir»</b>: un ataque por cada condición.</p>
+<table><tr><th>#</th><th>Condición</th><th>Se ataca con…</th><th>+</th><th>−</th></tr><tr><td>1</td><td><b>Exclusión mutua</b></td><td><b>spooling</b>: solo el demonio usa la impresora</td><td>nadie compite por la impresora real</td><td>no todo es spooleable (tabla de procesos); el problema <b>se traslada</b> al disco de spool</td></tr><tr><td>2</td><td><b>Contención y espera</b></td><td><b>pedir todo al principio</b> (o soltar todo antes de pedir algo nuevo)</td><td>nadie espera reteniendo</td><td>no saben qué van a necesitar; <b>desperdicio</b> de recursos</td></tr><tr><td>3</td><td><b>No apropiativa</b></td><td><b>quitar recursos</b> a la fuerza (o virtualizarlos)</td><td>sirve con recursos apropiativos</td><td>imposible con <b>registros de BD</b> o <b>tablas del SO</b></td></tr><tr><td>4</td><td><b>Espera circular</b> ★</td><td><b>numerar los recursos</b>, pedir en orden <b>creciente</b></td><td><b>el grafo nunca tiene ciclos</b></td><td>difícil encontrar un orden que le sirva a todos</td></tr></table>
+<h4>La numeración en detalle (fig. 6-13), lo más preguntado</h4>
+<pre>  1 imagesetter   2 escáner   3 trazador   4 unidad de cinta   5 CD-ROM
+
+  Regla: si tenés el recurso j, solo podés pedir k &gt; j.
+
+  ¿Por qué no hay ciclo?   A tiene i y pide j;  B tiene j y pide i.
+     A pidió j  ⇒  i &lt; j
+     B pidió i  ⇒  j &lt; i       ⇒  CONTRADICCIÓN → no puede pasar
+  Con muchos procesos: el que tiene el recurso de número MÁS ALTO
+  nunca espera a nadie "más bajo" → termina → libera → avanza la cadena.</pre>
+<p>🔗 <b>Es lo que hiciste en el tema 1</b> con el ciclo de 3: que C pida R1 antes que R3 es exactamente esta regla.</p>
+<p>⚠️ <b>Variante descartada:</b> «solo un recurso por vez». No sirve, porque no podrías copiar de una cinta a la impresora.</p>
+<p>⚠️ <b>Según la cátedra:</b> el ataque a la espera circular es <b>«el más usado conceptualmente»</b>, pero definir un orden válido para todos los recursos <b>suele ser impracticable</b>.</p>
+<h4>Prevenir contra evitar: no las confundas</h4>
+<pre>  PREVENIR (tema 9)                       EVITAR (temas 6–8)
+  negar una condición SIEMPRE,            decidir CASO POR CASO
+  por diseño                              si prestar o no
+  no necesita saber máximos               necesita los máximos (banquero)</pre>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> Un programa transfiere plata con <code>down(cuenta_origen); down(cuenta_destino);</code>. Si Ana le transfiere a Beto y <b>al mismo tiempo</b> Beto le transfiere a Ana, se pueden trabar.</p>
+<ul><li>¿Qué condición de Coffman conviene atacar?</li><li>¿Cómo cambiarías el código usando el <b>número de cuenta</b>?</li></ul>
+<p><b>2.</b> Un compañero dice: <i>«El spooling ataca la no apropiación, porque el SO le saca la impresora al proceso»</i>. ¿Qué está mal? ¿En qué caso el spooling <b>igual</b> puede terminar en interbloqueo?</p>
+<h3>Corrección del tema 9</h3>
+<p><b>1: ✅ Correcta.</b> Atacar la espera circular con un orden global es justo lo que corresponde, y el código está bien. Dos detalles de examen:</p>
+<ul><li>⚠️ <b>El caso borde:</b> si <code>origen == destino</code> (alguien se transfiere a sí mismo), tu <code>else</code> hace <code>down</code> dos veces sobre el <b>mismo</b> semáforo y el proceso <b>se traba solo</b>. Hay que tratarlo aparte: un solo <code>down</code>, o no transferir.</li><li>🧠 El orden en que hacés los <code>up</code> <b>no importa</b>. Lo único que rompe el ciclo es el orden de los <code>down</code>.</li></ul>
+<p><b>2: ✅ Correcta.</b> Te sumo el detalle exacto del libro. El demonio <b>no empieza a imprimir hasta que el archivo está completo</b>. Si A y B llenan el disco de spool <b>a medias</b>, ninguno puede terminar de escribir y el demonio no imprime ninguno de los dos. Hay interbloqueo <b>sobre el disco</b>: el problema se trasladó, no desapareció.</p>
+<hr/>
+<hr/>
+<h2>Tema 10 — Otras cuestiones: dos fases, comunicación, bloqueo activo e inanición</h2>
+<p>⚠️ <b>Este tema no está en el resumen de la cátedra</b>, que llega hasta 6.6. Lo que sigue sale <b>solo del Tanenbaum</b>. Igual conviene saberlo, sobre todo la diferencia entre <b>interbloqueo, bloqueo activo e inanición</b>: es el problema 29 del libro, un clásico de pregunta teórica.</p>
+<h4>10.1 Bloqueo de dos fases (bases de datos)</h4>
+<pre>  FASE 1: bloquear TODOS los registros, de a uno     (no se hace trabajo real)
+          └─ si uno ya está bloqueado → LIBERAR TODO y empezar de nuevo la fase 1
+  FASE 2: hacer las actualizaciones y liberar los bloqueos</pre>
+<ul><li>🔗 Es pariente de <b>«pedir todo al principio»</b> (tema 9, contención y espera).</li><li>⚠️ Si la versión <b>no libera ni reinicia</b> al encontrar un registro bloqueado, <b>puede haber interbloqueo</b>.</li><li>− Solo sirve si el programa puede <b>cortarse y reiniciarse</b> sin daño. No sirve si ya mandó mensajes por la red, actualizó archivos o es un sistema de tiempo real.</li></ul>
+<h4>10.2 Interbloqueo de comunicaciones</h4>
+<pre>  A ──petición──X (se pierde)       B
+  A: bloqueado esperando respuesta  B: bloqueado esperando petición</pre>
+<ul><li><b>No hay recursos a la vista</b>, pero cumple la definición: cada uno espera un evento que solo el otro puede provocar.</li><li>❌ No se arregla con ordenamiento de recursos, porque no hay recursos.</li><li>✅ Se rompe con <b>temporizadores</b> (<i>timeouts</i>): si vence el tiempo, se reenvía el mensaje.</li><li>⚠️ El costo: si la respuesta solo venía <b>demorada</b>, el receptor puede recibir el mensaje <b>dos veces</b>. Por ejemplo, un pago duplicado. 🔗 Es la <b>idempotencia</b> del tema 5.</li></ul>
+<h4>10.3 Bloqueo activo (<i>livelock</i>)</h4>
+<pre>  proceso_A: entrar_region(&amp;r1); entrar_region(&amp;r2); ...
+  proceso_B: entrar_region(&amp;r2); entrar_region(&amp;r1); ...
+  // entrar_region SONDEA: si falla, reintenta (ocupado en espera)</pre>
+<p>A tiene r1 y B tiene r2. Los dos <b>siguen ejecutando</b> y gastan su quantum reintentando, pero <b>ninguno progresa</b>.</p>
+<ul><li>🧠 <b>No es interbloqueo</b>, porque nadie está <b>bloqueado</b>. Es <i>funcionalmente equivalente</i>.</li><li>🔗 Usa la <b>espera ocupada</b> de U2.</li><li><b>Ejemplo sorpresa del libro:</b> la tabla de procesos tiene 100 entradas y corren 10 programas que necesitan 12 hijos cada uno. Cuando cada uno creó 9, hay 10 + 90 = 100 y la tabla está llena. Los 10 quedan para siempre en el ciclo «<code>fork</code> falla → espero → reintento».</li><li>UNIX y Windows <b>lo ignoran</b> (<b>avestruz</b>, 🔗 tema 3): prefieren un bloqueo activo ocasional antes que restringir a todos.</li></ul>
+<h4>10.4 Inanición (<i>starvation</i>)</h4>
+<ul><li>La impresora se le da siempre al <b>archivo más corto</b>. Si llegan trabajos cortos sin parar, el archivo enorme <b>nunca</b> la obtiene.</li><li><b>No hay interbloqueo</b>: los demás sí avanzan, el problema es la <b>política</b>.</li><li>✅ Se evita con <b>FCFS</b>: el que espera hace más tiempo pasa primero, y con el tiempo todo proceso llega a ser el más antiguo.</li><li>🔗 Es lo mismo que <b>SJF/SRTF</b> en planificación de CPU (U2).</li></ul>
+<h4>🧠 El cuadro que te van a pedir</h4>
+<table><tr><th></th><th>¿Los procesos están bloqueados?</th><th>¿Alguien progresa?</th><th>¿Por qué pasa?</th><th>Solución típica</th></tr><tr><td><b>Interbloqueo</b></td><td><b>Sí</b>, todos los del conjunto</td><td>No (nadie del conjunto)</td><td>espera circular de recursos o eventos</td><td>prevenir, evitar, detectar, avestruz</td></tr><tr><td><b>Bloqueo activo</b></td><td><b>No</b>, ejecutan (sondeo)</td><td>No</td><td>reintentos que chocan entre sí</td><td>esperas aleatorias, orden de adquisición</td></tr><tr><td><b>Inanición</b></td><td>Puede estar listo o esperando</td><td><b>Sí, los demás</b></td><td>política de asignación injusta</td><td>FCFS / envejecimiento</td></tr></table>
+<p>📖 <i>Tanenbaum 6.7.1–6.7.4, págs. 457–461; fig. 6-16. No figura en el resumen de la cátedra.</i></p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> Clasificá cada caso como <b>interbloqueo, bloqueo activo o inanición</b>, y justificá en una línea:</p>
+<ul><li>(a) Dos personas se cruzan en un pasillo angosto. Las dos se corren a la izquierda, después las dos a la derecha, y así sin parar.</li><li>(b) Con prioridades estáticas, un proceso de prioridad baja no llega a ejecutar nunca porque siempre hay procesos de prioridad alta listos.</li><li>(c) Un cliente manda un pedido, el servidor nunca lo recibe y los dos quedan esperando sin timeout.</li></ul>
+<p><b>2.</b> V o F, justificado: <i>«En el bloqueo activo, el planificador ve a los procesos en estado BLOQUEADO, igual que en el interbloqueo.»</i></p>
+<h3>Corrección del tema 10</h3>
+<p><b>1(a) ✅ Bloqueo activo.</b> Te faltó la línea de justificación, que en el examen vale puntos: <i>los dos siguen moviéndose, o sea que ninguno está bloqueado, pero ninguno progresa porque los reintentos chocan entre sí</i>. La solución típica es esperar un tiempo <b>aleatorio</b> antes de reintentar.</p>
+<p><b>1(b) ✅ Inanición.</b> <i>Los procesos de prioridad alta sí avanzan. El de prioridad baja no está trabado: la política lo posterga indefinidamente.</i> Se arregla con <b>envejecimiento</b>: subirle la prioridad a medida que espera (🔗 U2).</p>
+<p><b>1(c) ✅ Interbloqueo</b>, y más exactamente un <b>interbloqueo de comunicación</b>: no hay recursos retenidos, cada uno espera un evento que solo el otro puede provocar. Se rompe con un <b>timeout</b>.</p>
+<p><b>2: 🟡 La F está bien, pero la razón no.</b> Estás mezclando dos cosas:</p>
+<ul><li>En el <b>bloqueo activo</b>, los procesos <b>nunca</b> están BLOQUEADOS. Están <b>LISTO / EJECUCIÓN</b>, gastando quantum en el sondeo. Por eso la frase es falsa.</li><li>En el <b>interbloqueo</b> sí están BLOQUEADOS. Pero el planificador tampoco «ve» el interbloqueo: solo ve estados BLOQUEADO en los BCP, y para saber que hay un ciclo hace falta correr la <b>detección</b> (tema 4).</li></ul>
+<p>🧠 <i>Bloqueo activo: CPU ocupada sin progreso. Interbloqueo: CPU libre sin progreso.</i></p>
+<hr/>
+<hr/>
+<h2>Tema 11 — Casos de estudio: semáforos y Windows</h2>
+<p>⚠️ <b>Antes de empezar.</b> El programa pide «semáforos en Linux», pero <b>el material no trae nada específico de Linux</b>. El libro trata los semáforos en general (2.3.5), y eso es lo que te doy. Lo de Windows sí está: cap. 11.3.1 y 11.4.1. El resumen de la cátedra no cubre ninguno de los dos.</p>
+<h4>11.1 Semáforos (2.3.5, págs. 128–130): el repaso con ojos de interbloqueo</h4>
+<pre>  down(s):  si s &gt; 0 → s--  y sigue
+            si s = 0 → DUERME (sin completar el down)      ┐ todo junto,
+  up(s):    s++ ; si había dormidos → despierta a UNO      ┘ ATÓMICO</pre>
+<ul><li><b>Cómo se logra la atomicidad:</b> son llamadas al sistema que <b>deshabilitan interrupciones</b> un instante. Con varias CPU, cada semáforo se protege con un candado <b>TSL/XCHG</b>.</li><li>⚠️ Esa espera ocupada <b>dura microsegundos</b>. No es lo mismo que un productor esperando a un consumidor.</li><li>🔗 <b>U6:</b> en productor-consumidor (fig. 2-28), si invertís <code>down(&amp;vacias)</code> y <code>down(&amp;mutex)</code>, el productor se duerme <b>con el mutex tomado</b> y el consumidor nunca puede entrar. Es interbloqueo: es el orden de los <code>down</code> del tema 1.</li><li>🔗 <b>U5:</b> cada dispositivo tiene un semáforo en 0. El driver hace <code>down</code> y se bloquea, y el <b>manejador de interrupciones</b> hace <code>up</code>.</li></ul>
+<h4>11.2 Windows: niveles de prioridad de interrupción (11.3.1, págs. 837–839)</h4>
+<p>La CPU solo atiende interrupciones de <b>nivel mayor</b> al que está ejecutando:</p>
+<pre>  nivel ≥ 3 │ ISR de dispositivos   ← lo mínimo: leer el dato, rearmar el dispositivo
+  nivel 2   │ DISPATCH: DPCs        ← el resto del trabajo, "diferido"
+  nivel 0   │ hilos (usuario y kernel normal)</pre>
+<p><b>DPC (<i>Deferred Procedure Call</i>, llamada a procedimiento diferido):</b></p>
+<ol><li>Llega la interrupción del teclado y la ISR <b>solo lee el código de la tecla</b> y rehabilita la interrupción.</li><li>La ISR <b>encola una DPC</b> en la lista de <b>esa CPU</b>.</li><li>Cuando terminan todas las ISR y el nivel baja de 2, se ejecutan las DPC.</li><li>⚠️ Mientras corren DPC, <b>ningún hilo ejecuta</b>. Una DPC larga hace que el sistema parezca lento o que se corte el audio. El trabajo largo se manda a <b>hilos trabajadores</b> (prioridades 12, 13 o 15).</li></ol>
+<p><b>APC (<i>Asynchronous Procedure Call</i>, llamada a procedimiento asíncrona):</b></p>
+<ul><li>Igual que la DPC, difiere trabajo. La diferencia: la DPC corre en el contexto de <b>una CPU</b> (de cualquier hilo que estuviera corriendo), y la APC corre en el contexto de <b>un hilo determinado</b>.</li><li><b>¿Para qué?</b> Para llegar al <b>espacio de usuario del hilo que pidió la E/S</b>. La DPC avisa «terminó la E/S», el sistema de E/S <b>encola una APC</b> a ese hilo y ahí se copian los datos a su búfer.</li><li>La <b>APC de usuario</b> solo se entrega si el hilo está bloqueado en el kernel <b>y</b> marcado como dispuesto a aceptarlas. 🔗 Se parece a una <b>señal</b> de UNIX.</li><li>🔗 <b>U6, lo importante para esta unidad:</b> las APC sirven para <b>terminar hilos de forma segura</b>. Un hilo que entra en una región crítica <b>difiere sus APC antes de tomar candados u otros recursos</b>, así no lo matan <b>mientras retiene un recurso</b>. Ese recurso quedaría tomado para siempre y los demás se trabarían esperándolo.</li></ul>
+<h4>11.3 Windows: objetos despachador y sincronización Win32 (págs. 839–840, 869–870)</h4>
+<p>Todo objeto «esperable» lleva un <b><code>dispatcher_header</code></b>, con dos campos:</p>
+<ul><li>la bandera <b>señalado / no señalado</b>;</li><li>la <b>cola de hilos en espera</b>.</li></ul>
+<p>Lo llevan los semáforos, mutexes, eventos, temporizadores y también los archivos, procesos, hilos y puertos.</p>
+<table><tr><th>Mecanismo</th><th>Crear / usar</th><th>Notas</th></tr><tr><td><b>Semáforo</b></td><td><code>CreateSemaphore</code> · down = <code>WaitForSingleObject</code> · up = <code>ReleaseSemaphore</code></td><td>objeto de kernel, se comparte entre procesos (por manejador o por nombre)</td></tr><tr><td><b>Mutex</b></td><td><code>WaitForSingleObject</code> / <code>ReleaseMutex</code></td><td>semáforo sin contador</td></tr><tr><td><b>Sección crítica</b></td><td><code>EnterCriticalSection</code> / <code>LeaveCriticalSection</code></td><td><b>no</b> es objeto de kernel: arranca en espacio de usuario, <b>más rápida</b>, solo dentro de un proceso</td></tr><tr><td><b>Evento</b></td><td><code>SetEvent</code>, <code>ResetEvent</code>, <code>PulseEvent</code></td><td><i>notificación</i> libera a <b>todos</b>; <i>sincronización</i> libera a <b>uno</b></td></tr></table>
+<ul><li>🔗 <b>U6 (tema 10):</b> <code>WaitForSingleObject</code> acepta un <b>tiempo límite</b>. Es el timeout que rompe esperas eternas. El libro avisa que reintroduce condiciones de carrera.</li><li>🔗 <b>U2:</b> <code>SetEvent</code> sin nadie esperando <b>se recuerda</b>: el evento queda señalado. <code>PulseEvent</code> sin nadie esperando <b>se pierde</b>.</li><li>Todos estos mecanismos bloquean <b>hilos, no procesos</b>: los otros hilos del proceso siguen.</li></ul>
+<p>📖 <i>Tanenbaum 2.3.5, págs. 128–130 · 11.3.1, págs. 837–840 · 11.4.1, págs. 869–870.</i></p>
+<hr/>
+<h4>Preguntas rápidas</h4>
+<p><b>1.</b> Después de una lectura de disco, ¿por qué Windows no copia los datos al búfer del usuario directamente desde la <b>DPC</b>? ¿Qué mecanismo usa y por qué ese sí puede?</p>
+<p><b>2.</b> <code>PulseEvent</code> y <code>SetEvent</code>: ¿cuál de los dos reproduce el problema de la <b>señal de despertar perdida</b> de U2 (productor-consumidor con <code>sleep</code>/<code>wakeup</code>)? Explicá el escenario en dos líneas.</p>
+<h3>Corrección del tema 11</h3>
+<p><b>1: ✅ Correcta.</b> Diste justo la razón técnica: el <b>espacio de direcciones</b> mapeado durante la DPC es el de cualquier hilo que estaba corriendo, y la APC se ejecuta en el contexto del hilo que pidió la lectura.</p>
+<p><b>2: ✅ Correcta.</b> El escenario está bien armado: el corte entre «vi el búfer vacío» y «me duermo» es exactamente la ventana del <code>sleep</code>/<code>wakeup</code> de U2.</p>
+<hr/>
+<h2>Cierre de la Unidad 6</h2>
+<h4>Los 8 puntos que tenés que llevarte</h4>
+<ol><li><b>Definición:</b> un conjunto de procesos está en interbloqueo si <b>cada uno espera un evento que solo otro del conjunto puede provocar</b>. Casi siempre ese evento es la liberación de un recurso <b>no apropiativo</b>. Con recursos apropiativos, como la memoria o la CPU, se le quita el recurso a uno y listo.</li><li><b>Coffman, «Ex-Con-No-Cir»:</b> exclusión mutua, contención y espera, no apropiación y espera circular. Son <b>necesarias las cuatro</b>: si falta una, no hay interbloqueo.</li><li><b>Grafo de Holt:</b> con <b>una instancia</b> por recurso, <b>ciclo ⇔ interbloqueo</b>. ⚠️ Con <b>varias instancias</b>, el ciclo es <b>necesario pero no suficiente</b>: hay que usar matrices.</li><li><b>Las 4 estrategias:</b></li></ol>
+<table><tr><th>Estrategia</th><th>Cuándo actúa</th></tr><tr><td><b>Avestruz</b></td><td>nunca: ignora el problema</td></tr><tr><td><b>Detección y recuperación</b></td><td>deja que pase y después lo arregla con apropiación, rollback o matando procesos</td></tr><tr><td><b>Evitación</b></td><td>antes de cada asignación (banquero)</td></tr><tr><td><b>Prevención</b></td><td>por diseño: niega una condición</td></tr></table>
+<ol><li><b>Detección con matrices:</b> hay que conocer <b>E, A, C y R</b>, donde <b>R = lo que pide ahora</b>.</li><li>Buscar un proceso cuyo R ≤ A.</li><li>A += su fila de C, y marcarlo como terminado.</li><li>Repetir.</li><li>Los que no se pudieron marcar están <b>interbloqueados</b>.</li><li><b>Banquero:</b> es el mismo algoritmo pero con <b>R = Máx − C</b>, el peor caso. Si todos pueden terminar, el estado es <b>seguro</b>. Si no, es <b>inseguro</b>, y el pedido se <b>posterga</b>. ⚠️ <b>Inseguro ≠ interbloqueo.</b></li><li>Después de cada pedido, <b>recalculá Necesita y libres</b>.</li><li>Probá <b>fila por fila</b> antes de decir «nadie puede».</li><li><b>Prevención:</b></li></ol>
+<table><tr><th>Condición</th><th>Ataque</th><th>Costo</th></tr><tr><td>Exclusión mutua</td><td>spool</td><td>traslada el problema al disco</td></tr><tr><td>Contención y espera</td><td>pedir todo al principio</td><td>desperdicio, no se sabe qué se necesita</td></tr><tr><td>No apropiación</td><td>quitar recursos</td><td>imposible con registros de BD o tablas</td></tr><tr><td><b>Espera circular</b></td><td><b>numerar los recursos</b></td><td>difícil encontrar un orden para todos</td></tr></table>
+<p>La numeración es la más usada. En código: <b>todos hacen los <code>down</code> en el mismo orden</b>.</p>
+<ol><li><b>No confundir:</b></li><li><b>Interbloqueo:</b> bloqueados y sin progreso.</li><li><b>Bloqueo activo:</b> ejecutando y sin progreso.</li><li><b>Inanición:</b> los otros avanzan y uno no, por una política injusta. Se arregla con FCFS o envejecimiento.</li></ol>
+<h4>Lo que más se toma (exámenes de la cátedra)</h4>
+<ul><li>★★★ <b>Banquero de un recurso</b> en formato cátedra: Créditos (Máx), Tiene y reserva («50 % de los créditos» = Σ/2).</li><li>Armar la tabla y decir si el estado es seguro, con el <b>orden</b>.</li><li>«¿Qué pasa si A, o A y B, piden 1 más?»: recalcular y decidir <b>otorgar o postergar</b>.</li><li>★★ <b>Grafo de procesos y recursos:</b> decir si hay interbloqueo, qué condición de Coffman romper y cómo cambiar una arista.</li><li>★★ <b>Detección o banquero multi-recurso</b> con E/A/C/R.</li><li>★ V/F teóricos: ciclo ⇒ interbloqueo, inseguro ⇒ interbloqueo, prevención vs. evitación.</li><li>⚠️ <b>Banquero con secuencia Round Robin «3-4-2»:</b> la convención <b>no está en el material</b>. Confirmala con el profe.</li></ul>
+<p>📖 <i>Tanenbaum cap. 6, págs. 433–461 (+ 2.3.5 y 11.3.1/11.4.1) · Resumen de la cátedra U6, págs. 101–109.</i></p>
+</body></html>

@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recorrido de un read</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --panel:#fff; --borde:#d6dae2; --texto:#1b1f24; --suave:#5b6572; --acento:#3d63c9;
+    --ok:#15803d; --ok-bg:#e9f8ee; --fal:#dc2626; --fal-bg:#fdecec; --lim:#b45309; --lim-bg:#fff6e0;
+    --cer:#7c3aed; --cer-bg:#f3edff; --hl:#facc15;
+    --c-usr:#0f766e; --c-ind:#3d63c9; --c-drv:#7c3aed; --c-man:#c2410c; --c-hw:#475569;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+      --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+      --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+      --c-usr:#2dd4bf; --c-ind:#6f8ff0; --c-drv:#a78bfa; --c-man:#fb923c; --c-hw:#94a3b8;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+    --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+    --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+    --c-usr:#2dd4bf; --c-ind:#6f8ff0; --c-drv:#a78bfa; --c-man:#fb923c; --c-hw:#94a3b8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--texto); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .envoltura{max-width:1150px; margin:0 auto; padding:18px 16px 48px}
+  h1{font-size:1.35rem; margin:0 0 4px}
+  h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); margin:0 0 8px}
+  .sub{color:var(--suave); margin:0 0 14px; font-size:.92rem}
+  .tarjeta{background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:14px 16px; margin-bottom:12px; min-width:0}
+  button,select,input{font:inherit; font-size:.86rem; padding:7px 11px; border-radius:8px; border:1px solid var(--borde); background:var(--panel); color:var(--texto); max-width:100%; min-width:0}
+  button{cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--acento)}
+  button:disabled{opacity:.4; cursor:not-allowed}
+  button.prim{background:var(--acento); color:#fff; border-color:var(--acento); font-weight:650}
+  input[type=range]{padding:0; width:100%}
+  label{font-size:.82rem; color:var(--suave); display:flex; flex-direction:column; gap:3px; min-width:0; max-width:100%}
+  .pestanas{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px}
+  .pestanas button.on{background:var(--acento); color:#fff; border-color:var(--acento)}
+  .datos{display:grid; grid-template-columns:2fr 1fr; gap:10px}
+  @media (max-width:600px){ .datos{grid-template-columns:1fr} }
+  .barra{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px}
+  .contador{margin-left:auto; color:var(--suave); font-size:.88rem}
+  .grilla{display:grid; grid-template-columns:1fr 1.15fr; gap:12px}
+  @media (max-width:900px){ .grilla{grid-template-columns:1fr} }
+  .capas{display:flex; flex-direction:column; gap:6px}
+  .capa{border:2px solid var(--borde); border-left-width:8px; border-radius:10px; padding:7px 10px; position:relative; min-width:0}
+  .capa b{display:block; font-size:.9rem}
+  .capa small{color:var(--suave)}
+  .capa.ahora{outline:3px solid var(--hl); outline-offset:1px}
+  .capa .flecha{position:absolute; right:10px; top:8px; font-weight:800; font-size:1.1rem}
+  .kernel{font-size:.72rem; color:var(--suave); text-transform:uppercase; letter-spacing:.05em; border-top:1px dashed var(--borde); padding-top:3px}
+  .celdas{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px}
+  .celda{border:2px solid var(--borde); border-radius:10px; padding:6px 10px; min-width:0}
+  .celda small{color:var(--suave); display:block}
+  .celda b{font:700 .95rem ui-monospace,Consolas,monospace; overflow-wrap:anywhere}
+  .celda.cambio{outline:3px solid var(--hl); outline-offset:1px}
+  .codigo{font:13px/1.6 ui-monospace,Consolas,monospace; margin:8px 0 0; padding:0; list-style:none}
+  .codigo li{padding:2px 8px; border-radius:6px; white-space:pre-wrap; overflow-wrap:anywhere}
+  .codigo li.ahora{background:var(--hl); color:#000}
+  .codigo li.sep{color:var(--suave); font-style:italic; margin-top:4px}
+  .actor{display:inline-block; padding:2px 10px; border-radius:99px; font-weight:800; font-size:.8rem; color:#fff}
+  .porque{border:1px solid var(--borde); border-left:5px solid var(--acento); border-radius:10px; padding:12px 14px; margin-top:10px}
+  .porque .tt{font-weight:700; margin:0 0 4px}
+  .marca{display:block; margin-top:8px; border-radius:8px; padding:7px 10px; font-size:.88rem}
+  .marca.ojo{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca.cer{background:var(--cer-bg); border:1px solid var(--cer)}
+  .estado{margin-top:10px; padding:8px 12px; border-radius:8px; font-weight:600}
+  .estado.ok{background:var(--ok-bg); border:1px solid var(--ok)}
+  .estado.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .estado.mal{background:var(--fal-bg); border:1px solid var(--fal)}
+  .paneles{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+  @media (max-width:950px){ .paneles{grid-template-columns:1fr 1fr} }
+  @media (max-width:520px){ .paneles{grid-template-columns:1fr} }
+  .pan{border:2px solid var(--borde); border-radius:12px; padding:10px; min-width:0}
+  .pan h3{margin:0 0 6px; font-size:.95rem}
+  .esq{font:12px/1.35 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:8px; white-space:pre; overflow-x:auto}
+  .num{font-size:1.5rem; font-weight:800}
+  .pan ul{padding-left:18px; margin:6px 0 0; font-size:.85rem}
+  .mas{color:var(--ok)} .menos{color:var(--fal)}
+  .ideas li{margin-bottom:5px}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <h1>El recorrido de un <code>read</code> por las capas</h1>
+  <p class="sub">La petición baja por las cuatro capas del software de E/S hasta el hardware y la respuesta sube (fig. 5-17). Elegí un escenario y avanzá paso a paso: mirá qué capa trabaja, la línea que ejecuta, el estado del proceso y la caché de búfer. En la segunda pestaña, los cuatro esquemas de búfer de la fig. 5-15. Tanenbaum 5.3, págs. 348–360.</p>
+
+  <div class="pestanas">
+    <button id="t1" class="on">1 · Recorrido de un read</button>
+    <button id="t2">2 · Esquemas de búfer</button>
+  </div>
+
+  <section id="s1">
+    <div class="tarjeta">
+      <div class="datos">
+        <label>Escenario
+          <select id="esc">
+            <option value="miss">El bloque NO está en la caché de búfer (va al disco)</option>
+            <option value="hit">El bloque SÍ está en la caché de búfer</option>
+            <option value="polvo">Error transitorio (polvo): falla el 1.er intento</option>
+            <option value="danado">Sector dañado: fallan todos los intentos</option>
+            <option value="prog">Error de programación: read sobre la impresora</option>
+          </select>
+        </label>
+        <label>Bloque lógico a leer (disco de 4 cabezas y 32 sectores por pista)
+          <input type="number" id="blq" min="0" max="99999" value="1234">
+        </label>
+      </div>
+      <div class="barra">
+        <button class="prim" id="sig">Siguiente paso ▶</button>
+        <button id="fin">Ir al final</button>
+        <button id="rei">Reiniciar</button>
+        <span class="contador" id="cont"></span>
+      </div>
+    </div>
+
+    <div class="grilla">
+      <div class="tarjeta">
+        <h2>Las capas (la flecha indica si la petición baja o sube)</h2>
+        <div class="capas" id="capas"></div>
+        <div class="celdas">
+          <div class="celda" id="cProc"><small>proceso que hizo el read</small><b id="vProc"></b></div>
+          <div class="celda" id="cCache"><small>caché de búfer</small><b id="vCache"></b></div>
+          <div class="celda" id="cReg"><small>registros del controlador</small><b id="vReg"></b></div>
+          <div class="celda" id="cSem"><small>semáforo sem_disco</small><b id="vSem"></b></div>
+        </div>
+        <div id="estado"></div>
+      </div>
+      <div class="tarjeta">
+        <span class="actor" id="actor">—</span>
+        <ol class="codigo" id="cod"></ol>
+        <div class="porque" id="pq"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="s2" hidden>
+    <div class="tarjeta">
+      <h2>Un proceso lee del módem: llegan n caracteres (fig. 5-15)</h2>
+      <div class="datos" style="grid-template-columns:1fr 1fr">
+        <label>Caracteres que llegan: <span id="nT"></span>
+          <input type="range" id="nCar" min="10" max="2000" step="10" value="1000">
+        </label>
+        <label>Tamaño de cada búfer: <span id="bT"></span> caracteres
+          <input type="range" id="tB" min="10" max="500" step="10" value="100">
+        </label>
+      </div>
+    </div>
+    <div class="paneles" id="paneles"></div>
+  </section>
+
+  <div class="tarjeta">
+    <h2>Ideas clave</h2>
+    <ul class="ideas">
+      <li>🧠 <b>Baja:</b> usuario (biblioteca, TRAP) → independiente (número mayor elige el driver, permisos, <b>caché de búfer</b>) → driver (bloque → cilindro, cabeza, sector; registros; <b>se bloquea</b>) → hardware. <b>Sube:</b> interrupción → manejador (<b>up</b>) → driver (errores) → independiente → usuario.</li>
+      <li>⚠️ Si el bloque está en la <b>caché de búfer</b>, el pedido <b>no llega al driver</b>: no hay disco, ni interrupción, ni bloqueo.</li>
+      <li>🧠 <b>Errores lo más cerca del hardware:</b> el driver reintenta (el polvo se arregla solo) y recién si no puede sube el error. Los errores de <b>programación</b> (leer de una impresora) se devuelven como código de error, sin tocar el dispositivo.</li>
+      <li>⚠️ <b>Doble búfer:</b> mientras uno se copia al usuario, el otro sigue recibiendo, así que no se pierden caracteres. El costo de los búferes son las <b>copias</b> (el ejemplo de la red de la fig. 5-16).</li>
+    </ul>
+  </div>
+</div>
+
+<script id="motor">
+// ---------- motor puro ----------
+const CAPAS = [
+  {id:"usr", nombre:"Software en espacio de usuario", det:"biblioteca: read, printf, spooling"},
+  {id:"ind", nombre:"Software independiente del dispositivo", det:"nombres, protección, búfer, errores, asignación"},
+  {id:"drv", nombre:"Driver del dispositivo", det:"registros del controlador, verificar estado"},
+  {id:"man", nombre:"Manejador de interrupciones", det:"despierta al driver"},
+  {id:"hw",  nombre:"Hardware", det:"controlador y disco"}
+];
+const CODIGO = [
+  "(usuario)",
+  "n = read(fd, buf, 1024);        // biblioteca → TRAP",
+  "(independiente del dispositivo)",
+  "nodo-i → nº mayor (driver), nº menor (unidad)",
+  "verificar permisos y parámetros",
+  "if (bloque en caché de búfer) { copiar a buf; volver; }",
+  "drv->leer(menor, bloque);       // tabla de apuntadores",
+  "guardar en caché; copiar a buf; devolver n",
+  "(driver)",
+  "validar; bloque → cilindro, cabeza, sector",
+  "escribir comandos en los registros del controlador",
+  "down(&sem_disco);               // BLOQUEADO",
+  "if (error && reintentos > 0) reintentar;",
+  "pasar el bloque (o el error) hacia arriba",
+  "(manejador de interrupciones)",
+  "guardar registros; leer estado del controlador",
+  "up(&sem_disco);                 // despierta al driver",
+  "(hardware)",
+  "buscar + rotar + transferir (DMA)",
+  "interrupción al terminar"
+];
+const CABEZAS = 4, SECTORES = 32;
+function chs(b){
+  const cil = Math.floor(b / (CABEZAS * SECTORES)), resto = b % (CABEZAS * SECTORES);
+  return {cil, cab: Math.floor(resto / SECTORES), sec: resto % SECTORES};
+}
+// esc: miss | hit | polvo | danado | prog
+function recorrido(esc, bloque, maxIntentos){
+  maxIntentos = maxIntentos || 3;
+  const P = [];
+  let proc = "EJECUTANDO", cache = esc === "hit" ? `bloque ${bloque} ✓` : `sin el bloque ${bloque}`, reg = "inactivo", sem = 0;
+  const paso = (capa, linea, dir, txt, por, extra) => P.push({capa, linea, dir, txt, por, proc, cache, reg, sem, ...extra});
+  const g = chs(bloque);
+  const dev = esc === "prog" ? "/dev/lp0" : "/dev/disk0";
+  paso("usr", 1, "baja", "El programa llama a read; la biblioteca hace el TRAP", "Pasa a modo kernel por una llamada al sistema (U1).");
+  if(esc === "prog"){
+    paso("ind", 3, "baja", `${dev}: el número mayor elige el driver de la IMPRESORA`, "El nombre del archivo especial lleva al nodo-i, y el número mayor indica qué driver usar.", {marca:"u4"});
+    paso("ind", 4, "baja", "La impresora es solo de salida: leer de ella es imposible", "Error de programación: el proceso pidió algo que no tiene sentido. No se toca el dispositivo.", {marca:"prog"});
+    paso("usr", 1, "sube", "read devuelve −1 con un código de error", "Para un error de programación, la acción es devolver un código de error a quien llamó.");
+    return {P, fin:{tipo:"mal", msg:"Error de programación: read devolvió −1 sin llegar al driver ni al hardware."}, ints:0, intentos:0};
+  }
+  paso("ind", 3, "baja", `${dev}: el número mayor elige el driver de disco; el menor, la unidad`, "Denominación uniforme: el dispositivo es un archivo especial y se protege con los permisos de archivos.", {marca:"u4"});
+  paso("ind", 4, "baja", "Verifica los permisos y los parámetros", "Protección: las reglas normales de los archivos se aplican a los dispositivos.");
+  if(esc === "hit"){
+    paso("ind", 5, "baja", `El bloque ${bloque} ESTÁ en la caché de búfer: se copia a buf`, "Acierto en la caché: no hace falta el disco.", {marca:"hit"});
+    paso("usr", 1, "sube", "read devuelve 1024 sin que el proceso se haya bloqueado", "El proceso nunca dejó de estar EJECUTANDO.");
+    return {P, fin:{tipo:"ok", msg:"Acierto en la caché de búfer: 0 accesos al disco, 0 interrupciones, el proceso nunca se bloqueó."}, ints:0, intentos:0};
+  }
+  paso("ind", 5, "baja", `El bloque ${bloque} NO está en la caché de búfer`, "Hay que ir al dispositivo.");
+  paso("ind", 6, "baja", "Llama a la función leer del driver a través de su tabla de apuntadores", "Interfaz uniforme: todos los drivers de bloque ofrecen las mismas funciones; el SO no sabe si es SATA, IDE o SCSI.");
+  paso("drv", 9, "baja", `Traduce el bloque ${bloque} → cilindro ${g.cil}, cabeza ${g.cab}, sector ${g.sec}`, `Lo abstracto pasa a concreto: ${bloque} ÷ (${CABEZAS}×${SECTORES}) = cilindro ${g.cil}; del resto, cabeza ${g.cab} y sector ${g.sec} (desde 0).`, {marca:"chs"});
+  const fallan = esc === "polvo" ? 1 : esc === "danado" ? maxIntentos : 0;
+  let ints = 0, intento = 0;
+  while(true){
+    intento++;
+    reg = `LEER c${g.cil} h${g.cab} s${g.sec}`;
+    paso("drv", 10, "baja", `Escribe los comandos en los registros del controlador${intento > 1 ? ` (intento ${intento})` : ""}`, "El driver es el único que conoce los registros de este controlador.");
+    proc = "BLOQUEADO"; sem = 0;
+    paso("drv", 11, "baja", "down(&sem_disco): el proceso queda BLOQUEADO y corre otro", "El driver se bloquea hasta que llegue la interrupción. La E/S es asíncrona pero parece de bloqueo.", {marca:"bloq"});
+    const falla = intento <= fallan;
+    paso("hw", 18, "baja", falla ? "El disco intenta leer… y el ECC detecta un error" : "El disco busca, espera la rotación y transfiere el bloque por DMA", "El hardware trabaja solo; la CPU está con otro proceso.");
+    reg = falla ? "ESTADO: ERROR" : "ESTADO: OK";
+    ints++;
+    paso("hw", 19, "sube", "El controlador genera una interrupción", "Avisa que terminó (bien o mal).");
+    paso("man", 15, "sube", `Guarda los registros y lee el estado: ${falla ? "ERROR" : "OK"}`, "Pasos 1–6 del manejador.");
+    proc = "LISTO"; sem = 1;
+    paso("man", 16, "sube", "up(&sem_disco): el driver se despierta (LISTO)", "El proceso pasa de BLOQUEADO a LISTO.");
+    proc = "EJECUTANDO"; sem = 0;
+    if(falla && intento < maxIntentos){
+      paso("drv", 12, "baja", `Error de E/S: el driver reintenta (quedan ${maxIntentos - intento})`, "Los errores se manejan lo más cerca del hardware: muchos son transitorios, como el polvo.", {marca:"retry"});
+      continue;
+    }
+    if(falla){
+      paso("drv", 13, "sube", `Fallaron los ${maxIntentos} intentos: el driver pasa el error hacia arriba`, "El driver no sabe qué más hacer.");
+      paso("ind", 7, "sube", "El software independiente decide: reintentar, ignorar o terminar; sin usuario, código de error", "Error de E/S real: si hay un usuario puede mostrarse un diálogo; si no, la llamada falla.", {marca:"err"});
+      paso("usr", 1, "sube", "read devuelve −1 (error de E/S)", "Recién ahora el problema llega al programa.");
+      return {P, fin:{tipo:"mal", msg:`Sector dañado: ${intento} intentos, ${ints} interrupciones, y el error sube hasta el usuario.`}, ints, intentos:intento};
+    }
+    break;
+  }
+  paso("drv", 13, "sube", "Sin errores: pasa el bloque al software independiente", "Paso 8 de la estructura de un driver.");
+  cache = `bloque ${bloque} ✓`;
+  paso("ind", 7, "sube", "Guarda el bloque en la caché de búfer y lo copia a buf", "La próxima lectura de este bloque será un acierto.");
+  paso("usr", 1, "sube", "read devuelve 1024 y el proceso continúa", "Fin del recorrido de la fig. 5-17.");
+  const tipo = intento > 1 ? "lim" : "ok";
+  const msg = intento > 1 ? `Error transitorio resuelto por el driver: ${intento} intentos y ${ints} interrupciones; el usuario ni se enteró.` : `Lectura del disco: 1 interrupción; el proceso estuvo BLOQUEADO mientras el disco trabajaba.`;
+  return {P, fin:{tipo, msg}, ints, intentos:intento};
+}
+// Esquemas de búfer de la fig. 5-15 para n caracteres y búferes de B
+function buferes(n, B){
+  const llenados = Math.ceil(n / B);
+  return {
+    a:{activaciones:n, copias:0, pierde:false},
+    b:{activaciones:llenados, copias:0, pierde:false, fija:true},
+    c:{activaciones:llenados, copias:n, pierde:true},
+    d:{activaciones:llenados, copias:n, pierde:false}
+  };
+}
+if(typeof module !== "undefined") module.exports = {recorrido, buferes, chs, CODIGO, CAPAS};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const COLC = {usr:"var(--c-usr)", ind:"var(--c-ind)", drv:"var(--c-drv)", man:"var(--c-man)", hw:"var(--c-hw)"};
+const ACTOR = {usr:"Usuario", ind:"SO independiente", drv:"Driver", man:"Manejador de interrupciones", hw:"Hardware"};
+const MARCAS = {
+  u4:'<span class="marca cer">🧠 🔗 U4: el archivo especial de <code>/dev</code> tiene en su nodo-i el <b>número mayor</b> (qué driver) y el <b>menor</b> (qué unidad).</span>',
+  prog:'<span class="marca ojo">⚠️ Error de <b>programación</b> ≠ error de <b>E/S</b>: este se devuelve como código de error, sin reintentos y sin tocar el hardware.</span>',
+  hit:'<span class="marca cer">🧠 La caché de búfer está en la capa <b>independiente</b>: un acierto corta el recorrido acá.</span>',
+  chs:'<span class="marca cer">🧠 Paso 2 de la estructura del driver: traducir lo abstracto a lo concreto según la geometría.</span>',
+  bloq:'<span class="marca cer">🧠 🔗 U2: el driver hace <b>down</b>, el manejador hará <b>up</b>. Bloqueado no gasta CPU.</span>',
+  retry:'<span class="marca ojo">⚠️ Los errores se manejan <b>lo más cerca del hardware</b>: primero reintenta el driver, sin molestar a nadie.</span>',
+  err:'<span class="marca ojo">⚠️ Si se dañó una estructura crítica (la raíz o la lista de libres), quizá el sistema tenga que terminar.</span>'
+};
+let R = null, I = 0;
+function ini(){
+  const b = Math.max(0, Math.floor(Number($("blq").value) || 0));
+  R = recorrido($("esc").value, b); I = 0; dib();
+}
+$("esc").onchange = $("blq").oninput = ini;
+$("sig").onclick = () => { if(I < R.P.length - 1){ I++; dib(); } };
+$("fin").onclick = () => { I = R.P.length - 1; dib(); };
+$("rei").onclick = () => { I = 0; dib(); };
+function dib(){
+  const s = R.P[I], prev = I ? R.P[I - 1] : null;
+  $("capas").innerHTML = CAPAS.map((c, k) => (k === 1 ? '<div class="kernel">kernel ↓</div>' : "") +
+    `<div class="capa ${c.id === s.capa ? "ahora" : ""}" style="border-left-color:${COLC[c.id]}"><b>${c.nombre}</b><small>${c.det}</small>${c.id === s.capa ? `<span class="flecha">${s.dir === "baja" ? "↓" : "↑"}</span>` : ""}</div>`).join("");
+  $("vProc").textContent = s.proc; $("vCache").textContent = s.cache; $("vReg").textContent = s.reg; $("vSem").textContent = s.sem;
+  [["cProc","proc"],["cCache","cache"],["cReg","reg"],["cSem","sem"]].forEach(([id, k]) => $(id).classList.toggle("cambio", !!prev && prev[k] !== s[k]));
+  $("actor").textContent = ACTOR[s.capa]; $("actor").style.background = COLC[s.capa];
+  $("cod").innerHTML = CODIGO.map((c, k) => `<li class="${k === s.linea ? "ahora" : ""} ${c.startsWith("(") ? "sep" : ""}">${c}</li>`).join("");
+  $("pq").innerHTML = `<p class="tt">${s.txt}</p>${s.por}${s.marca ? MARCAS[s.marca] : ""}`;
+  $("cont").textContent = `Paso ${I + 1} de ${R.P.length} · ${s.dir === "baja" ? "baja ↓" : "sube ↑"}`;
+  $("sig").disabled = $("fin").disabled = I >= R.P.length - 1;
+  $("estado").innerHTML = I === R.P.length - 1 ? `<div class="estado ${R.fin.tipo}">${R.fin.msg}</div>` : "";
+}
+// pestaña 2
+const ESQ = {
+  a:{t:"(a) Sin búfer", e:"usuario  [c]\n   ↑ 1 car.\nkernel\n   ↑\nmódem", mas:["simple"], menos:["el proceso se despierta por CADA carácter","muchas ejecuciones cortas: ineficiente"]},
+  b:{t:"(b) Búfer en espacio de usuario", e:"usuario [■■■■□□]\n   ↑\nkernel\n   ↑\nmódem", mas:["despierta al proceso solo cuando se llena"], menos:["¿y si la página del búfer está en disco?","fijarla en memoria reduce las páginas disponibles"]},
+  c:{t:"(c) Búfer en el kernel + copia", e:"usuario [      ]\n   ↑ copia\nkernel  [■■■■■■]\n   ↑\nmódem", mas:["la página de usuario se trae solo al copiar"], menos:["mientras se trae esa página, ¿dónde van los nuevos caracteres? se pueden perder","una copia más"]},
+  d:{t:"(d) Doble búfer en el kernel", e:"usuario [      ]\n   ↑ copia\nkernel  [■■■■■■][■■□□□□]\n   ↑\nmódem", mas:["uno se copia mientras el otro recibe","no se pierden caracteres"], menos:["una copia más y el doble de memoria"]}
+};
+function paneles(){
+  const n = Number($("nCar").value), B = Number($("tB").value);
+  $("nT").textContent = n; $("bT").textContent = B;
+  const r = buferes(n, B);
+  $("paneles").innerHTML = ["a","b","c","d"].map(k => `<div class="pan"><h3>${ESQ[k].t}</h3><div class="esq">${ESQ[k].e}</div>
+    <div style="margin-top:6px"><span class="num">${r[k].activaciones}</span> <small>activaciones del proceso</small></div>
+    <small>${r[k].copias ? `${r[k].copias} caracteres copiados kernel → usuario` : "sin copia extra"}${r[k].pierde ? " · <b class='menos'>puede perder datos</b>" : ""}</small>
+    <ul>${ESQ[k].mas.map(x => `<li class="mas">+ ${x}</li>`).join("")}${ESQ[k].menos.map(x => `<li class="menos">− ${x}</li>`).join("")}</ul></div>`).join("");
+}
+$("nCar").oninput = $("tB").oninput = paneles;
+$("t1").onclick = () => { $("s1").hidden = false; $("s2").hidden = true; $("t1").classList.add("on"); $("t2").classList.remove("on"); };
+$("t2").onclick = () => { $("s1").hidden = true; $("s2").hidden = false; $("t2").classList.add("on"); $("t1").classList.remove("on"); };
+ini(); paneles();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+Formato Explainer, en español. Público: estudiante universitario de Ingeniería en Sistemas que prepara el final de Sistemas Operativos.
+
+Explicá la Unidad 6, Interbloqueos, en este orden:
+1. Qué es un interbloqueo (escáner y grabador de CD) y recursos apropiativos y no apropiativos.
+2. Las cuatro condiciones de Coffman y el grafo de asignación de recursos: qué significa cada flecha y por qué un ciclo indica interbloqueo. Animá la secuencia de la figura 6-4 hasta que se forma el ciclo.
+3. Las cuatro estrategias: avestruz, detección y recuperación, evasión y prevención.
+4. Detección con varios recursos usando E, A, C y R: resolvé paso a paso el ejemplo de la figura 6-7 mostrando cómo crece el vector de disponibles.
+5. Estados seguros e inseguros y el algoritmo del banquero. Resolvé en pantalla, con la tabla tiene / máximo / necesita y los libres, el ejercicio de la cátedra: créditos A 4, B 6, C 4; asignados 2, 1, 3; reserva 8. Mostrá que es seguro con la secuencia C, A, B, y que si A y B piden uno más el estado pasa a ser inseguro. Dejá claro que inseguro no es lo mismo que interbloqueo.
+6. Prevención: qué mecanismo niega cada condición, con énfasis en la numeración de recursos.
+7. Bloqueo activo, inanición e interbloqueo de comunicación, y un cierre breve con las DPC y APC de Windows.
+
+Terminá con un resumen de lo que más se toma en el examen.

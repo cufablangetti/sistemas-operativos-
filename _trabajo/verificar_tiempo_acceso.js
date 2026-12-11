@@ -1,0 +1,50 @@
+// Verifica tiempo_acceso.html contra los ejemplos resueltos 5 a 9 del documento de la U5
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const F = path.resolve(__dirname, '../unidades/u05-entrada-salida/visuales/tiempo_acceso.html');
+const src = fs.readFileSync(F, 'utf8').match(/<script id="motor">([\s\S]*?)<\/script>/)[1];
+const ctx = {module:{exports:{}}}; vm.createContext(ctx); vm.runInContext(src, ctx);
+const M = ctx.module.exports;
+let ok = 0, mal = 0; const t = (n, c) => { c ? ok++ : mal++; console.log(c ? 'OK  ' : 'FALLA', n); };
+const p = M.tmlw(7200, 6.8, 19, 512, 2);
+t('práctica: vuelta 8,33 ms', Math.abs(p.vuelta - 8.333) < 0.001);
+t('práctica: media vuelta 4,1667 ms', Math.abs(p.rot - 4.1667) < 0.0001);
+t('práctica: transferencia 0,0269 ms', Math.abs(p.tra - 0.02695) < 0.0001);
+t('práctica: TmLW 12,99 ms', p.total.toFixed(2) === '12.99');
+const v = M.tmlw(10000, 5, 50, 4096, 0);
+t('variante: 8,08 ms', v.total.toFixed(2) === '8.08' && v.rot === 3);
+const d = M.desajuste(10000, 300, 800);
+t('desajuste: 20 µs por sector y 40 sectores', Math.abs(d.sectorUs - 20) < 1e-9 && d.skew === 40);
+const vp = M.velPista(10000, 300, 512);
+t('pista: 25.600.000 B/s ≈ 24,4 MB/s', Math.round(vp.bps) === 25600000 && vp.mibs.toFixed(1) === '24.4');
+t('entrelazado simple 0 4 1 5 2 6 3 7', M.entrelazar(8, 1).slot.join(' ') === '0 4 1 5 2 6 3 7');
+t('entrelazado doble 0 3 6 1 4 7 2 5', M.entrelazar(8, 2).slot.join(' ') === '0 3 6 1 4 7 2 5');
+t('sin entrelazado 0..7', M.entrelazar(8, 0).slot.join(' ') === '0 1 2 3 4 5 6 7');
+t('copia 0: sin entrelazado = 1 vuelta', M.leerPista(8, 0, 0).vueltas === 1);
+t('copia 1: sin entrelazado ≈ 7,9 vueltas', M.leerPista(8, 0, 1).vueltas > 7);
+t('copia 1: simple = 2 vueltas o menos', M.leerPista(8, 1, 1).vueltas <= 2);
+t('copia 2: doble le gana a simple', M.leerPista(8, 2, 2).sectores < M.leerPista(8, 1, 2).sectores);
+const g = M.gigas(200, 15);
+t('GB: 170 × 10⁹ → 158,3', g.bytes === 170e9 && g.informado.toFixed(1) === '158.3');
+(async () => {
+  const { chromium } = require(path.join(process.env.APPDATA, 'npm/node_modules/@playwright/mcp/node_modules/playwright-core'));
+  const b = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
+  const errs = [];
+  for (const w of [1200, 380]) {
+    const pg = await b.newPage({ viewport: { width: w, height: 900 } });
+    pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto('file:///' + F.split(path.sep).join('/'));
+    t(`${w}: arranca con 12,99 ms`, (await pg.textContent('#tot')) === '12,99 ms');
+    await pg.click('#ejV');
+    t(`${w}: variante 8,08 ms`, (await pg.textContent('#tot')) === '8,08 ms');
+    await pg.click('#t2');
+    t(`${w}: desajuste 40`, (await pg.textContent('#cuentas2')).includes('desajuste necesario: 40'));
+    await pg.click('#t3');
+    t(`${w}: 3 pistas dibujadas`, (await pg.$$('.pista svg')).length === 3);
+    await pg.click('#t4');
+    t(`${w}: 158,3 GB`, (await pg.textContent('#cuentas4')).includes('158,3 GB'));
+    const sw = await pg.evaluate(() => document.documentElement.scrollWidth);
+    t(`${w}: sin scroll horizontal (${sw})`, sw <= w);
+  }
+  t('sin errores JS', errs.length === 0); if (errs.length) console.log(errs);
+  await b.close(); console.log(`\n${ok} OK, ${mal} fallos`);
+})();

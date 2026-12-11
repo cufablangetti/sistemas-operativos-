@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DMA e interrupciones</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --panel:#fff; --borde:#d6dae2; --texto:#1b1f24; --suave:#5b6572; --acento:#3d63c9;
+    --ok:#15803d; --ok-bg:#e9f8ee; --fal:#dc2626; --fal-bg:#fdecec; --lim:#b45309; --lim-bg:#fff6e0;
+    --cer:#7c3aed; --cer-bg:#f3edff; --hl:#facc15; --cpu:#3d63c9; --dma:#c2410c; --dsk:#0e7490;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+      --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+      --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308; --cpu:#6f8ff0; --dma:#fb923c; --dsk:#22d3ee;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+    --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+    --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308; --cpu:#6f8ff0; --dma:#fb923c; --dsk:#22d3ee;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--texto); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .envoltura{max-width:1150px; margin:0 auto; padding:18px 16px 48px}
+  h1{font-size:1.35rem; margin:0 0 4px}
+  h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); margin:0 0 8px}
+  .sub{color:var(--suave); margin:0 0 14px; font-size:.92rem}
+  .tarjeta{background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:14px 16px; margin-bottom:12px; min-width:0}
+  button,select,input{font:inherit; font-size:.86rem; padding:7px 11px; border-radius:8px; border:1px solid var(--borde); background:var(--panel); color:var(--texto); max-width:100%; min-width:0}
+  button{cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--acento)}
+  button:disabled{opacity:.4; cursor:not-allowed}
+  button.prim{background:var(--acento); color:#fff; border-color:var(--acento); font-weight:650}
+  label{font-size:.82rem; color:var(--suave); display:flex; flex-direction:column; gap:3px; min-width:0; max-width:100%}
+  .pest{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px}
+  .pest button.on{background:var(--acento); color:#fff; border-color:var(--acento)}
+  .oculto{display:none}
+  .datos{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px}
+  @media (max-width:700px){ .datos{grid-template-columns:1fr} }
+  .barra{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px}
+  .contador{margin-left:auto; color:var(--suave); font-size:.88rem}
+  .grilla{display:grid; grid-template-columns:1.35fr 1fr; gap:12px}
+  @media (max-width:900px){ .grilla{grid-template-columns:1fr} }
+  .bloques{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px}
+  @media (max-width:640px){ .bloques{grid-template-columns:1fr 1fr} }
+  .caja{border:2px solid var(--borde); border-radius:10px; padding:8px; min-width:0; font-size:.85rem}
+  .caja .t{font-weight:800; font-size:.82rem; margin-bottom:4px}
+  .caja.cpu{border-color:var(--cpu)} .caja.cpu .t{color:var(--cpu)}
+  .caja.dma{border-color:var(--dma)} .caja.dma .t{color:var(--dma)}
+  .caja.dsk{border-color:var(--dsk)} .caja.dsk .t{color:var(--dsk)}
+  .caja.activa{outline:3px solid var(--hl); outline-offset:1px}
+  .reg{font:12.5px ui-monospace,Consolas,monospace; display:flex; justify-content:space-between; gap:6px}
+  .reg b{font-weight:800}
+  .reg.cambio b{background:var(--hl); color:#000; border-radius:4px; padding:0 4px}
+  .palabras{display:flex; gap:3px; flex-wrap:wrap; margin-top:4px}
+  .palabras span{display:inline-block; min-width:34px; text-align:center; border:1px solid var(--borde); border-radius:5px; font:700 .75rem ui-monospace,Consolas,monospace; padding:2px}
+  .palabras span.lleno{background:var(--ok-bg); border-color:var(--ok)}
+  .palabras span.nuevo{background:var(--hl); color:#000}
+  .bus{margin-top:10px; border:2px dashed var(--borde); border-radius:10px; padding:6px 10px; font-size:.86rem; display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+  .bus b{padding:1px 8px; border-radius:99px; color:#fff}
+  .linea{display:flex; gap:2px; margin-top:8px; flex-wrap:wrap}
+  .linea div{height:16px; min-width:10px; flex:1; border-radius:3px}
+  .codigo{font:13px/1.6 ui-monospace,Consolas,monospace; margin:8px 0 0; padding:0; list-style:none}
+  .codigo li{padding:2px 8px; border-radius:6px}
+  .codigo li.ahora{background:var(--hl); color:#000}
+  .codigo li.hecho{color:var(--suave)}
+  .actor{display:inline-block; padding:2px 10px; border-radius:99px; font-weight:800; font-size:.8rem; color:#fff}
+  .porque{border:1px solid var(--borde); border-left:5px solid var(--acento); border-radius:10px; padding:12px 14px; margin-top:10px}
+  .porque .tt{font-weight:700; margin:0 0 4px}
+  .marca{display:block; margin-top:8px; border-radius:8px; padding:7px 10px; font-size:.88rem}
+  .marca.ojo{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca.cer{background:var(--cer-bg); border:1px solid var(--cer)}
+  .estado{margin-top:10px; padding:8px 12px; border-radius:8px; font-weight:600}
+  .estado.ok{background:var(--ok-bg); border:1px solid var(--ok)}
+  .estado.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .estado.mal{background:var(--fal-bg); border:1px solid var(--fal)}
+  .nums{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:10px}
+  .num{border:1px solid var(--borde); border-radius:10px; padding:6px 10px}
+  .num b{display:block; font-size:1.2rem}
+  .num small{color:var(--suave)}
+  .dispositivos{display:flex; gap:8px; flex-wrap:wrap}
+  .dispositivos label{flex-direction:row; align-items:center; gap:6px; border:1px solid var(--borde); border-radius:8px; padding:6px 10px; color:var(--texto)}
+  .inst{display:grid; grid-template-columns:70px 1fr 70px; gap:6px; align-items:center; font:13px ui-monospace,Consolas,monospace; margin:3px 0}
+  .inst .pc{font-weight:800; color:var(--acento)}
+  .prog{height:16px; border-radius:99px; background:var(--borde); overflow:hidden}
+  .prog div{height:100%; background:var(--ok)}
+  .prop{font-size:.9rem; margin:4px 0}
+  .ideas li{margin-bottom:5px}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <h1>DMA e interrupciones</h1>
+  <p class="sub">Cómo llega un bloque del disco a la memoria con y sin DMA (fig. 5-4), qué pasa cuando varios dispositivos interrumpen a la vez (fig. 5-5) y qué es una interrupción precisa (fig. 5-6). Tanenbaum 5.1.4–5.1.5, págs. 336–343.</p>
+
+  <div class="pest">
+    <button id="t1" class="on">1 · Leer un bloque: sin DMA, robo de ciclo, ráfaga</button>
+    <button id="t2">2 · El controlador de interrupciones</button>
+    <button id="t3">3 · Precisa vs. imprecisa</button>
+  </div>
+
+  <!-- ===== DMA ===== -->
+  <section id="s1">
+    <div class="tarjeta">
+      <div class="datos">
+        <label>Modo
+          <select id="modo">
+            <option value="sin">Sin DMA (la CPU copia)</option>
+            <option value="robo" selected>DMA con robo de ciclo (una palabra por vez)</option>
+            <option value="rafaga">DMA en modo ráfaga (bloque)</option>
+          </select>
+        </label>
+        <label>Palabras del bloque: <span id="nT"></span>
+          <input type="range" id="n" min="2" max="8" value="4">
+        </label>
+        <label>Dirección de memoria de destino
+          <select id="dir"><option>1000</option><option>2048</option><option>4096</option></select>
+        </label>
+      </div>
+      <div class="barra">
+        <button class="prim" id="sig">Siguiente paso ▶</button>
+        <button id="fin">Ir al final</button>
+        <button id="rei">Reiniciar</button>
+        <span class="contador" id="cont"></span>
+      </div>
+    </div>
+    <div class="grilla">
+      <div class="tarjeta">
+        <div class="bloques">
+          <div class="caja cpu" id="bCpu"><div class="t">CPU</div><div id="vCpu"></div></div>
+          <div class="caja dma" id="bDma"><div class="t">Controlador de DMA</div><div id="vDma"></div></div>
+          <div class="caja dsk" id="bDsk"><div class="t">Controlador de disco</div><div id="vDsk"></div></div>
+          <div class="caja" id="bMem"><div class="t">Memoria</div><div id="vMem"></div></div>
+        </div>
+        <div class="bus" id="vBus"></div>
+        <h2 style="margin-top:12px">Quién tuvo el bus en cada paso</h2>
+        <div class="linea" id="vLinea"></div>
+        <div class="nums">
+          <div class="num"><small>Interrupciones a la CPU</small><b id="nInt"></b></div>
+          <div class="num"><small>Adquisiciones del bus por el DMA</small><b id="nAdq"></b></div>
+          <div class="num"><small>Palabras que copió la CPU</small><b id="nCpu"></b></div>
+        </div>
+      </div>
+      <div class="tarjeta">
+        <span class="actor" id="actor">—</span>
+        <ol class="codigo" id="cod"></ol>
+        <div class="porque" id="pq"></div>
+        <div id="est"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== INTERRUPCIONES ===== -->
+  <section id="s2" class="oculto">
+    <div class="tarjeta">
+      <h2>¿Qué dispositivos terminan su trabajo al mismo tiempo? (número de línea = prioridad: menor número, mayor prioridad)</h2>
+      <div class="dispositivos" id="devs"></div>
+      <div class="barra">
+        <button class="prim" id="iSig">Siguiente paso ▶</button>
+        <button id="iFin">Ir al final</button>
+        <button id="iRei">Reiniciar</button>
+        <span class="contador" id="iCont"></span>
+      </div>
+    </div>
+    <div class="grilla">
+      <div class="tarjeta">
+        <h2>Pedidos pendientes en el controlador de interrupciones</h2>
+        <div id="iPend"></div>
+        <h2 style="margin-top:12px">Vector de interrupciones</h2>
+        <div id="iVec"></div>
+        <h2 style="margin-top:12px">Orden de atención</h2>
+        <div id="iOrden"></div>
+      </div>
+      <div class="tarjeta">
+        <span class="actor" id="iActor">—</span>
+        <ol class="codigo" id="iCod"></ol>
+        <div class="porque" id="iPq"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== PRECISAS ===== -->
+  <section id="s3" class="oculto">
+    <div class="tarjeta">
+      <div class="datos">
+        <label>Escenario
+          <select id="pEsc">
+            <option value="a">Fig. 5-6 (a): precisa</option>
+            <option value="b">Fig. 5-6 (b): imprecisa</option>
+            <option value="c">Falla la propiedad 3 (una posterior ya escribió)</option>
+          </select>
+        </label>
+      </div>
+      <div id="pInst" style="margin-top:10px"></div>
+      <div id="pProps"></div>
+      <span class="marca cer">🧠 Las 4 propiedades (Walker y Cragon): <b>1)</b> el PC se guarda en un lugar conocido · <b>2)</b> todo lo <b>anterior</b> al PC está completo · <b>3)</b> nada <b>posterior</b> al PC tuvo efecto · <b>4)</b> se sabe en qué estado está la instrucción del PC.</span>
+      <span class="marca ojo">⚠️ Las instrucciones posteriores <b>pueden haber empezado</b>: lo que no pueden es haber dejado cambios en registros o memoria. Y el Pentium paga las interrupciones precisas en <b>área del chip</b>, no en tiempo.</span>
+    </div>
+  </section>
+
+  <div class="tarjeta">
+    <h2>Ideas clave</h2>
+    <ul class="ideas">
+      <li>🧠 <b>DMA en 4 pasos:</b> 1) la CPU programa el DMA (dirección, cuenta, control) · 2) el DMA pide la lectura al controlador de disco · 3) el disco escribe la palabra en memoria · 4) reconocimiento; dirección +1, cuenta −1. Con cuenta = 0, <b>una sola interrupción</b>.</li>
+      <li>⚠️ <b>Robo de ciclo</b> = una palabra por adquisición del bus (frena un poco a la CPU muchas veces). <b>Ráfaga</b> = una adquisición para todo el bloque (más eficiente, pero bloquea a la CPU un rato largo).</li>
+      <li>🧠 El búfer interno del controlador sirve para <b>verificar el ECC antes</b> de transferir y porque los bits del disco <b>llegan a velocidad fija</b>, esté libre el bus o no.</li>
+      <li>⚠️ El estado se guarda en la <b>pila del kernel</b>, no en la del usuario (podría ser ilegal o causar un fallo de página en plena interrupción).</li>
+    </ul>
+  </div>
+</div>
+
+<script id="motor">
+// ---------- motor puro ----------
+// Genera los pasos de la lectura de un bloque de n palabras al destino dir
+function pasosDMA(modo, n, dir){
+  const datos = Array.from({length:n}, (_, i) => "W" + i);
+  const P = [];
+  const st = {buf:[], mem:Array(n).fill(null), dmaDir:null, dmaCuenta:null, ints:0, adq:0, cpuCopias:0, bus:"—", cpu:"ejecutando otro proceso", linea:0, ecc:false};
+  const push = (txt, por, actor, bus, extra) => { Object.assign(st, extra || {}); st.bus = bus; P.push({...JSON.parse(JSON.stringify(st)), txt, por, actor, linea: st.linea}); };
+  if(modo === "sin"){
+    st.linea = 0; push("La CPU le ordena al controlador de disco leer el bloque", "Escribe el comando en los registros del controlador.", "CPU", "CPU");
+    st.linea = 1; push("El controlador lee el bloque bit a bit a su búfer y verifica el ECC", "El disco manda un flujo serial de bits; el controlador arma las palabras.", "Disco", "—", {buf:datos.slice(), ecc:true});
+    st.linea = 2; st.ints++; push("El controlador produce una INTERRUPCIÓN", "Avisa que el bloque está listo en su búfer. Ahora el SO tiene que copiarlo.", "Disco", "—", {cpu:"atiende la interrupción"});
+    for(let i = 0; i < n; i++){
+      st.linea = 3; st.mem[i] = datos[i]; st.cpuCopias++;
+      push(`La CPU copia la palabra ${i} del búfer a la dirección ${dir + i}`, "Sin DMA es un ciclo de la CPU: leer un registro del controlador y guardarlo en memoria.", "CPU", "CPU", {cpu:"copiando (ocupada)"});
+    }
+    st.linea = 4; push("Listo: el bloque está en memoria", "La CPU estuvo ocupada copiando todas las palabras.", "CPU", "—", {cpu:"vuelve al proceso"});
+    return P;
+  }
+  st.linea = 0; push("1. La CPU programa el controlador de DMA y le ordena al disco leer", `Carga la dirección ${dir}, la cuenta ${n} y el control (leer del disco, de a una palabra).`, "CPU", "CPU", {dmaDir:dir, dmaCuenta:n});
+  st.linea = 1; push("El controlador de disco lee el bloque a su búfer y verifica el ECC", "Recién con datos válidos en el búfer puede empezar el DMA. La CPU ya está con otro proceso.", "Disco", "—", {buf:datos.slice(), ecc:true, cpu:"ejecutando otro proceso"});
+  const rafaga = modo === "rafaga";
+  if(rafaga){ st.adq++; st.linea = 2; push("El DMA adquiere el bus para TODA la ráfaga", "Una sola adquisición. Mientras dure, la CPU no puede usar el bus.", "DMA", "DMA", {cpu:"esperando el bus"}); }
+  for(let i = 0; i < n; i++){
+    if(!rafaga){ st.adq++; }
+    st.linea = 3; push(`2. El DMA le pide al disco la palabra ${i} (destino ${st.dmaDir})`, "Para el controlador de disco es una lectura común: no sabe si la pidió la CPU o el DMA. La dirección va en el bus.", "DMA", "DMA", {cpu: rafaga ? "esperando el bus" : "un ciclo demorada (robo)"});
+    st.mem[i] = datos[i];
+    st.linea = 4; push(`3. El disco escribe la palabra ${i} en la dirección ${st.dmaDir}`, "Otro ciclo de bus estándar. La CPU no copió nada.", "Disco", "DMA");
+    st.dmaDir++; st.dmaCuenta--;
+    st.linea = 5; push(`4. Reconocimiento: dirección → ${st.dmaDir}, cuenta → ${st.dmaCuenta}`, st.dmaCuenta > 0 ? "Como la cuenta es mayor que 0, se repiten los pasos 2 a 4." : "La cuenta llegó a 0.", "DMA", rafaga ? "DMA" : "—", {cpu: rafaga ? "esperando el bus" : "ejecutando otro proceso"});
+  }
+  st.ints++; st.linea = 6; push("El DMA interrumpe a la CPU: transferencia completa", "UNA sola interrupción por todo el bloque. El SO no tiene que copiar nada: ya está en memoria.", "DMA", "—", {cpu:"atiende la interrupción"});
+  return P;
+}
+const CODIGO = {
+  sin: ["CPU → disco: leer bloque", "disco: bloque al búfer + ECC", "disco → CPU: interrupción", "for i: CPU copia búfer[i] → mem", "fin"],
+  dma: ["CPU: programar DMA (dir, cuenta, control)", "disco: bloque al búfer + ECC", "DMA: adquirir el bus (ráfaga)", "DMA → disco: pedir palabra", "disco → memoria: escribir palabra", "disco → DMA: reconocimiento; dir++, cuenta--", "DMA → CPU: interrupción"]
+};
+// Interrupciones: orden de atención según prioridad (línea menor = más prioridad)
+function ordenInterrupciones(pedidos){ return pedidos.slice().sort((a, b) => a.linea - b.linea); }
+function pasosInterrupciones(pedidos){
+  const orden = ordenInterrupciones(pedidos), P = [];
+  if(!orden.length) return P;
+  P.push({fase:"senal", pend:orden.map(d => d.nombre), txt:"Los dispositivos imponen su señal en su línea de interrupción del bus", linea:0});
+  orden.forEach((d, k) => {
+    const resto = orden.slice(k + 1).map(x => x.nombre);
+    P.push({fase:"elige", dev:d, pend:[d.nombre, ...resto], txt:`El controlador elige ${d.nombre} (línea ${d.linea})` + (resto.length ? `; ${resto.join(", ")} siguen pidiendo` : ""), linea:1});
+    P.push({fase:"cpu", dev:d, pend:[d.nombre, ...resto], txt:`Pone el número ${d.linea} en las líneas de dirección e interrumpe a la CPU`, linea:2});
+    P.push({fase:"vector", dev:d, pend:[d.nombre, ...resto], txt:`La CPU usa ${d.linea} como índice del vector → nuevo PC = rutina de ${d.nombre}`, linea:3});
+    P.push({fase:"guarda", dev:d, pend:[d.nombre, ...resto], txt:"El hardware guarda al menos el PC (y el PSW) en la pila del kernel", linea:4});
+    P.push({fase:"reconoce", dev:d, pend:resto, txt:`La rutina reconoce la interrupción escribiendo en un puerto del controlador: ya puede emitir otra`, linea:5, atendido:d.nombre});
+  });
+  return P;
+}
+// Precisas: estados = % de ejecución por instrucción (en orden), pc = índice; efectos = si dejó cambios
+function propiedades(insts, pc, pcGuardado){
+  const p1 = pcGuardado;
+  const p2 = insts.slice(0, pc).every(x => x.pct === 100);
+  const p3 = insts.slice(pc + 1).every(x => !x.efecto);
+  const p4 = insts[pc].pct === 0 || insts[pc].pct === 100;
+  return {p1, p2, p3, p4, precisa: p1 && p2 && p3 && p4};
+}
+const ESC_PREC = {
+  a:{pc:4, guardado:true, insts:[100,100,100,100,0,0,0,0,0].map(p => ({pct:p, efecto:false}))},
+  b:{pc:4, guardado:true, insts:[100,100,80,60,20,35,40,10,0].map((p, i) => ({pct:p, efecto: i > 4 && p > 0}))},
+  c:{pc:4, guardado:true, insts:[100,100,100,100,0,100,0,0,0].map((p, i) => ({pct:p, efecto: i === 5}))}
+};
+if(typeof module !== "undefined") module.exports = {pasosDMA, ordenInterrupciones, pasosInterrupciones, propiedades, ESC_PREC};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+for(const k of [1,2,3]) $("t" + k).onclick = () => { for(const j of [1,2,3]){ $("t" + j).classList.toggle("on", j === k); $("s" + j).classList.toggle("oculto", j !== k); } };
+const COL = {CPU:"var(--cpu)", DMA:"var(--dma)", Disco:"var(--dsk)", "—":"var(--borde)"};
+
+// ===== DMA =====
+let P = [], I = 0;
+function ini(){ $("nT").textContent = $("n").value; P = pasosDMA($("modo").value, Number($("n").value), Number($("dir").value)); I = 0; dib(); }
+$("modo").onchange = $("n").oninput = $("dir").onchange = ini;
+$("sig").onclick = () => { if(I < P.length - 1){ I++; dib(); } };
+$("fin").onclick = () => { I = P.length - 1; dib(); };
+$("rei").onclick = () => { I = 0; dib(); };
+function dib(){
+  const s = P[I], prev = I > 0 ? P[I - 1] : null, modo = $("modo").value, n = Number($("n").value), dir = Number($("dir").value);
+  const cod = modo === "sin" ? CODIGO.sin : CODIGO.dma;
+  $("vCpu").innerHTML = `<div class="reg"><span>estado</span><b>${s.cpu}</b></div>`;
+  $("vDma").innerHTML = modo === "sin" ? `<div class="reg"><span>no se usa</span></div>` :
+    `<div class="reg ${prev && prev.dmaDir !== s.dmaDir ? "cambio" : ""}"><span>dirección</span><b>${s.dmaDir ?? "—"}</b></div>
+     <div class="reg ${prev && prev.dmaCuenta !== s.dmaCuenta ? "cambio" : ""}"><span>cuenta</span><b>${s.dmaCuenta ?? "—"}</b></div>
+     <div class="reg"><span>control</span><b>${s.dmaDir === null ? "—" : "leer · palabra"}</b></div>`;
+  $("vDsk").innerHTML = `<div class="reg"><span>ECC</span><b>${s.ecc ? "verificado ✔" : "—"}</b></div><div class="palabras">${Array.from({length:n}, (_, i) => `<span class="${s.buf[i] ? "lleno" : ""}">${s.buf[i] || "·"}</span>`).join("")}</div><small style="color:var(--suave)">búfer interno</small>`;
+  $("vMem").innerHTML = `<div class="palabras">${s.mem.map((x, i) => `<span class="${x ? (prev && !prev.mem[i] ? "nuevo" : "lleno") : ""}" title="dirección ${dir + i}">${x || dir + i}</span>`).join("")}</div>`;
+  for(const [b, a] of [["bCpu","CPU"],["bDma","DMA"],["bDsk","Disco"]]) $(b).classList.toggle("activa", s.actor === a);
+  $("vBus").innerHTML = `Bus: <b style="background:${COL[s.bus]}">${s.bus === "—" ? "libre (la CPU lo usa para otro proceso)" : "lo tiene " + s.bus}</b>`;
+  $("vLinea").innerHTML = P.slice(0, I + 1).map(x => `<div style="background:${COL[x.bus]}" title="${x.bus}"></div>`).join("");
+  $("nInt").textContent = s.ints; $("nAdq").textContent = s.adq; $("nCpu").textContent = s.cpuCopias;
+  $("actor").textContent = s.actor; $("actor").style.background = COL[s.actor];
+  $("cod").innerHTML = cod.map((c, k) => `<li class="${k === s.linea ? "ahora" : ""} ${modo === "robo" && k === 2 ? "hecho" : ""}">${modo === "robo" && k === 2 ? "(robo de ciclo: el DMA pide el bus en cada palabra)" : c}</li>`).join("");
+  $("cont").textContent = `Paso ${I + 1} de ${P.length}`;
+  $("sig").disabled = $("fin").disabled = I >= P.length - 1;
+  let marca = "";
+  if(modo === "robo" && s.linea === 3) marca = `<span class="marca cer">🧠 <b>Robo de ciclo:</b> el DMA «roba» un ciclo de bus a la CPU de vez en cuando y la retrasa un poco.</span>`;
+  if(modo === "rafaga" && s.linea === 2) marca = `<span class="marca ojo">⚠️ Más eficiente (adquirir el bus cuesta tiempo), pero con una ráfaga larga <b>bloquea a la CPU y a otros dispositivos</b>.</span>`;
+  if(s.linea === 1 && modo !== "sin") marca = `<span class="marca cer">🧠 ¿Por qué un búfer interno? Para <b>verificar el ECC antes</b> de transferir, y porque los bits del disco llegan a velocidad constante aunque el bus esté ocupado.</span>`;
+  $("pq").innerHTML = `<p class="tt">${s.txt}</p>${s.por}${marca}`;
+  if(I === P.length - 1){
+    const t = modo === "sin" ? `La CPU copió las ${n} palabras ella misma: 1 interrupción, pero la CPU ocupada todo el copiado.`
+      : modo === "robo" ? `1 interrupción y ${n} adquisiciones del bus (una por palabra). La CPU no copió nada.`
+      : `1 interrupción y 1 sola adquisición del bus para las ${n} palabras. La CPU no copió nada, pero esperó el bus toda la ráfaga.`;
+    $("est").innerHTML = `<div class="estado ${modo === "sin" ? "lim" : "ok"}">${t}</div>`;
+  } else $("est").innerHTML = "";
+}
+ini();
+
+// ===== INTERRUPCIONES =====
+const DEVS = [{nombre:"Reloj", linea:0}, {nombre:"Teclado", linea:1}, {nombre:"Disco", linea:6}, {nombre:"Impresora", linea:7}];
+$("devs").innerHTML = DEVS.map((d, i) => `<label><input type="checkbox" data-i="${i}" ${i === 1 || i === 2 ? "checked" : ""}> ${d.nombre} (línea ${d.linea})</label>`).join("");
+let IP = [], II = 0;
+const ICOD = ["dispositivo: impone su señal en el bus", "controlador: ¿hay otra en curso? elegir la de mayor prioridad", "controlador: número en las líneas de dirección + señal a la CPU", "CPU: vector[número] → nuevo PC", "hardware: guardar PC/PSW (pila del kernel)", "rutina: reconocer al controlador (puerto de E/S)"];
+function iIni(){
+  const sel = [...document.querySelectorAll("#devs input")].filter(x => x.checked).map(x => DEVS[x.dataset.i]);
+  IP = pasosInterrupciones(sel); II = 0; iDib();
+}
+document.querySelectorAll("#devs input").forEach(x => x.onchange = iIni);
+$("iSig").onclick = () => { if(II < IP.length - 1){ II++; iDib(); } };
+$("iFin").onclick = () => { II = IP.length - 1; iDib(); };
+$("iRei").onclick = () => { II = 0; iDib(); };
+function iDib(){
+  if(!IP.length){ $("iPend").innerHTML = "<i>Elegí al menos un dispositivo.</i>"; $("iVec").innerHTML = ""; $("iOrden").innerHTML = ""; $("iCod").innerHTML = ""; $("iPq").innerHTML = ""; $("iCont").textContent = ""; return; }
+  const s = IP[II];
+  $("iPend").innerHTML = s.pend.length ? s.pend.map(p => `<span class="actor" style="background:${s.dev && s.dev.nombre === p ? "var(--dma)" : "var(--suave)"}; margin:2px">${p}</span>`).join("") : "<i>ninguno</i>";
+  $("iVec").innerHTML = DEVS.map(d => `<div class="reg ${s.fase === "vector" && s.dev.nombre === d.nombre ? "cambio" : ""}"><span>[${d.linea}]</span><b>rutina_${d.nombre.toLowerCase()}</b></div>`).join("");
+  const atendidos = IP.slice(0, II + 1).filter(x => x.atendido).map(x => x.atendido);
+  $("iOrden").innerHTML = atendidos.length ? atendidos.map((a, k) => `${k + 1}. ${a}`).join(" → ") : "<i>todavía ninguno</i>";
+  $("iActor").textContent = ["Dispositivo","Controlador","Controlador","CPU","Hardware","Rutina"][s.linea];
+  $("iActor").style.background = ["var(--dsk)","var(--dma)","var(--dma)","var(--cpu)","var(--cpu)","var(--ok)"][s.linea];
+  $("iCod").innerHTML = ICOD.map((c, k) => `<li class="${k === s.linea ? "ahora" : ""}">${k + 1}. ${c}</li>`).join("");
+  $("iCont").textContent = `Paso ${II + 1} de ${IP.length}`;
+  $("iSig").disabled = $("iFin").disabled = II >= IP.length - 1;
+  let marca = "";
+  if(s.fase === "elige" && s.pend.length > 1) marca = `<span class="marca cer">🧠 Los que no fueron elegidos <b>siguen imponiendo la señal</b> hasta que los atiendan: no se pierden.</span>`;
+  if(s.fase === "reconoce") marca = `<span class="marca cer">🧠 Retrasar este reconocimiento hasta estar listo evita <b>condiciones de competencia</b> entre interrupciones casi simultáneas.</span>`;
+  if(s.fase === "guarda") marca = `<span class="marca ojo">⚠️ En la pila del <b>usuario</b> sería peligroso: el apuntador podría ser ilegal o causar un fallo de página en plena interrupción.</span>`;
+  $("iPq").innerHTML = `<p class="tt">${s.txt}</p>${marca}`;
+}
+iIni();
+
+// ===== PRECISAS =====
+function pDib(){
+  const e = ESC_PREC[$("pEsc").value], r = propiedades(e.insts, e.pc, e.guardado);
+  $("pInst").innerHTML = e.insts.map((x, i) => `<div class="inst"><span class="${i === e.pc ? "pc" : ""}">${300 + 4 * i}${i === e.pc ? " ← PC" : ""}</span><div class="prog"><div style="width:${x.pct}%;background:${x.efecto ? "var(--fal)" : x.pct === 100 ? "var(--ok)" : "var(--lim)"}"></div></div><span>${x.pct}%${x.efecto ? " ✍" : ""}</span></div>`).join("");
+  const L = [["1. PC guardado en lugar conocido", r.p1], ["2. todo lo anterior al PC completo", r.p2], ["3. nada posterior al PC tuvo efecto", r.p3], ["4. se conoce el estado de la instrucción del PC", r.p4]];
+  $("pProps").innerHTML = L.map(([t, v]) => `<div class="prop">${v ? "✔" : "✘"} ${t}</div>`).join("") + `<div class="estado ${r.precisa ? "ok" : "mal"}">${r.precisa ? "Interrupción PRECISA: el SO sabe exactamente dónde reanudar." : "Interrupción IMPRECISA: el SO tiene que reconstruir qué pasó (mucho estado en la pila, código complicado, más lento)."}</div>`;
+}
+$("pEsc").onchange = pDib; pDib();
+</script>
+</body>
+</html>

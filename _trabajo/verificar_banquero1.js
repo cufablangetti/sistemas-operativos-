@@ -1,0 +1,55 @@
+// Verifica banquero_un_recurso.html contra figs. 6-9/6-10/6-11 y los ejercicios de la catedra (mismos casos que verificar_u06.py)
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const F = path.resolve(__dirname, '../unidades/u06-interbloqueos/visuales/banquero_un_recurso.html');
+const src = fs.readFileSync(F, 'utf8').match(/<script id="motor">([\s\S]*?)<\/script>/)[1];
+const ctx = {module: {exports: {}}}; vm.createContext(ctx); vm.runInContext(src, ctx);
+const M = ctx.module.exports;
+let ok = 0, mal = 0; const t = (n, c) => { c ? ok++ : mal++; console.log(c ? 'OK  ' : 'FALLA', n); };
+const st = (nombres, max, tiene, reserva) => ({nombres, max, tiene, reserva});
+const ord = v => v.orden.map(i => 'ABCD'[i]).join('');
+let v = M.verificar(st(['A', 'B', 'C'], [9, 4, 7], [3, 2, 2], 10));
+t('fig 6-9: seguro B, C, A', v.seguro && ord(v) === 'BCA');
+t('fig 6-10(b): inseguro', !M.verificar(st(['A', 'B', 'C'], [9, 4, 7], [4, 2, 2], 10)).seguro);
+const L = M.EJEMPLOS.libro;
+t('fig 6-11(b): seguro empezando por C', (v = M.verificar(L)).seguro && ord(v)[0] === 'C');
+t('fig 6-11(c): B pide 1 → postergado', !M.pedir(L, 1).otorgado);
+t('problema 16: C pide 1 en (b) → otorgado', M.pedir(L, 2).otorgado);
+t('problema 16: D pide 1 en (b) → postergado', !M.pedir(L, 3).otorgado);
+const P = M.EJEMPLOS.parcial;
+t('parcial: seguro C, A, B', (v = M.verificar(P)).seguro && ord(v) === 'CAB');
+t('parcial: libres 2 → 5 → 7 → 8', v.T.filter(s => s.linea === 2).map(s => s.L).join() === '5,7,8' && v.T[0].L === 2);
+t('parcial: A y B con 1 más cada uno → inseguro', !M.verificar(st(['A', 'B', 'C'], [4, 6, 4], [3, 2, 3], 8)).seguro);
+const rA = M.pedir(P, 0);
+t('parcial: si A pide 1 → otorgado; después B pide 1 → postergado', rA.otorgado && !M.pedir(rA.e, 1).otorgado);
+const Fi = M.EJEMPLOS.final;
+t('final: reserva 7 seguro C, A, B con libres 1', (v = M.verificar(Fi)).seguro && ord(v) === 'CAB' && v.T[0].L === 1);
+t('final: A pide 1 → postergado', !M.pedir(Fi, 0).otorgado);
+t('final: B pide 1 → postergado', !M.pedir(Fi, 1).otorgado);
+const R = M.EJEMPLOS.recu;
+t('recuperatorio: seguro A, C, B', (v = M.verificar(R)).seguro && ord(v) === 'ACB');
+t('recuperatorio: A y C con 1 más → inseguro', !M.verificar(st(['A', 'B', 'C'], [5, 7, 6], [4, 1, 4], 9)).seguro);
+t('pregunta tema 6: 12, (5,10) (2,4) (2,9) seguro B, A, C', ord(M.verificar(st(['A', 'B', 'C'], [10, 4, 9], [5, 2, 2], 12))) === 'BAC');
+t('pregunta tema 6: C pide 1 → postergado', !M.pedir(st(['A', 'B', 'C'], [10, 4, 9], [5, 2, 2], 12), 2).otorgado);
+t('error: tiene > máx', !!M.verificar(st(['A'], [2], [3], 5)).error);
+(async () => {
+  const { chromium } = require(path.join(process.env.APPDATA, 'npm/node_modules/@playwright/mcp/node_modules/playwright-core'));
+  const b = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
+  const errs = [];
+  for (const w of [1200, 380]) {
+    const p = await b.newPage({ viewport: { width: w, height: 900 } });
+    p.on('pageerror', e => errs.push(e.message));
+    await p.goto('file:///' + F.split(path.sep).join('/'));
+    await p.click('#fin');
+    t(`${w}: parcial → SEGURO C → A → B`, (await p.textContent('#estado')).includes('C → A → B'));
+    await p.click('#pedidos button[data-p="0"]');
+    t(`${w}: A pide 1 → OTORGADO`, (await p.textContent('#porque')).includes('OTORGADO'));
+    await p.click('#pedidos button[data-p="1"]');
+    t(`${w}: después B pide 1 → POSTERGADO`, (await p.textContent('#porque')).includes('POSTERGADO'));
+    await p.click('#ejFinal'); await p.click('#mitad');
+    t(`${w}: 50 % de 14 = 7`, (await p.inputValue('#reserva')) === '7');
+    const sw = await p.evaluate(() => document.documentElement.scrollWidth);
+    t(`${w}: sin scroll horizontal (${sw})`, sw <= w);
+  }
+  t('sin errores JS', errs.length === 0); if (errs.length) console.log(errs);
+  await b.close(); console.log(`\n${ok} OK, ${mal} fallos`);
+})();

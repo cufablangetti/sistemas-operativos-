@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banquero de un recurso</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --panel:#fff; --borde:#d6dae2; --texto:#1b1f24; --suave:#5b6572; --acento:#3d63c9;
+    --ok:#15803d; --ok-bg:#e9f8ee; --fal:#dc2626; --fal-bg:#fdecec; --lim:#b45309; --lim-bg:#fff6e0;
+    --cer:#7c3aed; --cer-bg:#f3edff; --hl:#facc15;
+    
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+      --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+      --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+      
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#111317; --panel:#1b1e24; --borde:#2f343d; --texto:#e6e9ee; --suave:#9aa4b2; --acento:#6f8ff0;
+    --ok:#4ade80; --ok-bg:#13291b; --fal:#f87171; --fal-bg:#2d1515; --lim:#fbbf24; --lim-bg:#2b2310;
+    --cer:#a78bfa; --cer-bg:#221a38; --hl:#eab308;
+    
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--texto); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .envoltura{max-width:1150px; margin:0 auto; padding:18px 16px 48px}
+  h1{font-size:1.35rem; margin:0 0 4px}
+  h2{font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); margin:0 0 8px}
+  .sub{color:var(--suave); margin:0 0 14px; font-size:.92rem}
+  .tarjeta{background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:14px 16px; margin-bottom:12px; min-width:0}
+  button,select,input{font:inherit; font-size:.86rem; padding:7px 11px; border-radius:8px; border:1px solid var(--borde); background:var(--panel); color:var(--texto); max-width:100%; min-width:0}
+  button{cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--acento)}
+  button.prim{background:var(--acento); color:#fff; border-color:var(--acento); font-weight:650}
+  input[type=range]{padding:0; width:100%}
+  label{font-size:.82rem; color:var(--suave); display:flex; flex-direction:column; gap:3px; min-width:0; max-width:100%}
+  label b{color:var(--texto)}
+  .pestanas{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px}
+  .pestanas button.on{background:var(--acento); color:#fff; border-color:var(--acento)}
+  .datos{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+  @media (max-width:760px){ .datos{grid-template-columns:1fr 1fr} }
+  @media (max-width:460px){ .datos{grid-template-columns:1fr} }
+  .barra{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px}
+  .total{font-size:2rem; font-weight:800}
+  .apilada{display:flex; height:30px; border-radius:8px; overflow:hidden; margin-top:8px; background:var(--borde)}
+  .apilada div{height:100%; min-width:2px}
+  .leyenda{display:flex; gap:12px; flex-wrap:wrap; font-size:.8rem; color:var(--suave); margin-top:6px}
+  .leyenda i{display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-1px}
+  .cuentas{font:14px/1.7 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:10px 12px; white-space:pre-wrap; overflow-wrap:anywhere; margin-top:10px}
+  .estado{margin-top:10px; padding:8px 12px; border-radius:8px; font-weight:600}
+  .estado.ok{background:var(--ok-bg); border:1px solid var(--ok)}
+  .estado.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .estado.mal{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca{display:block; margin-top:8px; border-radius:8px; padding:7px 10px; font-size:.88rem}
+  .marca.ojo{background:var(--fal-bg); border:1px solid var(--fal)}
+  .marca.cer{background:var(--cer-bg); border:1px solid var(--cer)}
+  .pistas{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:10px}
+  @media (max-width:700px){ .pistas{grid-template-columns:1fr} }
+  .pista{border:2px solid var(--borde); border-radius:12px; padding:10px; text-align:center; min-width:0}
+  .pista.on{border-color:var(--acento)}
+  .pista svg{width:100%; max-width:190px; height:auto}
+  .ideas li{margin-bottom:5px}
+  .reloj{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+  @media (max-width:640px){ .reloj{grid-template-columns:1fr 1fr} }
+  .celda{border:2px solid var(--borde); border-radius:10px; padding:8px 10px; text-align:center; min-width:0}
+  .celda small{display:block; color:var(--suave); font-size:.76rem}
+  .celda b{font-size:1.35rem}
+  .celda.hl{border-color:var(--hl); background:var(--lim-bg)}
+  .lista{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px}
+  .nodo{border:2px solid var(--acento); border-radius:10px; padding:6px 10px; text-align:center; min-width:64px}
+  .nodo small{display:block; color:var(--suave); font-size:.74rem}
+  .nodo.nuevo{border-color:var(--ok); background:var(--ok-bg)}
+  .nodo.cambia{border-color:var(--lim); background:var(--lim-bg)}
+  .nodo.cab{border-color:var(--cer); background:var(--cer-bg)}
+  .flecha{color:var(--suave); font-weight:700}
+  .porque{margin-top:10px; padding:10px 12px; border-left:4px solid var(--acento); background:var(--bg); border-radius:6px; font-size:.92rem}
+  .tareas{margin:8px 0 0; padding-left:20px; font-size:.9rem}
+  .tareas li.on{font-weight:700}
+  .paneles{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  @media (max-width:760px){ .paneles{grid-template-columns:1fr} }
+  .panel.lin{border-top:4px solid var(--ok)} .panel.win{border-top:4px solid var(--acento)}
+  .caja{border:2px solid var(--borde); border-radius:10px; padding:8px 10px; font-size:.88rem; min-width:0; overflow-wrap:anywhere}
+  .caja.usr{border-color:var(--cer); background:var(--cer-bg)}
+  .caja.ind{border-color:var(--acento)}
+  .caja.drv{border-color:var(--lim); background:var(--lim-bg)}
+  .caja.hw{border-color:var(--suave); text-align:center}
+  .caja.otro{margin-top:10px; border-style:dashed}
+  .dos{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  @media (max-width:460px){ .dos{grid-template-columns:1fr} }
+  .fl{text-align:center; color:var(--suave); font-weight:700; line-height:1.2}
+  .masmenos{list-style:none; padding:0; margin:12px 0 0; font-size:.88rem}
+  .masmenos li{padding:3px 0 3px 22px; position:relative}
+  .masmenos li.mas::before{content:"+"; position:absolute; left:4px; color:var(--ok); font-weight:800}
+  .masmenos li.menos::before{content:"−"; position:absolute; left:4px; color:var(--fal); font-weight:800}
+  .pila{display:flex; flex-direction:column; gap:4px; margin-top:12px}
+  .nivel{border:2px solid var(--borde); border-radius:8px; padding:6px 10px; font-size:.9rem}
+  .nivel.act{border-color:var(--hl); background:var(--lim-bg); font-weight:700}
+  .celdas{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+  .celdas .celda b{font-size:1rem}
+  code{font-family:ui-monospace,Consolas,monospace; font-size:.9em}
+  .dos-col{display:grid; grid-template-columns:1.2fr 1fr; gap:12px}
+  @media (max-width:820px){ .dos-col{grid-template-columns:1fr} }
+  .codigos{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  @media (max-width:460px){ .codigos{grid-template-columns:1fr} }
+  .cod{font:13px/1.6 ui-monospace,Consolas,monospace; background:var(--bg); border-radius:8px; padding:8px; margin:6px 0; white-space:pre-wrap; overflow-wrap:anywhere}
+  .cod .ln{display:block; padding:1px 4px; border-radius:4px}
+  .cod .ln.act{background:var(--hl); color:#111; font-weight:700}
+  .cod .ln.bl{background:var(--fal-bg); outline:2px solid var(--fal); font-weight:700}
+  .cod .ln.hecha{color:var(--suave)}
+  .est{font-size:.85rem}
+  .chip{display:inline-block; padding:1px 8px; border-radius:20px; font-size:.78rem; font-weight:700; margin-right:4px}
+  .chip.ok{background:var(--ok-bg); border:1px solid var(--ok)} .chip.mal{background:var(--fal-bg); border:1px solid var(--fal)} .chip.lim{background:var(--lim-bg); border:1px solid var(--lim)}
+  .celda.cero{border-color:var(--fal)}
+  #grafo{width:100%; max-width:420px; height:auto; display:block; margin:6px auto 0}
+  .tabla{border-collapse:collapse; margin:4px 0 8px; font-size:.86rem}
+  .tabla th,.tabla td{border:1px solid var(--borde); padding:3px 6px; text-align:center}
+  .tabla th{background:var(--bg)}
+  .tabla input{padding:3px 4px; text-align:center}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <h1>Algoritmo del banquero: un recurso (formato de la cátedra)</h1>
+  <p class="sub">Cargá los <b>créditos</b> (máximo que puede pedir cada proceso), lo <b>asignado</b> y la <b>reserva</b> (total de unidades). El simulador arma el <b>diagrama de estado</b> (Tiene / Máx / Necesita y libres) y verifica paso a paso si es <b>seguro</b>. Con «Pide 1» simulás una petición: el banquero la otorga solo si el estado que resulta sigue siendo seguro. Tanenbaum 6.5.3, págs. 452–453 · Resumen de la cátedra U6, 6.5.</p>
+
+  <div class="tarjeta">
+    <div class="barra" style="margin-top:0">
+      <button id="ejLibro">Fig. 6-11(b) del libro</button>
+      <button id="ejParcial">Parcial (reserva 8)</button>
+      <button id="ejFinal">Final (reserva = 50 % de los créditos)</button>
+      <button id="ejRecu">Recuperatorio (reserva 9)</button>
+    </div>
+    <div class="barra">
+      <label style="flex-direction:row; align-items:center; gap:6px">Procesos <select id="n"></select></label>
+      <label style="flex-direction:row; align-items:center; gap:6px">Reserva <input type="number" id="reserva" min="0" max="99" style="width:4.5em"></label>
+      <button id="mitad">Reserva = 50 % de los créditos</button>
+    </div>
+    <div id="editor" style="overflow-x:auto"></div>
+    <div id="error"></div>
+  </div>
+
+  <div class="dos-col">
+    <div class="tarjeta">
+      <h2>Diagrama de estado</h2>
+      <div id="diagrama" style="overflow-x:auto"></div>
+      <div class="celdas" id="libres" style="margin-top:6px"></div>
+      <h2 style="margin-top:10px">Simular una petición</h2>
+      <div class="barra" id="pedidos" style="margin-top:0"></div>
+      <div class="barra"><button id="deshacer">Deshacer peticiones</button></div>
+    </div>
+    <div class="tarjeta">
+      <h2>Verificación de seguridad (la línea amarilla es la que se ejecuta)</h2>
+      <pre class="cod" id="cod"></pre>
+      <div class="barra">
+        <button class="prim" id="sig">▶ Siguiente paso</button>
+        <button id="fin">Ir al final</button>
+        <button id="reini">Reiniciar</button>
+        <span class="est" id="cuenta"></span>
+      </div>
+      <div class="celdas" id="secuencia"></div>
+    </div>
+  </div>
+
+  <div class="tarjeta">
+    <div class="porque" id="porque"></div>
+    <div id="estado"></div>
+    <span class="marca ojo">⚠️ <b>Inseguro ≠ interbloqueo.</b> El banquero no otorga un pedido que lleve a un estado inseguro: <b>posterga</b> al proceso (queda bloqueado esperando), no lo mata.</span>
+    <span class="marca cer">🧠 Libres = reserva − Σ tiene. Al terminar, el proceso devuelve <b>todo lo que tenía</b> (su crédito completo), no solo lo que le prestaste.</span>
+  </div>
+
+  <div class="tarjeta">
+    <h2>Ideas clave</h2>
+    <ul class="ideas">
+      <li>🧠 <b>Necesita = Máx − Tiene.</b> Se busca un proceso con Necesita ≤ Libres; termina y devuelve lo que tiene: Libres += Tiene + lo prestado = Libres − Necesita + Máx.</li>
+      <li>⚠️ Para el examen escribí la <b>tabla completa y los libres en cada paso</b>, con la secuencia final (por ejemplo, C → A → B). La conclusión sola no suma.</li>
+      <li>🧠 Ante una petición: <b>simular que se otorga</b> y correr la verificación. Seguro → se otorga; inseguro → se posterga.</li>
+      <li>⚠️ «Reserva = 50 % de los créditos» = la mitad de la <b>suma</b> de los créditos de todos los procesos.</li>
+    </ul>
+  </div>
+</div>
+
+<script id="motor">
+// Motor puro: banquero de un solo recurso (Tanenbaum 6.5.3) con la terminologia de la catedra
+const EJEMPLOS = {
+  libro:   {nombres: ["A", "B", "C", "D"], max: [6, 5, 4, 7], tiene: [1, 1, 2, 4], reserva: 10},
+  parcial: {nombres: ["A", "B", "C"], max: [4, 6, 4], tiene: [2, 1, 3], reserva: 8},
+  final:   {nombres: ["A", "B", "C"], max: [4, 6, 4], tiene: [2, 1, 3], reserva: 7},
+  recu:    {nombres: ["A", "B", "C"], max: [5, 7, 6], tiene: [3, 1, 3], reserva: 9}
+};
+function libresDe(e){ return e.reserva - e.tiene.reduce((a, b) => a + b, 0); }
+function verificar(e){
+  const n = e.max.length, nec = e.max.map((m, i) => m - e.tiene[i]);
+  if (nec.some(x => x < 0)) return {error: "Algún proceso tiene más de lo que dice su crédito (Tiene > Máx)."};
+  let L = libresDe(e);
+  if (L < 0) return {error: "Lo asignado supera la reserva: libres negativos."};
+  const hecho = Array(n).fill(false), orden = [], T = [];
+  T.push({L, hecho: hecho.slice(), revisa: null, linea: 0, msg: `Libres = reserva − Σ tiene = ${e.reserva} − ${e.tiene.reduce((a, b) => a + b, 0)} = <b>${L}</b>. Necesita = Máx − Tiene: ${nec.map((x, i) => e.nombres[i] + " " + x).join(", ")}.`});
+  for (;;){
+    const cand = [];
+    for (let i = 0; i < n; i++) if (!hecho[i] && nec[i] <= L) cand.push(i);
+    if (!cand.length){
+      const quedan = hecho.map((h, i) => h ? null : i).filter(x => x !== null);
+      const ok = quedan.length === 0;
+      T.push({L, hecho: hecho.slice(), revisa: null, linea: ok ? 3 : 4,
+        msg: ok ? `Todos pueden terminar: <b>estado SEGURO</b>. Secuencia: ${orden.map(i => e.nombres[i]).join(" → ")}.`
+                : `Con ${L} libre(s) nadie puede completar su crédito: ${quedan.map(i => `${e.nombres[i]} necesita ${nec[i]}`).join(", ")}. <b>Estado INSEGURO.</b>`});
+      return {T, seguro: ok, orden, nec};
+    }
+    // criterio: el que esta mas cerca de su limite (menor necesidad), como en el libro
+    const i = cand.reduce((a, b) => nec[b] < nec[a] ? b : a);
+    T.push({L, hecho: hecho.slice(), revisa: i, linea: 1, msg: `${e.nombres[i]} necesita ${nec[i]} ≤ ${L} libres: le presto ${nec[i]} y quedan ${L - nec[i]}.`});
+    const antes = L; L = L - nec[i] + e.max[i]; hecho[i] = true; orden.push(i);
+    T.push({L, hecho: hecho.slice(), revisa: i, linea: 2, msg: `${e.nombres[i]} completa su crédito (${e.max[i]}), termina y devuelve todo: libres = ${antes - nec[i]} + ${e.max[i]} = <b>${L}</b>.`});
+  }
+}
+// Peticion de k unidades del proceso p: se otorga solo si el estado resultante es seguro
+function pedir(e, p, k){
+  k = k || 1;
+  if (e.tiene[p] + k > e.max[p]) return {otorgado: false, motivo: "supera su crédito", e};
+  if (k > libresDe(e)) return {otorgado: false, motivo: "no hay unidades libres", e};
+  const nuevo = JSON.parse(JSON.stringify(e)); nuevo.tiene[p] += k;
+  const v = verificar(nuevo);
+  return v.seguro ? {otorgado: true, e: nuevo, v} : {otorgado: false, motivo: "el estado resultante sería INSEGURO", e, v, simulado: nuevo};
+}
+if (typeof module !== "undefined") module.exports = {EJEMPLOS, libresDe, verificar, pedir};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const LINEAS = ["0. Libres = reserva − Σ tiene; Necesita = Máx − Tiene.",
+  "1. Buscar un proceso no terminado con Necesita ≤ Libres.",
+  "2. Prestarle lo que necesita; termina y devuelve su crédito: Libres += Tiene.",
+  "3. Si todos terminaron → estado SEGURO.",
+  "4. Si nadie puede → estado INSEGURO."];
+let E, BASE, V, k, ultimoPedido = "";
+for (let i = 1; i <= 6; i++) $("n").innerHTML += `<option>${i}</option>`;
+function cargar(ej){ E = JSON.parse(JSON.stringify(EJEMPLOS[ej])); BASE = JSON.parse(JSON.stringify(E)); ultimoPedido = ""; sync(); }
+function sync(){ $("n").value = E.max.length; $("reserva").value = E.reserva; editor(); recalcular(); }
+function editor(){
+  const fila = (t, key) => `<tr><th>${t}</th>${E[key].map((v, i) => `<td><input type="number" min="0" max="99" value="${v}" data-k="${key}" data-i="${i}" style="width:3.4em"></td>`).join("")}</tr>`;
+  $("editor").innerHTML = `<table class="tabla"><tr><th></th>${E.nombres.map(x => `<th>${x}</th>`).join("")}</tr>${fila("Créditos (Máx)", "max")}${fila("Asignados (Tiene)", "tiene")}</table>`;
+  $("editor").querySelectorAll("input").forEach(el => el.oninput = () => { E[el.dataset.k][+el.dataset.i] = Math.max(0, parseInt(el.value) || 0); BASE = JSON.parse(JSON.stringify(E)); ultimoPedido = ""; recalcular(); });
+}
+function recalcular(){ V = verificar(E); k = 0; $("error").innerHTML = V.error ? `<div class="estado mal">${V.error}</div>` : ""; dibujar(); }
+function dibujar(){
+  const nec = E.max.map((m, i) => m - E.tiene[i]);
+  $("diagrama").innerHTML = `<table class="tabla"><tr><th>Proceso</th><th>Tiene</th><th>Máx</th><th>Necesita</th><th>Estado</th></tr>` + E.nombres.map((x, i) => {
+    const p = V.T ? V.T[k] : null;
+    const chip = !p ? "" : p.hecho[i] ? `<span class="chip ok">terminó ✔</span>` : (k === V.T.length - 1 && !V.seguro) ? `<span class="chip mal">no puede</span>` : `<span class="chip lim">pendiente</span>`;
+    return `<tr ${p && p.revisa === i ? 'style="background:var(--hl);color:#111"' : ""}><th>${x}</th><td>${E.tiene[i]}</td><td>${E.max[i]}</td><td>${nec[i]}</td><td>${chip}</td></tr>`;
+  }).join("") + `</table>`;
+  $("pedidos").innerHTML = E.nombres.map((x, i) => `<button data-p="${i}">${x} pide 1</button>`).join("");
+  $("pedidos").querySelectorAll("button").forEach(b => b.onclick = () => {
+    const p = +b.dataset.p, r = pedir(E, p, 1), nom = E.nombres[p];
+    if (r.otorgado){ E = r.e; ultimoPedido = `✅ <b>${nom} pide 1: OTORGADO.</b> El estado resultante es seguro (${r.v.orden.map(i => E.nombres[i]).join(" → ")}).`; }
+    else ultimoPedido = `⛔ <b>${nom} pide 1: POSTERGADO</b>, porque ${r.motivo}. ${nom} queda bloqueado esperando; el estado no cambia.` + (r.simulado ? ` (Si se lo dieran: libres ${libresDe(r.simulado)}, necesidades ${r.simulado.max.map((m, i) => r.simulado.nombres[i] + " " + (m - r.simulado.tiene[i])).join(", ")}.)` : "");
+    editor(); recalcular();
+  });
+  if (V.error){ ["cod", "porque", "estado", "secuencia", "libres"].forEach(x => $(x).innerHTML = ""); $("sig").disabled = $("fin").disabled = true; return; }
+  const p = V.T[k], ult = k === V.T.length - 1;
+  $("libres").innerHTML = `<div class="celda ${p.L === 0 ? "cero" : ""}"><small>Libres</small><b>${p.L}</b></div><div class="celda"><small>Reserva</small><b>${E.reserva}</b></div>`;
+  $("cod").innerHTML = LINEAS.map((t, i) => `<span class="ln ${p.linea === i ? "act" : ""}">${t}</span>`).join("");
+  const hechos = V.T.slice(0, k + 1).filter(s => s.linea === 2);
+  $("secuencia").innerHTML = hechos.map(s => `<div class="celda"><small>${E.nombres[s.revisa]} termina</small><b>${s.L}</b></div>`).join("") || "<i>Secuencia: todavía ninguno terminó.</i>";
+  $("porque").innerHTML = (ultimoPedido ? ultimoPedido + "<br>" : "") + p.msg;
+  $("cuenta").textContent = `paso ${k + 1} de ${V.T.length}`;
+  $("estado").innerHTML = !ult ? "" : V.seguro ? `<div class="estado ok">Estado SEGURO. Secuencia: ${V.orden.map(i => E.nombres[i]).join(" → ")}.</div>` : `<div class="estado mal">Estado INSEGURO: no existe un orden que garantice que todos terminen (todavía no es un interbloqueo).</div>`;
+  $("sig").disabled = $("fin").disabled = ult;
+}
+$("ejLibro").onclick = () => cargar("libro"); $("ejParcial").onclick = () => cargar("parcial");
+$("ejFinal").onclick = () => cargar("final"); $("ejRecu").onclick = () => cargar("recu");
+$("n").onchange = () => { const n = +$("n").value, L = "ABCDEF";
+  E.nombres = Array.from({length: n}, (_, i) => L[i]); E.max = Array.from({length: n}, (_, i) => E.max[i] ?? 3); E.tiene = Array.from({length: n}, (_, i) => E.tiene[i] ?? 0);
+  BASE = JSON.parse(JSON.stringify(E)); ultimoPedido = ""; editor(); recalcular(); };
+$("reserva").oninput = () => { E.reserva = Math.max(0, parseInt($("reserva").value) || 0); BASE.reserva = E.reserva; ultimoPedido = ""; recalcular(); };
+$("mitad").onclick = () => { E.reserva = Math.floor(E.max.reduce((a, b) => a + b, 0) / 2); BASE.reserva = E.reserva; $("reserva").value = E.reserva; ultimoPedido = `Reserva = 50 % de los créditos = ${E.max.join(" + ")} = ${E.max.reduce((a, b) => a + b, 0)} / 2 = <b>${E.reserva}</b>.`; recalcular(); };
+$("deshacer").onclick = () => { E = JSON.parse(JSON.stringify(BASE)); ultimoPedido = ""; sync(); };
+$("sig").onclick = () => { k++; dibujar(); }; $("fin").onclick = () => { k = V.T.length - 1; dibujar(); };
+$("reini").onclick = () => { k = 0; dibujar(); };
+cargar("parcial");
+</script>
+</body>
+</html>
